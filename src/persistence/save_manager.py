@@ -30,6 +30,7 @@ from ..models import inn_rooms
 from ..models.player_names import name_of_save
 from ..models.figurines.humans.hair import DEFAULT_HAIR, hair_key
 from ..models.statistics import Statistics
+from ..models.depot import LAND
 
 from ..config.constants import MARKET_FEE_RATE, PRICE_TICK_MINUTES, DEFAULT_QUICKTRADE_SLOTS, TOP_BAR_DEFAULT_PINS, SAVES_PATH, SAVE_SECRET_KEY, STARTING_STORAGE_SLOTS, PACK_SLOTS
 
@@ -200,6 +201,7 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
             "loan_history": list(depot.loan_history),
             "total_stock": list(depot.total_stock),
             "house_history": list(depot.house_history),
+            "land_history": list(depot.land_history),
             "storage_capacity_history": list(depot.storage_capacity_history),
             "stock_history": {k: list(v) for k, v in depot.stock_history.items()},
             "trades": [
@@ -218,6 +220,8 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
             "miscellaneous_expenditures": depot.miscellaneous_expenditures,
             "property_expenditure_history": list(depot.property_expenditure_history),
             "property_expenditures": depot.property_expenditures,
+            "land_expenditure_history": list(depot.land_expenditure_history),
+            "land_expenditures": depot.land_expenditures,
             "active_loans": [dict(loan) for loan in depot.active_loans],
             "donation_history": {k: list(v) for k, v in depot.donation_history.items()},
             "labor_income_history": {k: list(v) for k, v in depot.labor_income_history.items()},
@@ -596,6 +600,8 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     # Older saves have no priority list: settle_storage() makes the default one
     depot.storage_order = d.get("storage_order") or []
     depot.properties = {k: list(v) for k, v in d["properties"].items()}
+    # A save from before land was property has no land records (Game.sync_land_property fills them in)
+    depot.properties.setdefault(LAND, [])
     depot.expenditures = d["expenditures"]
     depot.income = d["income"]
     depot.transaction_expenditures = d["transaction_expenditures"]
@@ -612,6 +618,7 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     depot.loan_history = d.get("loan_history", [0.0])
     depot.total_stock = d["total_stock"]
     depot.house_history = d["house_history"]
+    depot.land_history = d.get("land_history") or [0] * len(depot.house_history)
     depot.storage_capacity_history = d.get(
         "storage_capacity_history",
         [depot.storage_capacity] * len(depot.house_history),
@@ -640,6 +647,9 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     else:
         depot.property_expenditure_history = list(prop_hist)
         depot.property_expenditures = d.get("property_expenditures", 0.0)
+    depot.land_expenditure_history = (d.get("land_expenditure_history")
+                                      or [0.0] * len(depot.property_expenditure_history))
+    depot.land_expenditures = d.get("land_expenditures", 0.0)
     depot.active_loans = d.get("active_loans", [])
     depot.donation_history = d["donation_history"]
     depot.labor_income_history = d.get("labor_income_history", {})

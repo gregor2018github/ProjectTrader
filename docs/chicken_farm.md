@@ -33,7 +33,12 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   first land bought waits for a deed to be signed (`land_deed.py`, text in
   `assets/texts/contracts/land_deed.json`; torn up, nothing is bought). The first plot may be any;
   each later one must share a side with owned land and costs `first_price × price_growth^owned`.
-  The deed promises a land tax; none is charged yet.
+  The deed promises a land tax; none is charged yet. Land is the player's property: each plot is a
+  record in `Depot.properties["land"]` at what it cost (`DepotOwner.pay` books it with
+  `Depot.pay_for_land`, `land_bought` calls `record_land`), counted in the property value, net worth
+  and the merchant rank but not as a building, its own "Land" line under Property in the expenses,
+  `Depot.land_history` in the property chart, and "Land plots bought" / "Spent on land" in the
+  statistics; a save from before has its plots' records filled in on loading (`Depot.sync_land`).
 - **Building** (build mode, keys 1–0): fences and gates go on tile edges, one tile at a time, where
   either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
   the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and

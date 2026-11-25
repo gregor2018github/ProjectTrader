@@ -161,6 +161,13 @@ class DepotViewDetail:
         self.cached_stats["Current Wealth"].append(f"Money: {depot.money:,.2f}")
         self.cached_stats["Current Wealth"].append(f"Goods: {total_goods_value:,.2f}")
         self.cached_stats["Current Wealth"].append(f"Property: {property_value:,.2f}")
+        land_value = depot.get_land_value()
+        if land_value:
+            # The farm land is property of its own kind (Depot.record_land)
+            self.cached_stats["Current Wealth"].append(f"      Buildings: {property_value - land_value:,.2f}")
+            plots = depot.land_plot_count()
+            self.cached_stats["Current Wealth"].append(
+                f"      Land: {land_value:,.2f} ({plots} plot{'s' if plots != 1 else ''})")
         self.cached_stats["Current Wealth"].append(f"Loans: -{outstanding_loans:,.2f}" if outstanding_loans > 0 else "Loans: 0.00")
         self.cached_stats["Current Wealth"].append("__SEPARATOR__")
         # empty line

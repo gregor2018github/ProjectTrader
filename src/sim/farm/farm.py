@@ -212,6 +212,7 @@ class Farm:
             return Outcome(False, f"The plot costs {price:.0f} coins; you have {owner.money:.0f}.")
         self.land.add(plot)
         self.layout.changed()
+        owner.land_bought(plot, price)
         return Outcome(True, f"You bought the plot for {price:.0f} coins.")
 
     def buy_plots(self, plots: Iterable[Plot], owner: Owner) -> Outcome:

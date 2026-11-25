@@ -405,10 +405,13 @@ def _money(depot, goods, population, now) -> _Daily:
 
 
 def _houses(depot, goods, population, now) -> _Daily:
-    dates, (value, count, room) = _snapshots(
-        now, (depot.property_value_history, depot.house_history, depot.storage_capacity_history),
-        (depot.get_property_value(), depot.get_property_count(), depot.storage_capacity))
-    extra = [[("Buildings", f"{c:,.0f}"), ("Storage", f"{r:,.0f} units")] for c, r in zip(count, room)]
+    dates, (value, count, room, land) = _snapshots(
+        now, (depot.property_value_history, depot.house_history, depot.storage_capacity_history,
+              depot.land_history),
+        (depot.get_property_value(), depot.get_property_count(), depot.storage_capacity,
+         depot.land_plot_count()))
+    extra = [[("Buildings", f"{c:,.0f}"), ("Land", f"{l:,.0f} plots"), ("Storage", f"{r:,.0f} units")]
+             for c, l, r in zip(count, land, room)]
     return _Daily(dates, [Series("Property value", MUREX, value)], extra=extra)
 
 
@@ -580,7 +583,9 @@ def _money_figures(chart: ChartData, depot, goods) -> List[Figure]:
 
 def _houses_figures(chart: ChartData, depot, goods) -> List[Figure]:
     value = chart.layers[0].values
-    return [Figure("Buildings", f"{depot.get_property_count():,}", "owned"),
+    plots = depot.land_plot_count()
+    return [Figure("Buildings", f"{depot.get_property_count():,}",
+                   f"and {plots} plot{'s' if plots != 1 else ''} of land" if plots else "owned"),
             Figure("Property value", amount(value[-1]), "as bought"),
             Figure("Storage", f"{depot.storage_capacity:,}", "units of room"),
             _change(value[0], value[-1], "coins")]

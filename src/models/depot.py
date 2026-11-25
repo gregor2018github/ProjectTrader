@@ -1,5 +1,5 @@
 import datetime
-from typing import Dict, Iterable, List, Optional, Any, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 from ..config.constants import (
     ALMS_CATEGORY, BASE_COST_CATEGORY, CHURCH_FEAST_CATEGORY, FOOD_CATEGORY, INN_ROOM_CATEGORY, PACK_SLOTS, PACK_SLOT_SIZE, SLOT_SIZE, STARTING_STORAGE_SLOTS,
     UNLICENSED_SURCHARGE_RATE,
@@ -9,6 +9,9 @@ from .statistics import Statistics
 from ..sim.calendar import seasons_to_days
 
 START = "start"  # the starting storage's key in Depot.storage_order; a warehouse's is its Tiled id
+#: Depot.properties' key for the farm land bought from the town, a record per plot (see LAND)
+LAND = "land"
+LAND_PLOT_NAME = "Farm Plot"
 
 Storage = Tuple[Any, List[Dict[str, Any]], int, Optional[List[str]]]  # key, slots, slot size, goods it accepts
 
@@ -45,6 +48,7 @@ class Depot:
         self.good_stock: Dict[str, int] = {name: 0 for name in goods}   # current stock of goods
         self.properties: Dict[str, List[Any]] = {       # current properties
             "warehouses": [],
+            LAND: [],
             "workshops": [],
             "farms": [],
             "mines": [],
@@ -65,7 +69,8 @@ class Depot:
         self.loan_expenditures: float = 0.0             # current loan interest paid today
         self.overdraft_expenditures: float = 0.0        # current overdraft penalties paid today
         self.miscellaneous_expenditures: float = 0.0    # current miscellaneous expenditures today
-        self.property_expenditures: float = 0.0         # current property purchase expenditures today
+        self.property_expenditures: float = 0.0         # current property purchase expenditures today (land included)
+        self.land_expenditures: float = 0.0             # of them, what farm land cost today
         self.donations: Dict[str, float] = {            # donation subcategories (current day)
             "Church Donations": 0,
             "Town Donations": 0,
@@ -86,6 +91,7 @@ class Depot:
         self.loan_history: List[float] = [0.0]          # outstanding loan principal history
         self.total_stock: List[int] = [0]               # total stock tracking for bookkeeping
         self.house_history: List[int] = [0]             # history of owned buildings
+        self.land_history: List[int] = [0]              # history of plots of land owned
         self.storage_capacity_history: List[int] = [storage_capacity]  # storage capacity history for bookkeeping
         self.stock_history: Dict[str, List[int]] = {    # stock tracking for bookkeeping
             good_name: [0] for good_name in self.good_stock
@@ -101,6 +107,7 @@ class Depot:
         self.overdraft_expenditure_history: List[float] = [0.0]    # overdraft penalty tracking for bookkeeping
         self.miscellaneous_expenditure_history: List[float] = [0.0]  # miscellaneous expenditures tracking for bookkeeping
         self.property_expenditure_history: List[float] = [0.0]     # property purchase expenditures tracking for bookkeeping
+        self.land_expenditure_history: List[float] = [0.0]         # of them, land bought
         self.donation_history: Dict[str, List[float]] = {          # donation subcategory history for bookkeeping
             "Church Donations": [0.0],
             "Town Donations": [0.0],
@@ -488,8 +495,57 @@ class Depot:
         return total
 
     def get_property_count(self) -> int:
-        """Return the number of buildings the player owns across all categories."""
-        return sum(len(buildings) for buildings in self.properties.values())
+        """Return the number of buildings the player owns across all categories (land is not a building)."""
+        return sum(len(buildings) for kind, buildings in self.properties.items() if kind != LAND)
+
+    # LAND
+    # The farm land west of town is bought plot by plot from the town (the
+    # farm's rules, src/sim/farm/land.py); each plot is a property record here,
+    # valued at what it cost, so it counts in the property value, net wealth and
+    # the merchant rank like a building, but not as a building.
+
+    def land_plots(self) -> List[Dict[str, Any]]:
+        return [e for e in self.properties.get(LAND, []) if isinstance(e, dict)]
+
+    def land_plot_count(self) -> int:
+        return len(self.land_plots())
+
+    def get_land_value(self) -> float:
+        return sum(e.get("buy_price", 0.0) for e in self.land_plots())
+
+    def pay_for_land(self, amount: float) -> bool:
+        """Pay for land: a property expense of its own kind. False, and nothing paid, without the money."""
+        if self.money < amount:
+            return False
+        self.money -= amount
+        self.expenditures += amount
+        self.property_expenditures += amount
+        self.land_expenditures += amount
+        self.stats.land_spent += amount
+        return True
+
+    def record_land(self, plot: Sequence[int], price: float) -> None:
+        """Note a plot paid for (``pay_for_land``) as the player's property."""
+        self.properties.setdefault(LAND, []).append(
+            {"plot": [int(plot[0]), int(plot[1])], "name": LAND_PLOT_NAME, "buy_price": float(price)})
+        self.stats.land_plots_bought += 1
+
+    def sync_land(self, owned: Iterable[Sequence[int]], price_of: Callable[[int], float]) -> None:
+        """Make the land records match the plots the farm says are owned.
+
+        A save from before land was property owns plots with no record: each gets
+        one at the price the ``n``-th plot costs (``price_of(n)``, as the farm
+        prices them), counted as bought; nothing is paid. Records of plots not
+        owned are dropped.
+        """
+        owned = sorted((int(p[0]), int(p[1])) for p in owned)
+        records = [e for e in self.land_plots() if tuple(e.get("plot", ())) in set(owned)]
+        have = {tuple(e["plot"]) for e in records}
+        for plot in owned:
+            if plot not in have:
+                records.append({"plot": list(plot), "name": LAND_PLOT_NAME, "buy_price": float(price_of(len(records)))})
+        self.properties[LAND] = records
+        self.stats.land_plots_bought = max(self.stats.land_plots_bought, len(records))
 
     def update_income_and_expenditures(self) -> None:
         """Update the income and expenditures history for the current day and reset daily counters."""
@@ -503,6 +559,7 @@ class Depot:
         self.overdraft_expenditure_history.append(self.overdraft_expenditures)
         self.miscellaneous_expenditure_history.append(self.miscellaneous_expenditures)
         self.property_expenditure_history.append(self.property_expenditures)
+        self.land_expenditure_history.append(self.land_expenditures)
         for category, amount in self.donations.items():
             self.donation_history[category].append(amount)
         for category, amount in self.labor_income.items():
@@ -519,6 +576,7 @@ class Depot:
         self.overdraft_expenditures = 0.0
         self.miscellaneous_expenditures = 0.0
         self.property_expenditures = 0.0
+        self.land_expenditures = 0.0
         for category in self.donations:
             self.donations[category] = 0
         for category in self.labor_income:
@@ -537,6 +595,7 @@ class Depot:
         
         # Also track owned buildings and the storage they unlock
         self.house_history.append(self.get_property_count())
+        self.land_history.append(self.land_plot_count())
         self.storage_capacity_history.append(self.storage_capacity)
 
         return total_stock
@@ -1218,6 +1277,7 @@ class Depot:
                 total_overdraft = sum(self.overdraft_expenditure_history[-num_history_days:]) + self.overdraft_expenditures
                 total_misc = sum(self.miscellaneous_expenditure_history[-num_history_days:]) + self.miscellaneous_expenditures
                 total_property = sum(self.property_expenditure_history[-num_history_days:]) + self.property_expenditures
+                total_land = sum(self.land_expenditure_history[-num_history_days:]) + self.land_expenditures
                 by_donation_cat = {}
                 for category, history in self.donation_history.items():
                     by_donation_cat[category] = sum(history[-num_history_days:]) + self.donations.get(category, 0)
@@ -1233,6 +1293,7 @@ class Depot:
                 total_overdraft = self.overdraft_expenditures
                 total_misc = self.miscellaneous_expenditures
                 total_property = self.property_expenditures
+                total_land = self.land_expenditures
                 by_donation_cat = dict(self.donations)
                 by_col_cat = dict(self.cost_of_living)
         else:
@@ -1245,6 +1306,7 @@ class Depot:
             total_overdraft = sum(self.overdraft_expenditure_history) + self.overdraft_expenditures
             total_misc = sum(self.miscellaneous_expenditure_history) + self.miscellaneous_expenditures
             total_property = sum(self.property_expenditure_history) + self.property_expenditures
+            total_land = sum(self.land_expenditure_history) + self.land_expenditures
             by_donation_cat = {}
             for category, history in self.donation_history.items():
                 by_donation_cat[category] = sum(history) + self.donations.get(category, 0)
@@ -1293,7 +1355,8 @@ class Depot:
             },
             "property": {
                 "total": total_property,
-                "Buildings": total_property,
+                "Buildings": total_property - total_land,
+                "Land": total_land,
             },
         }
 

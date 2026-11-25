@@ -359,6 +359,8 @@ class Game:
         self.nest.load(save_data.get("eggs"))
         # A save from before the player's farm has none
         self.farm = Farm.from_dict(save_data.get("chicken_farm"), load_farm_config(), self.sim.seed, self.state.date)
+        # Its land is the player's property; a save from before that was so gets the records filled in
+        self.depot.sync_land(self.farm.land.owned, self.farm.land.price)
         self.farm_map.reset(self.farm, self.state.date)
         self.lost_sheep_map.sync(self.game_map.map_player.feet)
         self.tiredness.restart(self.state.date)

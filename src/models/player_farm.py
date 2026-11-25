@@ -26,7 +26,7 @@ import pygame
 
 from ..sim.farm.birds import CHICK, OLD, ROOSTER, YOUNG, Bird
 from ..sim.farm.config import COOPS, FENCE, GATE, TROUGH, WATER_BARREL, WELL
-from ..sim.farm.farm import Farm
+from ..sim.farm.farm import LAND, Farm
 from ..sim.farm.layout import Region, Structure
 from ..sim.farm.traits import describe_stat
 from ..sim.farm.troughs import WATER
@@ -62,7 +62,13 @@ class DepotOwner:
         return self.game.depot.money
 
     def pay(self, amount: float, what: str) -> bool:
+        if what == LAND:
+            return self.game.depot.pay_for_land(amount)        # land is property, not a running cost
         return self.game.depot.book_miscellaneous(amount)
+
+    def land_bought(self, plot, price: float) -> None:
+        self.game.depot.record_land(plot, price)
+        self.game.state.log_event("PROPERTY", f"Bought a plot of farm land for {price:,.0f}g")
 
     def earn(self, amount: float, what: str) -> None:
         self.game.depot.book_labor_income(amount, FARM_INCOME)

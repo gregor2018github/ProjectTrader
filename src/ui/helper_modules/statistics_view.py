@@ -40,6 +40,8 @@ SECTIONS = [
     ]),
     ("Assets & Licenses", [
         ("Properties bought",     "properties_bought", _fmt_int),
+        ("Land plots bought",     "land_plots_bought", _fmt_int),
+        ("Spent on land",         "land_spent",        _fmt_gold),
         ("Licenses acquired",     "licenses_acquired", _fmt_int),
     ]),
     ("Finance", [

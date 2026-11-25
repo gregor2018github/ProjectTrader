@@ -29,6 +29,8 @@ class Statistics:
         # Properties & licenses
         self.properties_bought: int = 0         # warehouses (and future buildings) purchased
         self.licenses_acquired: int = 0         # trading licenses granted
+        self.land_plots_bought: int = 0         # plots of farm land bought from the town (Depot.record_land)
+        self.land_spent: float = 0.0            # coins paid for them
 
         # Finance
         self.loans_taken: int = 0               # take_loan() calls
@@ -108,6 +110,8 @@ class Statistics:
             "ledger_entries": self.ledger_entries,
             "properties_bought": self.properties_bought,
             "licenses_acquired": self.licenses_acquired,
+            "land_plots_bought": self.land_plots_bought,
+            "land_spent": self.land_spent,
             "loans_taken": self.loans_taken,
             "donations_total": self.donations_total,
             "goods_donated": self.goods_donated,
@@ -144,6 +148,8 @@ class Statistics:
         obj.ledger_entries = d.get("ledger_entries", 0)
         obj.properties_bought = d.get("properties_bought", 0)
         obj.licenses_acquired = d.get("licenses_acquired", 0)
+        obj.land_plots_bought = d.get("land_plots_bought", 0)
+        obj.land_spent = d.get("land_spent", 0.0)
         obj.loans_taken = d.get("loans_taken", 0)
         obj.donations_total = d.get("donations_total", 0.0)
         obj.goods_donated = d.get("goods_donated", 0)

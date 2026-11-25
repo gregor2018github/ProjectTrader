@@ -5,7 +5,7 @@ player, whose money and goods live in the game's ``Depot``. The farm only
 talks to its owner through ``Owner``; the game hands it a ``DepotOwner``
 (models/player_farm.py), the headless runner and the tests a ``Purse``. No pygame.
 """
-from typing import Dict, Protocol
+from typing import Dict, List, Protocol, Tuple
 
 
 class Owner(Protocol):
@@ -20,6 +20,9 @@ class Owner(Protocol):
 
     def earn(self, amount: float, what: str) -> None:
         """Be paid `amount` for `what`."""
+
+    def land_bought(self, plot: Tuple[int, int], price: float) -> None:
+        """A plot of land has been paid for (``pay`` under "Farm Land") and is now the owner's."""
 
     def holds(self, good: str) -> int:
         """Units of a good in stock."""
@@ -38,6 +41,7 @@ class Purse:
         self._money = float(money)
         self.goods: Dict[str, int] = dict(goods or {})
         self.ledger: Dict[str, float] = {}
+        self.land: List[Tuple[Tuple[int, int], float]] = []      # the plots bought and what each cost
 
     @property
     def money(self) -> float:
@@ -49,6 +53,9 @@ class Purse:
         self._money -= amount
         self.ledger[what] = self.ledger.get(what, 0.0) - amount
         return True
+
+    def land_bought(self, plot: Tuple[int, int], price: float) -> None:
+        self.land.append((tuple(plot), price))
 
     def earn(self, amount: float, what: str) -> None:
         self._money += amount

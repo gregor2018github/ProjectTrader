@@ -32,7 +32,7 @@ class FakeDepot(SimpleNamespace):
         super().__init__(
             wealth=wealth, money_history=list(wealth), property_value_history=[0.0] * n, loan_history=[0.0] * n,
             money=215.0, good_stock={"Wood": 0}, stock_history={"Wood": [0] * n}, storage_capacity=100,
-            house_history=[0] * n, storage_capacity_history=[100] * n,
+            house_history=[0] * n, storage_capacity_history=[100] * n, land_history=[0] * n,
             income_history=[0.0] + [10.0] * DAYS, income=7.0,
             labor_income_history={"Fishing": [0.0] * 5 + [2.0] * (n - 5)}, labor_income={"Fishing": 3.0},
             expenditure_history=[0.0] + [4.0] * DAYS, expenditures=1.0,
@@ -49,6 +49,9 @@ class FakeDepot(SimpleNamespace):
         return 0.0
 
     def get_property_count(self):
+        return 0
+
+    def land_plot_count(self):
         return 0
 
     def total_capacity(self):
