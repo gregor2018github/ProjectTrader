@@ -104,7 +104,6 @@ def test_nothing_is_traded_away_from_a_market_square(depot, wood, game_state):
     (lambda d, gs: setattr(gs, "sold_here", {"Stone"}), "Not sold at this market"),
     (lambda d, gs: gs.closed.add("Wood"), "Booth closed"),
     (lambda d, gs: setattr(gs, "time_level", 1), "Game paused"),
-    (lambda d, gs: d.trading_licenses.clear(), "No licence"),
 ])
 def test_what_stops_both_sides(depot, wood, game_state, setup, reason):
     depot.buy(wood, 5, game_state)
@@ -112,6 +111,19 @@ def test_what_stops_both_sides(depot, wood, game_state, setup, reason):
 
     assert buy_offer(wood, 1, depot, game_state).blocked == reason
     assert sell_offer(wood, 1, depot, game_state).blocked == reason
+
+
+def test_no_licence_only_makes_the_order_dearer(depot, wood, game_state, monkeypatch):
+    monkeypatch.setattr("src.models.depot.UNLICENSED_SURCHARGE_RATE", 0.10)
+    depot.buy(wood, 5, game_state)
+    licensed_buy, licensed_sell = buy_offer(wood, 5, depot, game_state), sell_offer(wood, 5, depot, game_state)
+    depot.trading_licenses.clear()
+    buy, sell = buy_offer(wood, 5, depot, game_state), sell_offer(wood, 5, depot, game_state)
+
+    assert buy.blocked is None and sell.blocked is None
+    assert buy.fee == pytest.approx(licensed_buy.fee + 0.10 * (licensed_buy.total - licensed_buy.fee))
+    assert buy.total > licensed_buy.total and sell.total < licensed_sell.total
+    assert buy.limit <= licensed_buy.limit
 
 
 @pytest.mark.parametrize("setup, quantity, reason", [

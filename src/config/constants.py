@@ -130,6 +130,7 @@ START_TIME = "08:00"                # When the simulation time starts, format: H
 INITIAL_DAILY_COST_OF_LIVING = 2    # Initial daily cost of living for the player
 STARTING_MONEY = 100                # Starting money for the player
 MARKET_FEE_RATE = 0.01              # The market's fee on a trade: this share of what the goods come to, on buying and on selling
+UNLICENSED_SURCHARGE_RATE = 0.10    # Trading a good without its guild's licence is allowed, but adds this share to the fee, both ways (no office spares it)
 # MERCHANT RANK: titles the player climbs and can lose again, see src/models/merchant_rank.py.
 # A rank asks for all four at once: net wealth, property value (buildings at their buy price),
 # lifetime trade volume (goods bought plus goods sold, in coins) and reputation.

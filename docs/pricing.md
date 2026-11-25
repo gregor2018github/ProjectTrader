@@ -93,7 +93,7 @@ The market place holds no money: the stock in it belongs to the **merchants**. E
 Before a player's trade, several gates must pass. They block the trade but don't change the price:
 1. `GameState.is_good_sold_here()`: does the market square the player stands in have a booth for this good?
 2. `GameState.is_good_tradable()`: is one of those booths open right now? (Booths close when their trader goes home; see CLAUDE.md, Map System.)
-3. `Depot.has_license()`: the player needs a valid licence for the good, which is its guild's (a good's `license` in `goods.json`; Flour and Bread go under Wheat, Tools under Iron). One licence covers its whole chain, and its fee per season is the head good's `license_fee`.
+3. `Depot.has_license()`: without a valid licence the good can still be traded, but the fee carries `UNLICENSED_SURCHARGE_RATE` (10 %) more, buying and selling, no office sparing it (`Depot.fee_rate_on`). The licence is its guild's (a good's `license` in `goods.json`; Flour and Bread go under Wheat, Tools under Iron). One licence covers its whole chain, and its fee per season is the head good's `license_fee`.
 4. A positive quantity, the market's stock (whole units, `Good.market_quantity`), money, and storage capacity.
 
 **Profit accounting.** Each buy is pushed onto `purchase_history[good]` with its unit price. A sell consumes those entries oldest-first (FIFO), and each consumed chunk is recorded by `_record_trade_cycle()` as a trade cycle. `Depot.avg_buy_price()` gives the FIFO-weighted average cost of what is still held.

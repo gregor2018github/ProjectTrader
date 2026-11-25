@@ -22,7 +22,7 @@ import pygame
 from ...config.colors import (BLACK, BUTTON_TEXT, BUY_BUTTON, BUY_BUTTON_BORDER, BUY_BUTTON_HOVER, DARK_BROWN,
                               DARK_GRAY, DARK_GREEN, DARK_RED, GRAY, LIGHT_GRAY, PALE_BROWN, PARCHMENT,
                               SELL_BUTTON, SELL_BUTTON_BORDER, SELL_BUTTON_HOVER, TAN, WHITE)
-from ...config.constants import PRICE_TICKS_PER_DAY
+from ...config.constants import PRICE_TICKS_PER_DAY, UNLICENSED_SURCHARGE_RATE
 from ...models.trade_offer import MAX_QUANTITY, Offer, buy_offer, market_block, sell_offer
 
 if TYPE_CHECKING:
@@ -313,7 +313,8 @@ def _draw_quantity_field(screen: pygame.Surface, rect: pygame.Rect, section: str
 
 def status_line(good: "Good", buy: Offer, sell: Offer, hover: Optional[str], depot: "Depot",
                 game_state: "GameState") -> Tuple[str, Tuple[int, int, int]]:
-    """The card's last line: why an order cannot be placed, what the hovered one does, or a licence running out."""
+    """The card's last line: why an order cannot be placed, what the hovered one does, a missing licence's
+    surcharge, or a licence running out."""
     if hover == "buy":
         if buy.blocked:
             return buy.blocked, DARK_RED
@@ -328,6 +329,8 @@ def status_line(good: "Good", buy: Offer, sell: Offer, hover: Optional[str], dep
     blocked = market_block(good.name, depot, game_state)
     if blocked:
         return blocked, DARK_RED
+    if not depot.has_license(good.name, game_state.date):
+        return f"No licence: fee +{UNLICENSED_SURCHARGE_RATE:.0%}", DARK_RED
     expiry = depot.trading_licenses.get(depot.license_name(good.name))
     if expiry is not None:
         days = (expiry - game_state.date).days

@@ -763,14 +763,14 @@ class HouseMenu:
             self.close_button_size,
         )
 
-        # Determine which QuickTrade buttons are disabled (market closed or no license)
+        # Determine which QuickTrade buttons are disabled (market closed; without a licence it is only dearer)
         self.disabled_options: set = set()
         if game_state.game is not None:
             depot = game_state.game.depot
             for option in options:
                 if option.startswith("QuickTrade "):
                     good_name = option[len("QuickTrade "):]
-                    if not self._is_market_open() or not depot.has_license(good_name, game_state.date):
+                    if not self._is_market_open():
                         self.disabled_options.add(option)
 
         # Create button rects
@@ -905,7 +905,7 @@ class HouseMenu:
 
         # Tooltip explaining why a hovered button is disabled
         if hovered_disabled_rect is not None:
-            tip_text = "Market closed" if not self._is_market_open() else "No trading license"
+            tip_text = "Market closed"
             tip_surf = self.font.render(tip_text, True, DARK_RED)
             tip_w = tip_surf.get_width() + 10
             tip_h = tip_surf.get_height() + 6

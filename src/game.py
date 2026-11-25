@@ -599,7 +599,7 @@ class Game:
         self.farm.update(self.state.date, self.farm_owner, self.weather.rain)
         units = self.farm.take_for_sale()
         if units:
-            paid = self.sim.trade_with_player("Eggs", units, buying=False) * (1.0 - self.depot.effective_fee_rate())
+            paid = self.sim.trade_with_player("Eggs", units, buying=False) * (1.0 - self.depot.fee_rate_on("Eggs", self.state.date))
             self.depot.book_labor_income(paid, FARM_INCOME)
             self.farm.book_sale(paid)
             self.state.log_event("FARM", f"Your herder sold {units} Eggs at market for {paid:.1f} coins.")

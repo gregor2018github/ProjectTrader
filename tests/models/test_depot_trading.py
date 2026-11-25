@@ -50,10 +50,9 @@ def test_big_order_pays_more_per_unit_as_the_market_empties(depot, make_good, ga
     (lambda d, g, gs: None, 0, None),
     (lambda d, g, gs: setattr(gs, "sold_here", {"Stone"}), 1, "Wood is not traded at this market."),
     (lambda d, g, gs: gs.closed.add("Wood"), 1, "The Wood booth is closed."),
-    (lambda d, g, gs: d.trading_licenses.pop("Wood"), 1, "No trading license for Wood."),
     (lambda d, g, gs: setattr(g, "market_quantity", 5), 6, "Market cannot fulfill the order."),
     (lambda d, g, gs: setattr(d, "money", 101), 10, "Not enough money."),
-], ids=["nothing", "not-sold-here", "booth-closed", "no-license", "market-short", "no-money"])
+], ids=["nothing", "not-sold-here", "booth-closed", "market-short", "no-money"])
 def test_refused_purchase_changes_nothing(depot, wood, game_state, setup, quantity, warning):
     setup(depot, wood, game_state)
     before = snapshot(depot, wood)
@@ -170,9 +169,35 @@ def test_a_large_lot_pays_a_large_fee(depot, wood, game_state):
     assert depot.money == pytest.approx(10_000 - 1_020)
 
 
-def test_sell_refused_without_license(depot, wood, game_state):
-    depot.buy(wood, 5, game_state)
+# WITHOUT A LICENCE: allowed, but the fee carries the surcharge both ways
+
+@pytest.fixture
+def surcharge(monkeypatch):
+    monkeypatch.setattr("src.models.depot.UNLICENSED_SURCHARGE_RATE", 0.10)
+
+
+def test_buy_without_license_pays_the_surcharge(depot, wood, game_state, surcharge):
     del depot.trading_licenses["Wood"]
 
-    assert not depot.sell(wood, 5, game_state)
-    assert depot.good_stock["Wood"] == 5
+    assert depot.buy(wood, 10, game_state)       # 100 of goods, 2 % fee + 10 % surcharge
+    assert depot.good_stock["Wood"] == 10
+    assert depot.transaction_expenditures == pytest.approx(12)
+    assert depot.money == pytest.approx(10_000 - 112)
+    assert game_state.warnings == []
+
+
+def test_sell_without_license_pays_the_surcharge(depot, wood, game_state, surcharge):
+    depot.buy(wood, 10, game_state)
+    del depot.trading_licenses["Wood"]
+    money = depot.money
+    revenue = wood.quote(10, buying=False)
+
+    assert depot.sell(wood, 10, game_state)
+    assert depot.good_stock["Wood"] == 0
+    assert depot.money == pytest.approx(money + revenue * (1 - 0.12))
+
+
+def test_the_surcharge_is_not_spared_by_an_office(depot, wood, game_state, surcharge):
+    del depot.trading_licenses["Wood"]
+    depot.fee_discount = 0.5
+    assert depot.fee_rate_on("Wood", game_state.date) == pytest.approx(0.01 + 0.10)

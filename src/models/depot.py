@@ -2,6 +2,7 @@ import datetime
 from typing import Dict, Iterable, List, Optional, Any, Sequence, Tuple
 from ..config.constants import (
     ALMS_CATEGORY, BASE_COST_CATEGORY, CHURCH_FEAST_CATEGORY, FOOD_CATEGORY, INN_ROOM_CATEGORY, PACK_SLOTS, PACK_SLOT_SIZE, SLOT_SIZE, STARTING_STORAGE_SLOTS,
+    UNLICENSED_SURCHARGE_RATE,
 )
 from ..ui.transaction_feedback import on_money_spent, on_money_received
 from .statistics import Statistics
@@ -200,13 +201,25 @@ class Depot:
             })
         return result
 
-    def trading_fee(self, amount: float) -> float:
-        """The market's fee on a trade whose goods come to *amount*: a share of it (``effective_fee_rate``).
+    def trading_fee(self, amount: float, good_name: Optional[str] = None,
+                    date: Optional[datetime.datetime] = None) -> float:
+        """The market's fee on a trade whose goods come to *amount*: a share of it.
 
         Paid on top of a purchase and out of a sale's revenue, so a small lot
-        pays little and a large one much.
+        pays little and a large one much. Given the good and the date, a good
+        traded without its licence pays the surcharge too (``fee_rate_on``).
         """
-        return self.effective_fee_rate * amount
+        rate = self.effective_fee_rate if good_name is None else self.fee_rate_on(good_name, date)
+        return rate * amount
+
+    def fee_rate_on(self, good_name: str, date: datetime.datetime) -> float:
+        """The fee's rate on trading this good now: ``effective_fee_rate``, plus
+        ``UNLICENSED_SURCHARGE_RATE`` without its licence. Trading unlicensed is
+        allowed, only dearer, so a player is never locked out of a good."""
+        rate = self.effective_fee_rate
+        if not self.has_license(good_name, date):
+            rate += UNLICENSED_SURCHARGE_RATE
+        return rate
 
     @property
     def effective_fee_rate(self) -> float:
@@ -232,9 +245,6 @@ class Depot:
         if not game_state.is_good_tradable(good.name):
             game_state.show_warning(game_state.good_closed_message(good.name))
             return False
-        if not self.has_license(good.name, game_state.date):
-            game_state.show_warning(f"No trading license for {good.name}.")
-            return False
 
         if good.get_quantity() < quantity_to_buy:
             game_state.show_warning("Market cannot fulfill the order.")
@@ -244,7 +254,7 @@ class Depot:
         total_cost = good.quote(quantity_to_buy, buying=True)
         unit_price = total_cost / quantity_to_buy
 
-        fee = self.trading_fee(total_cost)
+        fee = self.trading_fee(total_cost, good.name, game_state.date)
         if self.money < total_cost + fee:
             game_state.show_warning("Not enough money.")
             return False
@@ -312,9 +322,6 @@ class Depot:
         if not game_state.is_good_tradable(good.name):
             game_state.show_warning(game_state.good_closed_message(good.name))
             return False
-        if not self.has_license(good.name, game_state.date):
-            game_state.show_warning(f"No trading license for {good.name}.")
-            return False
         if good.name not in self.good_stock:
             game_state.show_warning(f"No {good.name} in stock.")
             return False
@@ -326,7 +333,7 @@ class Depot:
         total_revenue = good.quote(quantity_to_sell, buying=False)
         current_sale_price = total_revenue / quantity_to_sell
         
-        fee = self.trading_fee(total_revenue)
+        fee = self.trading_fee(total_revenue, good.name, game_state.date)
         self.money += total_revenue - fee
         self._take_goods(good.name, quantity_to_sell)
         self.good_stock[good.name] -= quantity_to_sell

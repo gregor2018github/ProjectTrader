@@ -4,7 +4,8 @@ The market view's trade desk (``src/ui/layout_modules/trade_desk.py``) shows
 each charted good with a quantity and a Buy and a Sell button. This module
 works out what stands on them: what the order costs or brings with the fee and
 the slippage, where it leaves the price, how much could be traded at the most,
-and the reason it cannot be placed, in the words the desk shows. It draws
+and the reason it cannot be placed (a missing licence is no reason: it only
+makes the fee dearer, ``Depot.fee_rate_on``), in the words the desk shows. It draws
 nothing and keeps nothing; the trade itself is still ``Depot.buy`` / ``sell``,
 which check the same things again.
 """
@@ -42,8 +43,6 @@ def market_block(good_name: str, depot: Any, game_state: Any) -> Optional[str]:
         return "Booth closed"
     if getattr(game_state, "time_level", 3) == 1:
         return "Game paused"
-    if not depot.has_license(good_name, game_state.date):
-        return "No licence"
     return None
 
 
@@ -55,10 +54,11 @@ def price_after(good: Any, quantity: int, buying: bool) -> float:
     return good.get_price() * then / now if now else good.get_price()
 
 
-def max_buy(good: Any, depot: Any) -> int:
-    """The most units the player could buy now: what the market holds, the storage takes and the purse pays."""
+def max_buy(good: Any, depot: Any, date: Any = None) -> int:
+    """The most units the player could buy now: what the market holds, the storage takes and the purse pays
+    (the fee as it is on this good on *date*, the unlicensed surcharge included)."""
     most = max(0, min(depot.room_for(good.name), good.get_quantity(), MAX_QUANTITY))
-    rate = 1.0 + depot.effective_fee_rate
+    rate = 1.0 + (depot.effective_fee_rate if date is None else depot.fee_rate_on(good.name, date))
 
     def affordable(units: int) -> bool:
         return good.quote(units, buying=True) * rate <= depot.money
@@ -90,8 +90,8 @@ def fifo_cost(depot: Any, good_name: str, quantity: int) -> float:
 def buy_offer(good: Any, quantity: int, depot: Any, game_state: Any) -> Offer:
     """Buying *quantity* units of the good now."""
     goods_cost = good.quote(quantity, buying=True) if quantity > 0 else 0.0
-    fee = depot.trading_fee(goods_cost)
-    limit = max_buy(good, depot)
+    fee = depot.trading_fee(goods_cost, good.name, game_state.date)
+    limit = max_buy(good, depot, game_state.date)
     blocked = market_block(good.name, depot, game_state)
     if blocked is None:
         if quantity <= 0:
@@ -109,7 +109,7 @@ def sell_offer(good: Any, quantity: int, depot: Any, game_state: Any) -> Offer:
     """Selling *quantity* units of the good now."""
     held = depot.good_stock.get(good.name, 0)
     revenue = good.quote(quantity, buying=False) if quantity > 0 else 0.0
-    fee = depot.trading_fee(revenue)
+    fee = depot.trading_fee(revenue, good.name, game_state.date)
     blocked = market_block(good.name, depot, game_state)
     if blocked is None:
         if held == 0:

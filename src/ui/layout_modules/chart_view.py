@@ -2,7 +2,7 @@ import pygame
 import datetime
 from typing import Any, Dict, List, Optional, Sequence, TYPE_CHECKING, Tuple
 from ...config.colors import *
-from ...config.constants import SCREEN_WIDTH, SCREEN_HEIGHT, MODULE_WIDTH, CHART_TIME_MARKER_UNIT, PRICE_TICK_MINUTES, PRICE_TICKS_PER_DAY
+from ...config.constants import SCREEN_WIDTH, SCREEN_HEIGHT, MODULE_WIDTH, CHART_TIME_MARKER_UNIT, PRICE_TICK_MINUTES, PRICE_TICKS_PER_DAY, UNLICENSED_SURCHARGE_RATE
 from ..paper import CHART_PAPER_EDGE, draw_paper
 from ..pin_marker import draw_pin_corner
 from ..market_flows import daily_flows, draw_flows_tooltip
@@ -210,7 +210,7 @@ def _draw_chart_hover(screen: pygame.Surface, chart_border: Tuple[int, int], max
             date_text = format_date(hover_date)
 
             no_license = depot is not None and not depot.has_license(closest_good.name, current_date)
-            license_text = "No License" if no_license else None
+            license_text = f"No Licence: fee +{UNLICENSED_SURCHARGE_RATE:.0%}" if no_license else None
 
             # Avg buy price / unrealized P/L (only when holding stock)
             avg_buy_text = None
@@ -597,7 +597,7 @@ def _draw_selection_boxes(screen: pygame.Surface, goods: List['Good'], select_ba
             if game_state is not None and not game_state.is_good_sold_here(good.name):
                 warning = "Not sold at this market"
             elif depot is not None and current_date is not None and not depot.has_license(good.name, current_date):
-                warning = "No License"
+                warning = f"No Licence: fee +{UNLICENSED_SURCHARGE_RATE:.0%}"
             tooltips.append((good, mouse_pos, warning))
     # Render tooltips after all buttons are drawn: the good's name and yesterday's demand and supply
     if tooltips_out is not None:

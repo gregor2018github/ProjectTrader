@@ -246,7 +246,7 @@ class TradeMenu:
         line_gap = 23
         if self.good:
             unit_price = self.good.get_price()
-            fee_rate = self.depot.effective_fee_rate
+            fee_rate = self.depot.fee_rate_on(self.good.name, self.game_state.date)
 
             price_surf = self.font.render(f"Price per Unit: {unit_price:.1f}", True, DARK_GRAY)
             target_surf.blit(price_surf, price_surf.get_rect(center=(body_draw_rect.centerx, info_y + price_surf.get_height() // 2)))
@@ -258,12 +258,12 @@ class TradeMenu:
             hovering_sell = alpha_scale >= 1.0 and self.buttons['sell'].collidepoint(mouse_pos)
             if hovering_buy:
                 goods_cost = self.good.quote(self.quantity, buying=True)
-                total = goods_cost + self.depot.trading_fee(goods_cost)
+                total = goods_cost + self.depot.trading_fee(goods_cost, self.good.name, self.game_state.date)
                 total_surf = self.font.render(f"Total Cost: {total:.1f}", True, DARK_BROWN)
                 target_surf.blit(total_surf, total_surf.get_rect(center=(body_draw_rect.centerx, info_y + line_gap * 2 + total_surf.get_height() // 2)))
             elif hovering_sell:
                 revenue = self.good.quote(self.quantity, buying=False)
-                total = revenue - self.depot.trading_fee(revenue)
+                total = revenue - self.depot.trading_fee(revenue, self.good.name, self.game_state.date)
                 total_surf = self.font.render(f"Total Income: {total:.1f}", True, DARK_BROWN)
                 target_surf.blit(total_surf, total_surf.get_rect(center=(body_draw_rect.centerx, info_y + line_gap * 2 + total_surf.get_height() // 2)))
 
