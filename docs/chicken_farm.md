@@ -174,7 +174,8 @@ footprint; their hen ladders' points are estimated for `House_56` and `House_57`
 - **Open gates let nothing out.** Chickens keep to their pen whatever the gate.
 - **Eggs in the depot do not spoil.** Spoilage applies on the farm (pen and basket). The depot has
   no per-lot ageing.
-- **Carried birds do not eat or age in hunger.** They still die of old age.
+- **Carried birds have nothing to eat or drink.** In the crate they go hungry and thirsty like a
+  neglected flock and die in about two and a half days; let out in time, they are none the worse.
 - **The herder is unseen** and is not an NPC on the map. He does his rounds at 8:00 and 16:00.
 - **Costs are booked as miscellaneous expenses** in the depot, income as "Chicken Farm". The farm's
   own books by category are `Farm.books`, not shown anywhere yet.

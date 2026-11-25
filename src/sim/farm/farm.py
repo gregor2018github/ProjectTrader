@@ -13,7 +13,8 @@ Each game hour (``_hour``), in this order:
 1. what was being built and is ready now stands (pens are worked out anew);
 2. every bird in a pen gets hungrier and thirstier, then eats and drinks from
    its pen's troughs (troughs.py: shared out evenly, the food's effects mixed
-   in by rations);
+   in by rations); a bird carried in the crate gets hungrier and thirstier
+   with nothing to eat or drink;
 3. its neglect, health and mood follow (birds.py), and a hen lays her share of
    the day's eggs: fertile if a grown rooster shares her pen (one serves
    ``hens_per_rooster``), lost if the pen's nest is full;
@@ -311,7 +312,7 @@ class Farm:
         bird = self._new_bird(sex, random_genome(self.config, rng), now - datetime.timedelta(days=age), None)
         self.crate.append(bird.id)
         self.stats["birds_bought"] += 1
-        return Outcome(True, f"A {sex} is in your crate. Let it out in one of your pens.")
+        return Outcome(True, f"A {sex} is in your crate. Let it out in one of your pens before it goes thirsty.")
 
     def why_not_release(self, tile: Tile) -> Optional[str]:
         if not self.crate:
@@ -526,6 +527,11 @@ class Farm:
         for key, birds in by_pen.items():
             self._feed_pen(regions[key], birds)
             self._lay(regions[key], birds, t, season)
+        # Birds carried in the crate get hungry and thirsty too, with nothing to eat or drink: let out
+        # late, they weaken, and left long enough they die (they do not lay while carried)
+        carried = self.carried()
+        if carried:
+            self._feed_pen(None, carried)
         self._rain_hour()
         if t.hour == self.config.needs.night_hour:
             self._night(by_pen, regions, season)
@@ -534,7 +540,7 @@ class Farm:
                 self._event(t, "herder_says", message)
         if t.hour == 0:
             self._day(t, owner)
-        for bird in self.placed_birds():
+        for bird in self.placed_birds() + self.carried():
             if bird.health <= 0:
                 self._bury(bird, t, "neglect")
 

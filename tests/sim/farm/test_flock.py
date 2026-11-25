@@ -261,3 +261,24 @@ def test_longevity_sets_the_lifespan(config):
     long_lived.genome.stats["longevity"], short_lived.genome.stats["longevity"] = 1.3, 0.7
     assert long_lived.lifespan_days(config) == pytest.approx(config.birds.lifespan_days * 1.3)
     assert short_lived.dies_of_age(config) < long_lived.dies_of_age(config)
+
+
+def test_a_bird_carried_too_long_goes_thirsty_and_dies(config, owner):
+    """The crate has no troughs: a bird left in it weakens like a neglected one, then dies."""
+    farm = penned_farm(config, owner)
+    farm.buy_bird("hen", owner, farm.clock)
+    hen = farm.carried()[0]
+    farm.update(farm.clock + datetime.timedelta(hours=14), owner)
+    assert hen.neglect(config) != FINE and hen.health == 1.0      # thirsty, not yet weakening
+    _run(farm, owner, 5)
+    assert hen.id not in farm.birds and not farm.crate and farm.stats["died_neglect"] == 1
+
+
+def test_a_bird_let_out_soon_after_buying_is_none_the_worse(config, owner):
+    farm = penned_farm(config, owner)
+    stock_troughs(farm, owner)
+    farm.buy_bird("hen", owner, farm.clock)
+    farm.update(farm.clock + datetime.timedelta(hours=3), owner)
+    farm.release((3, 5), farm.clock)
+    _run(farm, owner, 1)
+    assert farm.placed_birds()[0].neglect(config) == FINE and farm.placed_birds()[0].health == 1.0

@@ -31,7 +31,8 @@ See docs/chicken_farm.md (design, balance, placeholders, limitations).
 - [x] keep NPCs from walking through the farm's fences: the land is kept out of their routes (`NavGrid.block_area`, models/player_farm.py)
 - [ ] chickens in an L-shaped pen cut across its inside corner (they walk straight lines); route them by the pen's tiles
 - [ ] an open farm gate lets nothing out; chickens could slip out like Flip
-- [ ] eggs stop spoiling once packed into the depot (the depot has no per-lot ageing); carried birds in the crate do not get hungry
+- [ ] eggs stop spoiling once packed into the depot (the depot has no per-lot ageing)
+- [x] carried birds in the crate get hungry and thirsty, and die if left too long (models: `Farm._hour`)
 - [ ] show the farm on the Town Plan (prepared once at load)
 - [ ] a farm ledger in the depot view from `Farm.books` (costs are booked as miscellaneous, income as "Chicken Farm")
 
