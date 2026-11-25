@@ -47,7 +47,8 @@ OBSERVE_OPTION = "Observe"
 
 def iter_figurines(game_map: 'GameMap') -> Iterator['Figurine']:
     """Yield every figurine in sight on the map, in render-queue order (player last)."""
-    for figurine in (*game_map.tmx_map.sheep, *game_map.tmx_map.chickens, *game_map.tmx_map.npcs,
+    for figurine in (*game_map.tmx_map.sheep, *game_map.tmx_map.chickens, *game_map.tmx_map.farm_chickens,
+                     *game_map.tmx_map.npcs,
                      game_map.map_player):
         if not figurine.is_hidden:
             yield figurine
@@ -142,9 +143,17 @@ def show_figurine_menu(
     from ...models.figurines.animals.sheep import Sheep
     from ...models.figurines.humans.npcs.npc import NPC
 
+    from ...models.figurines.humans.npcs.trader_farmer import TraderFarmer
+    from . import farm_menus
+
     options: List[str] = []
     if figurine is game_state.game.game_map.map_player:
         options.append("Inventory")
+        # The chickens carried from the farmer, let out in the player's own pen (farm_menus.py)
+        options += farm_menus.player_options(game_state)
+    # The farmer sells hens and roosters for the player's farm, and buys carried ones back
+    if isinstance(figurine, TraderFarmer):
+        options += farm_menus.farmer_options(game_state)
     introduction = introduction_of(figurine)
     thanks = waiting_thanks(game_state, figurine)
     if introduction is not None:
@@ -168,6 +177,7 @@ def show_figurine_menu(
         options.append(PET_SHEEP_OPTION)
     if isinstance(figurine, Chicken):
         options.append(OBSERVE_OPTION)
+        options += farm_menus.chicken_options(game_state, figurine)
     # Inspect is a debugging aid, only offered with the debug overlay on
     if settings_store.get("show_map_debug"):
         options.append("Inspect")
@@ -176,6 +186,17 @@ def show_figurine_menu(
         return False
 
     def menu_callback(option_text: str) -> None:
+        if option_text == farm_menus.RELEASE_OPTION:
+            farm_menus.release_where_standing(game_state)
+            menu.close()
+            return
+        if option_text == farm_menus.PICK_UP_OPTION:
+            farm_menus.pick_up(game_state, figurine)
+            menu.close()
+            return
+        if isinstance(figurine, TraderFarmer) and farm_menus.do_farmer_option(game_state, option_text):
+            menu.close()
+            return
         if option_text == "Inventory":
             from .player_inventory import open_player_inventory
             open_player_inventory(game_state)

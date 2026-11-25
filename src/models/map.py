@@ -199,6 +199,8 @@ class TMXMap:
         self.sheep: List[Sheep] = []
         #: The pen's chickens, made for the flock's looks by dress_chickens; none until then
         self.chickens: List[Chicken] = []
+        #: The player's own farm's chickens (models/player_farm.py's FarmOnMap keeps them)
+        self.farm_chickens: List[Chicken] = []
         #: Where the chickens' feet may go: the "Chickens" rectangle on the Movements layer, if there is one
         self.chicken_zone: Optional[pygame.Rect] = None
         #: Where the chickens sleep: the building with a Chicken_capacity (chicken_coop.py), if there is one
@@ -1318,7 +1320,7 @@ class TMXMap:
     def update_chickens(self, dt: float, player_feet=None, now=None) -> None:
         """Advance the chickens (once per frame when not paused); they run from the player's feet and go in
         for the night by `now`."""
-        for chicken in self.chickens:
+        for chicken in (*self.chickens, *self.farm_chickens):
             chicken.update(dt, player_feet, now)
 
     def update_npcs(self, dt: float, current_time: datetime.datetime) -> None:
@@ -1633,7 +1635,7 @@ class GameMap:
         
         self.camera.set_zoom(self.zoom_levels[self.zoom_index])
         self.map_player.on_zoom_change()
-        for animal in (*self.tmx_map.sheep, *self.tmx_map.chickens):
+        for animal in (*self.tmx_map.sheep, *self.tmx_map.chickens, *self.tmx_map.farm_chickens):
             animal.on_zoom_change()
         for npc in self.tmx_map.npcs:
             npc.on_zoom_change()

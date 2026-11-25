@@ -137,6 +137,8 @@ class GameState:
         self.active_dropdown: Optional['Dropdown'] = None  # Stores the currently open dropdown
         self.dropdowns: Dict[str, Any] = {}  # Stores all dropdown instances
         self.info_window: Optional['InfoWindow'] = None  # For modal dialogs like quit confirmation
+        #: Building on the player's chicken farm, while it is open (ui/helper_modules/farm_build_mode.py)
+        self.farm_build: Optional[Any] = None
         self.dialogue: Optional[Any] = None  # A story dialogue with a portrait (ui/helper_modules/dialogue.py), e.g. the intro's
         self.warning: Optional[WarningMessage] = None      # For warning messages
         self.cursor_visible: bool = True

@@ -262,6 +262,11 @@ def draw_map_view(
     # What acts on the player (a meal, the weather, tiredness), as circles in the top left corner
     draw_effect_circles(screen, map_content_rect, game_state)
 
+    # Building on the player's farm: the land, the pens and what the tool would do (farm_build_mode.py)
+    farm_build = getattr(game_state, "farm_build", None)
+    if farm_build is not None:
+        farm_build.draw(screen, map_content_rect, game_map, game_state)
+
     # The address the player is looking for, folded at the top, while they look
     note = getattr(game_state.game, "address_note", None)
     if note is not None and intro is not None and intro.finding_shop:
@@ -360,7 +365,7 @@ def _draw_sleep_zs(screen: pygame.Surface, game_map: 'GameMap', offset_x: int, o
     away from its face, growing a little and fading out."""
     from ...models.figurines.animals.chicken_look import FRAME_W, LEFT_ROOM
     camera = game_map.camera
-    for chicken in getattr(game_map.tmx_map, "chickens", ()):
+    for chicken in (*getattr(game_map.tmx_map, "chickens", ()), *getattr(game_map.tmx_map, "farm_chickens", ())):
         if chicken.state != "roost" or chicken.is_hidden:
             continue
         # Over the head, which is at the front of the frame (its left facing left)

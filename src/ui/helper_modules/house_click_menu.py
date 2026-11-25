@@ -411,6 +411,12 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
         game_state.show_warning(WARN_BUILDINGS)
         return
 
+    # The player's own chicken farm has menus of its own (farm_menus.py)
+    if getattr(house, "farm_id", None) is not None:
+        from .farm_menus import show_farm_menu
+        show_farm_menu(game_state, house, click_pos)
+        return
+
     # Create an info window styled as a menu. Inspect is a debugging aid,
     # only offered with the debug overlay on
     options = ["Inspect"] if settings_store.get("show_map_debug") else []
@@ -445,6 +451,8 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
         options.insert(0, "Donate Money")
 
     if isinstance(house, Town):
+        # The land west of town is bought from the town, and built on (farm_build_mode.py)
+        options.insert(0, "Farm Land")
         options.insert(0, "General Statistics")
         options.insert(0, "Population Stats")
         options.insert(0, "Town Council")
@@ -649,6 +657,13 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
         if option_text == "Town Council" and isinstance(house, Town):
             from .council_window import open_council_window
             open_council_window(game_state, house)
+            return
+
+        if option_text == "Farm Land" and isinstance(house, Town):
+            from .farm_build_mode import open_build_mode
+            game_state.info_window = None
+            game_state.active_house_menu = None
+            open_build_mode(game_state)
             return
 
         if option_text == "Population Stats" and isinstance(house, Town):

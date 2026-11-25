@@ -103,7 +103,7 @@ CHICKEN = Look(post_top=-24, post_top_spread=2, post_across=(0.62, 1.10, 0.98, 0
                grey_chance=0.45, split_chance=0.2,
                palette=Palette(rail=(156, 118, 80), post=(124, 92, 62), end_grain=(176, 150, 116),
                                outline=(60, 44, 30), grey=(136, 128, 114)))
-LOOKS = {'field_fence': FIELD, 'chicken_fence': CHICKEN}
+LOOKS = {'field_fence': FIELD, 'chicken_fence': CHICKEN, 'farm_fence': CHICKEN}
 
 
 def _wood(pal, rng, base, grey_chance=FIELD.grey_chance):

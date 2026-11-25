@@ -66,7 +66,9 @@ class ChickenWindow:
         self.game_state = game_state
         self.chicken = chicken
         now = game_state.date
-        self.lines: List[Tuple[str, str]] = observation(chicken.hen, now)
+        # The player's own birds say more of themselves (models/player_farm.py's FarmHenView)
+        own = getattr(chicken.hen, "observation", None)
+        self.lines: List[Tuple[str, str]] = own(now) if own is not None else observation(chicken.hen, now)
         self.title = chicken.hen.stage(now)
         self.sheet = self._draw_sheet()
         total_w = SCREEN_WIDTH + SIDEBAR_WIDTH

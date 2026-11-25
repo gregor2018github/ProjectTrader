@@ -17,6 +17,8 @@ from .ui.layout_modules.town_plan import TownPlan
 from .ui import cursor
 from .models.good import Good
 from .models.chickens import Flock
+from .models.player_farm import FARM_INCOME, DepotOwner, FarmOnMap
+from .sim.farm import Farm, load_config as load_farm_config
 from .models.chicken_eggs import EGGS_PER_UNIT, Nest
 from .models.chicken_troughs import FEED, WATER, Troughs, trough_title
 from .models.depot import Depot
@@ -224,6 +226,12 @@ class Game:
         self.nest: Nest = Nest()
         if self.game_map.tmx_map.pen_keeper is not None:
             self.game_map.tmx_map.pen_keeper.fetch_eggs(None, self.nest, self._sell_keepers_eggs)
+        # The player's own chicken farm west of town (src/sim/farm/), none of it theirs yet; the map shows
+        # what they build and keep there (models/player_farm.py). Edric's pen above is not touched by it.
+        self.farm: Farm = Farm(load_farm_config(), self.sim.seed, self.state.date)
+        self.farm_owner: DepotOwner = DepotOwner(self)
+        self.farm_map: FarmOnMap = FarmOnMap(self.farm, self.game_map.tmx_map)
+        self.farm_map.sync(self.state.date)
 
         # Queue of notices (license expiry, rank changes) to be shown as info dialogs one at a time
         self._pending_notices: List[Union[str, RankRise, SessionReport]] = []
@@ -349,6 +357,9 @@ class Game:
         self.show_troughs()
         # A save from before the eggs has an empty nest
         self.nest.load(save_data.get("eggs"))
+        # A save from before the player's farm has none
+        self.farm = Farm.from_dict(save_data.get("chicken_farm"), load_farm_config(), self.sim.seed, self.state.date)
+        self.farm_map.reset(self.farm, self.state.date)
         self.lost_sheep_map.sync(self.game_map.map_player.feet)
         self.tiredness.restart(self.state.date)
         self.address_note.reset()
@@ -582,6 +593,22 @@ class Game:
         if eggs > 0 and keeper is not None:
             self.sim.sell_from_townsfolk("Eggs", eggs / EGGS_PER_UNIT, keeper.SOCIAL_CLASS)
 
+    def _update_farm(self) -> None:
+        """Run the player's farm up to the clock: sell what the herder took to market, tell what happened,
+        and keep the map in step (models/player_farm.py)."""
+        self.farm.update(self.state.date, self.farm_owner, self.weather.rain)
+        units = self.farm.take_for_sale()
+        if units:
+            paid = self.sim.trade_with_player("Eggs", units, buying=False) * (1.0 - self.depot.effective_fee_rate())
+            self.depot.book_labor_income(paid, FARM_INCOME)
+            self.farm.book_sale(paid)
+            self.state.log_event("FARM", f"Your herder sold {units} Eggs at market for {paid:.1f} coins.")
+        for event in self.farm.drain_events():
+            self.state.log_event("FARM", event.message)
+            if event.kind != "died" or "neglect" in event.message:
+                self.state.show_warning(event.message)
+        self.farm_map.sync(self.state.date)
+
     def show_troughs(self) -> None:
 
         """Let each trough on the map show what is in it, and be called by it (models/trough.py)."""
@@ -593,7 +620,7 @@ class Game:
     def _play_chicken_sounds(self) -> None:
         """A cluck or an alarm from each chicken that wants one, softer the farther it is from the player."""
         px, py = self.game_map.map_player.feet
-        for chicken in self.game_map.tmx_map.chickens:
+        for chicken in (*self.game_map.tmx_map.chickens, *self.game_map.tmx_map.farm_chickens):
             takes = self.chicken_sounds.get(chicken.wants_sound or "")
             if not takes:
                 continue
@@ -779,6 +806,8 @@ class Game:
                     keeper = self.game_map.tmx_map.pen_keeper
                     if keeper is not None:
                         keeper.see_to_unseen(self.state.date)
+                    # The player's own farm runs its hours (src/sim/farm/)
+                    self._update_farm()
 
 
                     # The economy catches up with the clock: prices every PRICE_TICK_MINUTES,
@@ -1251,7 +1280,7 @@ class Game:
                   fog=self.game_map.map_fog, weather=self.weather,
                   merchant_rank=self.merchant_rank, intro=self.intro, council=self.council,
                   harvest=self.game_map.tmx_map.harvest, lost_sheep=self.lost_sheep, chickens=self.flock,
-                  troughs=self.troughs, eggs=self.nest, background=background)
+                  troughs=self.troughs, eggs=self.nest, farm=self.farm, background=background)
 
     def reset_autosave_timer(self) -> None:
         """Start a full autosave interval from now (e.g. after loading a save)."""

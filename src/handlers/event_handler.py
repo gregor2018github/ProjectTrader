@@ -93,6 +93,12 @@ class EventHandler:
         if game_state.info_window and hasattr(game_state.info_window, 'handle_event'):
             game_state.info_window.handle_event(event)
             
+        # Building on the farm takes the map's clicks and its keys while it is open (farm_build_mode.py)
+        farm_build = getattr(game_state, 'farm_build', None)
+        if (farm_build is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
+                and farm_build.handle_event(event, game_state)):
+            return self.running
+
         # The town plan zooms and is dragged around while it is shown and
         # nothing is open over it
         town_plan = getattr(game_state.game, 'town_plan', None)

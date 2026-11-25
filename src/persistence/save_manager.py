@@ -140,7 +140,7 @@ def _unpack(blob: bytes) -> Dict[str, Any]:
 # Serialization
 # ---------------------------------------------------------------------------
 
-def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None, lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None) -> Dict[str, Any]:
+def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None, lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None, farm: Any = None) -> Dict[str, Any]:
     return {
         "save_version": SAVE_VERSION,
         "saved_at": _dt_to_str(datetime.datetime.now()),
@@ -271,6 +271,9 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
         # The eggs in the coop's nesting box and what the keeper fetched (models/chicken_eggs.py); a save
         # without it has an empty nest
         "eggs": eggs.to_save() if eggs is not None else None,
+        # The player's own chicken farm (src/sim/farm/): land, buildings, flock, eggs, herder; a save
+        # without it has no farm yet
+        "chicken_farm": farm.to_dict() if farm is not None else None,
     }
 
 
@@ -319,7 +322,7 @@ def _write_frozen(slot: int, frozen: bytes) -> None:
 
 def save_game(slot: int, game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None,
               lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None,
-              background: bool = False) -> None:
+              farm: Any = None, background: bool = False) -> None:
     """Serialize the full game state and write it to the given slot file
     (1-based, or AUTOSAVE_SLOT).
 
@@ -331,7 +334,7 @@ def save_game(slot: int, game_state: Any, player: Any, depot: Any, goods: List[A
     wait_for_save()
     os.makedirs(SAVES_PATH, exist_ok=True)
     data = _serialize_game(game_state, player, depot, goods, save_name, sim, fog, weather, merchant_rank, intro, council,
-                           harvest, lost_sheep, chickens, troughs, eggs)
+                           harvest, lost_sheep, chickens, troughs, eggs, farm)
 
     if background:
         try:
