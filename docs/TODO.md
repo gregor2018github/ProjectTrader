@@ -28,7 +28,7 @@ See docs/chicken_farm.md (design, balance, placeholders, limitations).
   - [ ] a rooster look (now a hen drawn 10 % bigger)
   - [ ] check the hen ladder's points on the small and large coops (House_56, House_57, estimated in COOP_SPRITES)
 - [ ] a herder NPC on the map: the hired herder works unseen so far
-- [ ] keep NPCs from walking through the farm's fences: the NavGrid is built once at load (block the land, or update the grid when something is built)
+- [x] keep NPCs from walking through the farm's fences: the land is kept out of their routes (`NavGrid.block_area`, models/player_farm.py)
 - [ ] chickens in an L-shaped pen cut across its inside corner (they walk straight lines); route them by the pen's tiles
 - [ ] an open farm gate lets nothing out; chickens could slip out like Flip
 - [ ] eggs stop spoiling once packed into the depot (the depot has no per-lot ageing); carried birds in the crate do not get hungry

@@ -275,6 +275,11 @@ class NavGrid:
                     continue
                 self.blocked[row + cell_x] = 0
 
+    def block_area(self, rect: pygame.Rect) -> None:
+        """Keep routes out of a world rectangle from now on (the player's farm land, whose fences go up
+        while playing; a route already worked out is not changed, so call it before any is)."""
+        self._block_rect(rect)
+
     def _block_rect(self, rect: pygame.Rect) -> None:
         """Mark every cell the given world rectangle touches.
 

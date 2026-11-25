@@ -12,7 +12,7 @@ The farm's rules are ``src/sim/farm/`` (no pygame). Here:
   opens a menu when clicked; a gate is a ``Gate``, a trough a ``Trough``),
   rebuilt when something is built, finished or taken down; and every bird in a
   pen is a ``FarmChicken`` in ``TMXMap.farm_chickens``. ``sync`` is called each
-  game update.
+  game update. The land is kept out of the townsfolk's routes (``NavGrid.block_area``).
 
 Edric's pen, its flock and troughs (models/chickens.py and the rest) are not
 touched by any of it.
@@ -195,6 +195,12 @@ class FarmOnMap:
         self._pictures: Dict[str, Optional[pygame.Surface]] = {}
         self._grown_hour: Optional[datetime.datetime] = None
         tmx_map.farm_chickens = []
+        # The townsfolk's routes keep off the land, whose fences go up while playing and which the grid,
+        # made once at load, would not see: it is open grass with no door on it, so nobody needs to cross
+        nav = getattr(tmx_map, "nav", None)
+        if nav is not None:
+            x, y, width, height = farm.land.grid_rect_tiles()
+            nav.block_area(pygame.Rect(x * self.tile, y * self.tile, width * self.tile, height * self.tile))
 
     # -- whose and where -----------------------------------------------------------------
 

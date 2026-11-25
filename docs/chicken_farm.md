@@ -166,9 +166,9 @@ footprint; their hen ladders' points are estimated for `House_56` and `House_57`
 
 ## Known limitations
 
-- **NPCs do not see the farm.** The map's `NavGrid` is built once at load. No door, road or route
-  crosses the land, but a townsperson could walk through a fence. The player is blocked as by any
-  building.
+- **NPCs keep off the whole land.** The map's `NavGrid` is built once at load and does not see fences
+  built later, so `FarmOnMap` takes the whole land grid out of the townsfolk's routes
+  (`NavGrid.block_area`); they walk round it. No door lies on it, so nobody needs to cross it.
 - **Pens of any shape, chickens in rectangles.** A chicken only picks spots inside its pen's tiles,
   but it walks straight lines, so in an L-shaped pen it can cut across the inside corner.
 - **Open gates let nothing out.** Chickens keep to their pen whatever the gate.
@@ -184,7 +184,6 @@ footprint; their hen ladders' points are estimated for `House_56` and `House_57`
 
 - An NPC herder figure walking the farm (reuse `PenKeeper`'s walking with the farm's troughs and
   coop as targets).
-- Dynamic `NavGrid` blocking for farm structures, or keep NPC routes off the land.
 - A farm ledger page in the depot view from `Farm.books`.
 - Gates the chickens can slip out of, like Flip.
 - Draw the placeholders above. A rooster look (`chicken_look` parts) would also make breeding readable.
