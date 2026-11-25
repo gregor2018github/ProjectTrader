@@ -13,6 +13,28 @@ See docs/p1_living_market.md and docs/roadmap.md ("Known issues and loose ends")
 - [ ] loose end: shortages and gluts are not visible on the map yet (empty or overflowing stalls, remarks from the townsfolk)
 - [ ] next candidates for the sim: the depot's daily books (cost of living, loans, overdraft, wealth history), the weather, the crops' growth
 
+## The player's chicken farm (branch feature/chicken-farm)
+
+See docs/chicken_farm.md (design, balance, placeholders, limitations).
+
+- [ ] playtest the farm by hand: buy land at the town hall ("Farm Land"), fence a pen, build, buy birds at the farmer, care, collect, breed
+- [ ] decide the egg's worth: a well-run 20-hen farm earns only about 15 coins a game year and pays back its setup by year 7; raise Eggs' outside price (to about 2) or put fewer eggs in a unit, then retune the farm (`python -m src.sim.farm.run`)
+- [ ] draw the placeholders:
+  - [ ] water barrel and well (drawn by code in player_farm_pictures.py)
+  - [ ] a farm gate across and down the picture, shut and open (now the fence piece retinted / with its rails cut out)
+  - [ ] troughs of Bread, Herbs, Fish and Meat (now the grain trough tinted)
+  - [ ] a construction look (now the picture faded in scaffold poles)
+  - [ ] a one-tile fence piece down the picture with a proper rail (wood_fence_painter.py paints only its post at length 1)
+  - [ ] a rooster look (now a hen drawn 10 % bigger)
+  - [ ] check the hen ladder's points on the small and large coops (House_56, House_57, estimated in COOP_SPRITES)
+- [ ] a herder NPC on the map: the hired herder works unseen so far
+- [ ] keep NPCs from walking through the farm's fences: the NavGrid is built once at load (block the land, or update the grid when something is built)
+- [ ] chickens in an L-shaped pen cut across its inside corner (they walk straight lines); route them by the pen's tiles
+- [ ] an open farm gate lets nothing out; chickens could slip out like Flip
+- [ ] eggs stop spoiling once packed into the depot (the depot has no per-lot ageing); carried birds in the crate do not get hungry
+- [ ] show the farm on the Town Plan (prepared once at load)
+- [ ] a farm ledger in the depot view from `Farm.books` (costs are booked as miscellaneous, income as "Chicken Farm")
+
 ## High Priority
 
 - [ ] design and add three houses that are horizontally oriented
