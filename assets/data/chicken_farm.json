@@ -29,9 +29,9 @@
   },
 
   "foods": {
-    "Wheat":  {"rations": 80, "laying": 1.0,  "health": 0.0,  "mood": 0.6},
-    "Flour":  {"rations": 90, "laying": 0.95, "health": 0.0,  "mood": 0.5},
-    "Bread":  {"rations": 110, "laying": 0.85, "health": 0.0, "mood": 0.5},
+    "Wheat":  {"rations": 100, "laying": 1.0,  "health": 0.0,  "mood": 0.6},
+    "Flour":  {"rations": 110, "laying": 0.95, "health": 0.0,  "mood": 0.5},
+    "Bread":  {"rations": 130, "laying": 0.85, "health": 0.0, "mood": 0.5},
     "Herbs":  {"rations": 30, "laying": 1.0,  "health": 0.12, "mood": 0.9},
     "Fish":   {"rations": 40, "laying": 1.2,  "health": 0.03, "mood": 0.8},
     "Meat":   {"rations": 50, "laying": 1.25, "health": 0.05, "mood": 0.9}
@@ -46,15 +46,15 @@
     "laying_from_days": 9,
     "young_laying": 0.5,
     "chick_size": 0.5,
-    "lifespan_days": 98,
+    "lifespan_days": 112,
     "old_from_share": 0.6,
     "old_laying_floor": 0.25,
     "bought_age_days": [14, 28]
   },
 
   "laying": {
-    "per_day": {"Spring": 1.0, "Summer": 0.9, "Autumn": 0.7, "Winter": 0.4},
-    "mood_floor": 0.8,
+    "per_day": {"Spring": 1.0, "Summer": 1.0, "Autumn": 0.8, "Winter": 0.5},
+    "mood_floor": 0.9,
     "outside_share": 0.75,
     "eggs_per_unit": 12
   },

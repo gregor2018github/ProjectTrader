@@ -1,0 +1,190 @@
+# The player's chicken farm
+
+The player buys land west of town, fences pens, builds coops, troughs and water, buys hens and
+roosters at the farmer, looks after them by hand or hires a herder, collects and sells eggs, and
+breeds the flock. The plan it was built from is `chicken_farm_plan.md`.
+
+## Where it lives
+
+| Part | Where |
+|---|---|
+| The rules (no pygame) | `src/sim/farm/`: `farm.py` (the actor and its hours), `land.py`, `layout.py` (structures, pens), `birds.py`, `traits.py`, `troughs.py`, `eggs.py`, `herder.py`, `owner.py`, `config.py` |
+| Every number | `assets/data/chicken_farm.json` |
+| Headless runs | `python -m src.sim.farm.run --years 8 --seeds 1 2 3` (`run.py`) |
+| On the map | `src/models/player_farm.py` (owner adapter, structures as houses, chickens), `player_farm_pictures.py` |
+| Menus, build mode | `src/ui/helper_modules/farm_menus.py`, `farm_build_mode.py` |
+| Save | the `"chicken_farm"` block (`Farm.to_dict`); a save without it has no farm |
+| Tests | `tests/sim/farm/` (the rules), `tests/models/test_player_farm.py`, `tests/ui/test_farm_menus.py` |
+
+Edric's pen (`models/chickens.py`, `chicken_troughs.py`, `chicken_eggs.py`, `chicken_coop.py`,
+`trough.py`, `PenKeeper`) is untouched: none of those files changed, and their tests pass as before.
+The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), through
+`FarmHenView`.
+
+## How it plays
+
+- **Land.** A grid of 8 × 9 plots of 3 × 3 tiles, its top-left tile (40, 96), on the empty grass
+  west of the market (no trees, buildings, water or doors on it or within two tiles; the market is
+  about 40 tiles east). The town hall's **Farm Land** opens the build mode. The first plot may be any;
+  each later one must share a side with owned land and costs `first_price × price_growth^owned`.
+- **Building** (build mode, keys 1–0): fences and gates go on tile edges, one tile at a time, where
+  either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
+  the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and
+  says why on its bar. Coops and troughs only go inside a pen; the barrel or well anywhere owned. Each
+  costs coin plus Wood from the stock and stands after its build time, drawn faded in scaffolding
+  until then. Something being built can be called off for a full refund; nothing can be built where
+  the player stands, and no fence can come down while it would let chickens out.
+- **Chickens.** The farmer sells hens and roosters into a crate (6 at most). Standing in their own
+  pen, the player lets them out from their own figure's menu; anywhere else it is refused. A
+  chicken's menu offers **Pick Up** (not a hen sitting on eggs); the farmer buys carried birds back.
+- **Care.** At the barrel or well **Fetch Water** fills two buckets; a trough takes a bucket
+  (**Pour in Water**) or a food from the stock (**Fill with …**), or is tipped out. A trough holds
+  water or one food at a time and shows which. **Collect Eggs** at a coop or trough gathers the pen's
+  eggs; whole dozens go into the stock as Eggs, loose ones stay in a basket. **Look at the Pen** sums
+  it up.
+- **Herder.** Hired at a coop for a daily wage, he fills the troughs twice a day (water free, food
+  from the **feed bin** the player stocks at the coop), gathers the eggs and sells the dozens at
+  market (or leaves them in the basket). A day he cannot be paid, he leaves.
+
+## The rules, in short
+
+Each game hour every bird eats and drinks from its pen's troughs (a belly of a day's food, half a
+day's water), the food's effects mixing in by rations; a hen lays her share of the day's eggs. The
+neglect stages:
+
+| Stage | When |
+|---|---|
+| Hungry / Thirsty | belly below 35 % |
+| Too hungry to lay | 12 hours with an empty belly (6 without water) |
+| Weakening | 24 hours (12 without water): health falls 0.35 a day hungry, 0.6 thirsty, slower for hardy birds |
+| Dead | health 0: about 5 days with water and no food, under 3 days without water |
+
+Health mends 0.1 a day while fed and watered, more on Herbs.
+
+Laying: 1.0, 1.0, 0.8, 0.5 eggs a day by season (Spring to Winter), times the bird's `laying`
+trait, its food's laying, its mood (0.9 to 1) and its age (a pullet half from day 9, full from day
+14, falling to a quarter over the last 40 % of its life). Brooding hens and roosters lay nothing.
+
+Eggs left in the pen spoil after 5 days, in the basket after 7. An egg is fertile when a grown
+rooster shares the pen (one serves 12 hens, 90 %). Each night a hen may go broody (12 % a day in
+Spring, 10 % Summer, 4 % Autumn, none in Winter) and takes up to 8 fertile eggs under her, while
+the pen's birds stay below its coop places. 21 days later each hatches with 80 %, half of them
+roosters. The chick inherits each part of its look from one parent (5 % drawn fresh) and each
+stat as the parents' mean plus a small mutation. Birds live 112 days times their `longevity`
+(about 4 game years).
+
+**Overcrowding.** At night the first birds of a pen, as many as its coops hold, go in. The rest
+sleep outside: they lose 0.015 health a night (twice that in Winter, against 0.1 a day mended when
+fed), their mood drops, and they lay 75 % the next day. Hens do not brood while the pen is full, so
+breeding stops at the coops' size. I chose this mild effect so overcrowding costs eggs but never
+kills a fed flock.
+
+## Balance
+
+**The egg price sets everything.** A unit of Eggs is 12 eggs (Edric's `EGGS_PER_UNIT`, kept so a
+unit means the same everywhere). Its outside price is 1. The market pays 0.6 to 1.1 by season, and
+a farm selling a unit a day pushes that down to about 0.45 to 0.8, because the egg market is thin.
+So a well-fed hen earns about 1 to 1.3 coins a game year and eats Wheat worth about 0.3. Everything
+else is priced against that:
+
+| What | Price | Why |
+|---|---|---|
+| Plot (3 × 3 tiles) | 4, ×1.1 each | a 4-plot farm about 19 coins |
+| Fence / gate | 1 Wood / 1 coin + 2 Wood | a 6 × 6 pen about 26 Wood |
+| Coop small / medium / large | 2+3W / 5+7W / 9+12W; 8 / 25 / 50 places | about 0.5 coin a place |
+| Trough, barrel, well | 1+1W, 1+2W, 8+4W | the well never runs dry; the barrel holds 6 buckets and refills with rain and 4 a day |
+| Hen / rooster | 1 / 1.5 | under a year's eggs |
+| Herder | 0.3 a day | pays from about 20 hens |
+| Wheat / Flour / Bread | 100 / 110 / 130 hen-days a unit | Bread is the cheapest per day, but lays 85 % |
+| Herbs / Fish / Meat | 30 / 40 / 50 hen-days; lay ×1 / 1.2 / 1.25 | Herbs heal; Fish and Meat lay more but cost far more than the eggs bring |
+
+Build times: fence 2 h, gate 4 h, trough 6 h, barrel 8 h, coops 24 / 36 / 48 h, well 40 h.
+
+### What the runner shows
+
+`python -m src.sim.farm.run --years 8 --seeds 1 2 3`. Every strategy builds the same 2 × 2-plot pen
+(6 × 6 tiles) on the real land, buys its Wood and feed at a new game's market and sells its eggs
+there with the fee. The table is the mean of three seeds over 8 game years. Profit is the money at
+the end of year 8 against the start, setup included; hens are counted at the end of each year (the
+neglected farm's have all died since its last visit). The three seeds are separated by dots.
+
+| Strategy | Setup | Grown hens, years 1 / 4 / 8 | Eggs a day | Dead a year | Mean health | Profit after 8 years | A year, years 2–8 |
+|---|---:|---|---:|---:|---:|---:|---:|
+| well fed | 99 | 20/19/20 · 20/20/19 · 20/20/20 | 13.1 | 5.0 | 1.00 | +26 | +14.7 |
+| fed meat | 99 | 20/19/20 · 20/20/19 · 20/20/20 | 16.9 | 5.0 | 1.00 | -429 | -41.0 |
+| cheap feed | 99 | 20/19/20 · 20/20/19 · 20/20/20 | 11.1 | 5.0 | 1.00 | +7 | +12.2 |
+| neglected | 99 | 0/0/0 · 0/0/0 · 0/0/0 | 12.2 | 39.9 | 0.75 | -370 | -36.0 |
+| overcrowded | 90 | 20/19/20 · 20/20/19 · 20/20/20 | 10.9 | 5.0 | 1.00 | -4 | +9.9 |
+| breeding | 100 | 18/7/4 · 18/9/13 · 18/12/18 | 8.8 | 3.8 | 1.00 | -5 | +11.2 |
+| breed to fill | 102 | 8/29/34 · 8/34/18 · 8/29/25 | 13.6 | 5.3 | 1.00 | -31 | +10.9 |
+| herder | 137 | 45/44/44 · 45/44/44 · 45/45/44 | 29.6 | 11.2 | 1.00 | -2 | +22.8 |
+| left alone | 91 | 10/14/19 · 10/20/16 · 10/17/19 | 10.5 | 3.5 | 1.00 | -130 | -4.8 |
+
+- **Well fed on Wheat** (20 hens, coop and two troughs, chores daily, dead hens replaced) earns
+  about +15 coins a year and has paid back its setup of about 100 coins by year 7 (+26 after 8).
+- **Cheap feed** (Bread) saves a little feed and loses more eggs: +12 a year against Wheat's +15.
+- **Meat** lays a third more and loses money fast: at today's egg price, premium food is for
+  healing or showing off, not for profit.
+- **Neglected** (chores once a game week): the flock dies of thirst within days of each visit,
+  40 birds a year, and the farm loses about 36 coins a year.
+- **Overcrowded** (20 hens in a small coop of 8) lays about a sixth less and earns +10 a year against
+  +15.
+- **Breeding** buys two roosters and no more hens. The first bought cohort dies together around
+  year 3 to 4, and the flock dips (down to 4 hens on one seed) before the chicks refill it. It earns
+  +11 a year, less than buying replacements, since hens cost only 1 coin. **Breed to fill** (8 hens
+  and a rooster in a large coop, eggs left until 40 birds) grows to 25 to 34 hens.
+- **The herder** with 45 hens in a large coop earns +23 a year after his wage (8.4 a year) and pays
+  back its setup by year 7. More birds bring less than their share: they push the egg price down.
+- **Left alone** (a rooster, fed, eggs never taken) stays at 10 to 20 hens for 8 years. Breeding
+  balances old age and stops at the coop's size, so the flock neither explodes nor dies out.
+
+### A lever for the designer
+
+The farm is a modest side business because a dozen eggs is worth about one Wheat. If it should
+matter more, raise the Eggs' outside price in `goods.json` (to about 2), or let a unit be fewer eggs
+for everyone. Both change Edric's sales and the town's economy, so I left them alone. The farm's
+numbers would then want lowering again: hens laying less, or feed dearer.
+
+## Placeholders to draw
+
+| What | Now | Where |
+|---|---|---|
+| Water barrel | drawn by code | `player_farm_pictures.barrel_picture` |
+| Well | drawn by code | `well_picture` |
+| Farm gate, shut and open (across and down) | the fence piece in lighter wood / with its rails cut out | `gate_pictures` |
+| Trough of Bread, Herbs, Fish, Meat | the grain trough tinted (`FOOD_TINTS`) | `tinted_feed` |
+| Anything being built | its picture faded with scaffold poles | `under_construction` |
+| One-tile fence piece down the picture | the painter's post plus a rail strip borrowed from `chicken_fence_v6` | `vertical_piece` |
+| Rooster | a hen drawn 10 % bigger | `FarmHenView.adult_size` |
+| Plot borders, pens, ghosts | lines and tints in the build mode only | `farm_build_mode.py` |
+| Hired herder on the map | not drawn: he works unseen | — |
+
+The coops use `House_56` (small), `House_58` (medium) and `House_57` (large), each scaled to its
+footprint; their hen ladders' points are estimated for `House_56` and `House_57`
+(`COOP_SPRITES`). The fence pieces are `assets/map_sprites/houses/fences/farm_fence/`
+(`wood_fence_painter.py farm_fence`, the chicken pen's look).
+
+## Known limitations
+
+- **NPCs do not see the farm.** The map's `NavGrid` is built once at load. No door, road or route
+  crosses the land, but a townsperson could walk through a fence. The player is blocked as by any
+  building.
+- **Pens of any shape, chickens in rectangles.** A chicken only picks spots inside its pen's tiles,
+  but it walks straight lines, so in an L-shaped pen it can cut across the inside corner.
+- **Open gates let nothing out.** Chickens keep to their pen whatever the gate.
+- **Eggs in the depot do not spoil.** Spoilage applies on the farm (pen and basket). The depot has
+  no per-lot ageing.
+- **Carried birds do not eat or age in hunger.** They still die of old age.
+- **The herder is unseen** and is not an NPC on the map. He does his rounds at 8:00 and 16:00.
+- **Costs are booked as miscellaneous expenses** in the depot, income as "Chicken Farm". The farm's
+  own books by category are `Farm.books`, not shown anywhere yet.
+- **Nothing on the Town Plan.** The plan is prepared once at load, so the farm does not show there.
+
+## Next steps
+
+- An NPC herder figure walking the farm (reuse `PenKeeper`'s walking with the farm's troughs and
+  coop as targets).
+- Dynamic `NavGrid` blocking for farm structures, or keep NPC routes off the land.
+- A farm ledger page in the depot view from `Farm.books`.
+- Gates the chickens can slip out of, like Flip.
+- Draw the placeholders above. A rooster look (`chicken_look` parts) would also make breeding readable.
