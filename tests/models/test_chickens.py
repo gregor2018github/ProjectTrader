@@ -303,8 +303,8 @@ def _sleeper(has_place=True, seed=3, now=DAY):
     return chicken
 
 
-def _run(chicken, start, minutes, step_s=1 / 30, game_minutes_per_s=3.0):
-    """Frames of the game at normal speed (a game day in 8 real minutes, 3 game minutes a second)."""
+def _run(chicken, start, minutes, step_s=1 / 30, game_minutes_per_s=1.5):
+    """Frames of the game at normal speed (a game day in 16 real minutes, 1.5 game minutes a second)."""
     now = start
     for _ in range(int(minutes / game_minutes_per_s / step_s)):
         now += datetime.timedelta(minutes=game_minutes_per_s * step_s)

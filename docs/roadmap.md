@@ -22,7 +22,7 @@ Inspirations: Anno 1503, Der Patrizier IV, Die Gilde 2, Banished, Songs of Syx, 
 | World | One walkable home town (the diorama) plus an abstract strategic map of other towns |
 | Simulation model | Citizens aggregated per class with needs (Anno). **Businesses are real actors**: every workshop has an owner, cash, stock and workers |
 | Time span | Generations: characters age, die and are succeeded by heirs |
-| Calendar | A year is 4 seasons of 7 days (28 days; a day takes 8 real minutes at normal speed, so a year almost four real hours), so a 40–80 hour playthrough spans 10–20 game years at normal speed, more on the faster speeds. Characters age once a year. Built: `src/sim/calendar.py` |
+| Calendar | A year is 4 seasons of 7 days (28 days; a day takes 16 real minutes at normal speed, so a year almost seven and a half real hours), so a 40–80 hour playthrough spans 5–10 game years at normal speed, more on the faster speeds. Characters age once a year. Built: `src/sim/calendar.py` |
 | Building | Pre-made plots on the hand-made map; buy a plot, choose what stands on it |
 | Workers | A named key person per business (master, foreman, factor) plus an abstract crowd of labourers |
 | Goods | Grow from 15 to about 40–60, in chains up to three tiers deep (30 since P1) |
@@ -216,7 +216,7 @@ The first plan paired P0 with P2. In the event P1 followed P0 straight away, as 
 
 **Resolved**
 
-- **Calendar.** A day took about 4 real minutes, a year about 24 real hours: far too long for a game spanning generations. Built: a year of four seasons (Spring, Summer, Autumn, Winter) of 7 days each (`src/sim/calendar.py`); a day takes 8 real minutes at normal speed, so a year almost four real hours, and a 40–80 hour playthrough spans 10–20 game years. The clock stays a `datetime`; only what a day is called comes from the calendar. Durations sold to the player (licences) are in seasons. The weather, the daylight and the light's colour, and the crops follow the seasons.
+- **Calendar.** A day took about 4 real minutes, a year about 24 real hours: far too long for a game spanning generations. Built: a year of four seasons (Spring, Summer, Autumn, Winter) of 7 days each (`src/sim/calendar.py`); a day takes 16 real minutes at normal speed (halved from 8 in November 2026, so days last longer), so a year almost seven and a half real hours, and a 40–80 hour playthrough spans 5–10 game years. The clock stays a `datetime`; only what a day is called comes from the calendar. Durations sold to the player (licences) are in seasons. The weather, the daylight and the light's colour, and the crops follow the seasons.
 - **Goods list.** P1.3 added 15 goods in chains, 30 in all (`p1_living_market.md`, "Goods").
 
 ---

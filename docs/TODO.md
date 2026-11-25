@@ -158,8 +158,8 @@ See docs/chicken_farm.md (design, balance, placeholders, limitations).
 - [x] daylight follows the seasons: longer days in summer, darker earlier in winter
 - [x] weather follows the seasons: less rain and the only thunderstorms in summer, more rain and fog in autumn
 - [x] crops follow the seasons: bare in winter, sown on the 1st of Spring, harvested at the end of Autumn
-- [x] time: a day takes 8 real minutes at normal speed, prices tick every 30 game minutes
-- [x] compress the calendar for a game spanning generations: a year is 4 seasons × 7 days (28 days, almost four real hours at normal speed), dates shown by the game calendar, licences sold in seasons
+- [x] time: a day takes 16 real minutes at normal speed, prices tick every 30 game minutes
+- [x] compress the calendar for a game spanning generations: a year is 4 seasons × 7 days (28 days, almost seven and a half real hours at normal speed), dates shown by the game calendar, licences sold in seasons
 - [x] Add sound effects for birds chirping during the day and crickets at night
 - [x] implement a merchant rank system
 - [x] add a bridge to go over the river

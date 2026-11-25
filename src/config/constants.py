@@ -32,8 +32,8 @@ MAX_FRAMES_PER_SEC = 100           # default for the "FPS Limit" setting (settin
 
 # TIME STEP CONSTANTS (game minutes per tick for each speed level; MAX_RECULCULATIONS_PER_SEC ticks a second)
 TIME_STEP_LEVEL_1 = 0.0             # Level 1: Paused
-TIME_STEP_LEVEL_2 = 0.02             # Level 2: Slow
-TIME_STEP_LEVEL_3 = 0.05             # Level 3: Normal (3 game minutes a second: a day takes 8 real minutes)
+TIME_STEP_LEVEL_2 = 0.01             # Level 2: Slow
+TIME_STEP_LEVEL_3 = 0.025            # Level 3: Normal (1.5 game minutes a second: a day takes 16 real minutes)
 TIME_STEP_LEVEL_4 = 1.00            # Level 4: Fast
 TIME_STEP_LEVEL_5 = 6.00            # Level 5: Fastest
 

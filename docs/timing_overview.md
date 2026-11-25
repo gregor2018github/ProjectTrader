@@ -46,7 +46,7 @@ These run on every iteration of the main loop.
 
 ## Time Gate (up to 60×/sec, every ≥16.67 ms)
 
-`GameState.update()` is called at most 60 times per second. It advances the game clock by the speed level's `TIME_STEP_LEVEL_*` (game minutes per update; 0.05 at normal speed, so a day takes 8 real minutes) and returns a `TimeChanges` namedtuple with flags `minute`, `price_tick`, `hour`, `day`, `season`, `year`. The calendar's ticks come from `src/sim/calendar.py` (`tick_numbers()`).
+`GameState.update()` is called at most 60 times per second. It advances the game clock by the speed level's `TIME_STEP_LEVEL_*` (game minutes per update; 0.025 at normal speed, so a day takes 16 real minutes) and returns a `TimeChanges` namedtuple with flags `minute`, `price_tick`, `hour`, `day`, `season`, `year`. The calendar's ticks come from `src/sim/calendar.py` (`tick_numbers()`).
 
 Then, in order:
 

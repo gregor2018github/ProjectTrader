@@ -3,7 +3,7 @@ on a made-up map: a pen fenced in on a 20 x 20 tile map, a gate in its north sid
 it and a door outside. Also the shocks (models/shock.py), a field's plants while it is cut, and the
 real map's shocks and gate.
 
-The worker is a real townsperson walked frame by frame at normal speed (3 game minutes a real second),
+The worker is a real townsperson walked frame by frame at normal speed (1.5 game minutes a real second),
 his hours and the time a plant takes pinned."""
 
 import datetime
@@ -33,7 +33,7 @@ from src.sim.calendar import EPOCH
 
 TILE = 32
 FRAME = 1 / 60
-MINUTES_PER_FRAME = 3.0 * FRAME          # normal speed: a game day in 8 real minutes
+MINUTES_PER_FRAME = 1.5 * FRAME          # normal speed: a game day in 16 real minutes
 # The pen: walls from x 160 to 480 and y 320 to 496, its north side open at x 320..352 for the gate
 WALLS = [pygame.Rect(160, 320, 160, 16), pygame.Rect(352, 320, 128, 16), pygame.Rect(160, 480, 320, 16),
          pygame.Rect(160, 320, 16, 176), pygame.Rect(464, 320, 16, 176)]
