@@ -1,6 +1,6 @@
 """The quest for Flip in the UI (lost_sheep_talks.py): the shepherdess's talks and coaxing Flip.
 
-At the fold she offers "Talk" while she has something to say: lying costs 3
+At the fold she offers "Do you need help?" while she has something to say: lying costs 3
 reputation and owning up half a point, neither shown beside its answer;
 she gives her bread once the player has found Flip won't come without it;
 coaxing him without bread has the player say so, with it uses one Bread and

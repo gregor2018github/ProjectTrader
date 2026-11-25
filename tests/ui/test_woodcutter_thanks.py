@@ -1,7 +1,7 @@
 """The woodcutter thanks the player for chopping wood for his father, Osric.
 
 Once a session of woodhacking has been finished, the woodcutter at the wood
-market offers "Talk" (and glows for it): his thanks, and three logs to take or
+market offers "About your father..." (and glows for it): his thanks, and three logs to take or
 turn down for a little reputation, each answer showing what it brings beside
 it. Either way it is over for good; without room for the logs nothing is taken
 and he offers them again another time.

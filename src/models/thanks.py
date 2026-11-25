@@ -41,7 +41,9 @@ class Thanks:
     reputation: float                # earned instead by turning the gift down
     first: str                       # the talk's first page
     pages: Dict[str, Page]
-    talk_option: str = "Talk"        # in the NPC's menu while the thanks waits
+    # In the NPC's menu while the thanks waits: words fitting the matter, never a
+    # bare "Talk"
+    talk_option: str
 
     def page(self, name: str) -> Page:
         return self.pages[name]
@@ -61,6 +63,7 @@ THANKS: Dict[str, Thanks] = {
         # given to the poor early in the game
         reputation=1.0,
         first="thanks",
+        talk_option="About your father...",
         pages={
             "thanks": Page(
                 "So you're the one who's been splitting logs for my father! What did he tell you, that "
