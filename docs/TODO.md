@@ -33,7 +33,7 @@ See docs/chicken_farm.md (design, balance, placeholders, limitations).
 - [ ] an open farm gate lets nothing out; chickens could slip out like Flip
 - [ ] eggs stop spoiling once packed into the depot (the depot has no per-lot ageing)
 - [x] carried birds in the crate get hungry and thirsty, and die if left too long (models: `Farm._hour`)
-- [ ] show the farm on the Town Plan (prepared once at load)
+- [x] show the farm on the Town Plan: a layer of its own over the engraving, made again when the farm changes (town_plan/farm_plan.py)
 - [ ] a farm ledger in the depot view from `Farm.books` (costs are booked as miscellaneous, income as "Chicken Farm")
 
 ## High Priority

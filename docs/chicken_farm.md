@@ -185,7 +185,6 @@ footprint; their hen ladders' points are estimated for `House_56` and `House_57`
 - **The herder is unseen** and is not an NPC on the map. He does his rounds at 8:00 and 16:00.
 - **Costs are booked as miscellaneous expenses** in the depot, income as "Chicken Farm". The farm's
   own books by category are `Farm.books`, not shown anywhere yet.
-- **Nothing on the Town Plan.** The plan is prepared once at load, so the farm does not show there.
 
 ## Next steps
 

@@ -9,6 +9,7 @@ dragging. Its parts:
 - ``landmarks`` decides what each building is and where names go,
 - ``engraving`` inks the unchanging plan, once per zoom level,
 - ``ornaments`` draws frame, title, compass, scale, legend and labels,
+- ``farm_plan`` draws the player's farm, bought and built while playing,
 - ``glyphs``    holds the little drawings shared by plan and legend,
 - ``style``     holds the colours and tuning.
 
@@ -24,6 +25,7 @@ import pygame
 
 from . import glyphs, ornaments
 from .engraving import engrave
+from .farm_plan import FarmPlan
 from .landmarks import MAJOR_KINDS, MINOR_KINDS, Landmarks, PlanBuilding, gather
 from ...paper import draw_paper, prepare_paper
 from .style import (
@@ -86,6 +88,8 @@ class TownPlan:
         self._ground: Optional[Ground] = None
         self._marks: Optional[Landmarks] = None
         self._engraved: Dict[int, pygame.Surface] = {}
+        #: The player's farm, drawn over the engraving (it changes while playing)
+        self._farm = FarmPlan()
         # The darker paper under the module, redone only when moved or resized
         self._blank_paper: Optional[pygame.Surface] = None
         self._blank_paper_key: Optional[Tuple] = None
@@ -276,16 +280,22 @@ class TownPlan:
         # what lies under it cannot be pointed at
         taken = self._ornament_rects(inner)
 
+        farm = self._farm_of(game_state)
+        tile = self.game_map.tmx_map.tile_size
         mouse = pygame.mouse.get_pos()
         hovered = hovered_mark = None
         if (not self._dragging and inner.collidepoint(mouse) and not game_state.info_window
                 and pygame.Rect(mouse, (1, 1)).collidelist(taken) < 0):
             hovered_mark = self._minigame_mark_at(mouse)
+            if hovered_mark is None:
+                hovered_mark = FarmPlan.at(farm, self.screen_to_world(*mouse), self.scale, tile, game_state.date)
             hovered = None if hovered_mark else self._building_at(mouse)
 
         self._draw_live_buildings(screen, game_state, hovered)
         if not self._showing_all:
             self._cover_unexplored(screen, inner, blank_paper)
+        # The player's own land is on the plan whether walked over or not: they hold its deed
+        self._farm.draw(screen, farm, land.topleft, self.scale, ZOOM_LEVELS[self.level], tile)
         self._draw_minigame_marks(screen)
         if game_state.is_map_visible:
             self._draw_camera_view(screen)
@@ -383,6 +393,11 @@ class TownPlan:
         cover = veil.copy()
         cover.blit(blank_paper, (inner.x - pos[0], inner.y - pos[1]), special_flags=pygame.BLEND_RGB_MULT)
         screen.blit(cover, pos)
+
+    @staticmethod
+    def _farm_of(game_state):
+        """The player's chicken farm (``Game.farm``), or None (no game, as in some tests)."""
+        return getattr(getattr(game_state, "game", None), "farm", None)
 
     @staticmethod
     def _is_shop_storage(building: PlanBuilding, game_state) -> bool:
