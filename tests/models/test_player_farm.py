@@ -102,7 +102,7 @@ def test_the_troughs_show_what_is_in_them():
     owner.goods["Meat"] = 5
     farm.fill_food(trough_id, "Meat", owner)
     on_map.sync(later)
-    assert trough.shown.startswith("trough_Meat_")        # a tinted placeholder
+    assert trough.shown.startswith("trough_meat_")        # its own picture, trough_painter.py
     farm.tip_out(trough_id)
     farm.buckets = 1
     farm.pour_water(trough_id)

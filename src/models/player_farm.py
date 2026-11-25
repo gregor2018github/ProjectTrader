@@ -339,7 +339,7 @@ class FarmOnMap:
         return house
 
     def show_troughs(self) -> None:
-        """Each trough's picture by what is in it: water and grain their own, other foods tinted grain."""
+        """Each trough's picture by what is in it, each food its own (a food without one: grain tinted)."""
         for sid, house in self.houses.items():
             if not isinstance(house, Trough):
                 continue
@@ -357,7 +357,7 @@ class FarmOnMap:
             if contents.kind in GRAIN:
                 house.show(f"trough_feed_{level}", True)
                 continue
-            name = f"trough_{contents.kind}_{level}"
+            name = f"trough_{contents.kind.lower()}_{level}"
             if name not in house.pictures and f"trough_feed_{level}" in house.pictures:
                 grain, _ = house.pictures[f"trough_feed_{level}"]
                 house.pictures[name] = (tinted_feed(grain, contents.kind), None)

@@ -4,7 +4,8 @@ A Tiled point of type "Trough" on the Houses layer, like any building, whose
 File_name is its empty picture (troughs/trough_empty.png, painted by
 build_tools/Sprite_Manager/trough_painter.py); its other pictures lie beside
 it, trough_water_<1..4>.png and trough_feed_<1..4>.png, on the same canvas, so
-they swap in place. What is in it is models/chicken_troughs.py's, which Game
+they swap in place, and the player's farm's troughs of other foods,
+trough_<bread|herbs|fish|meat>_<1..4>.png (FOOD_PICTURES). What is in it is models/chicken_troughs.py's, which Game
 keeps and shows here (show()).
 
 The chickens keep out of it (keep_out) and come to peck in front of it while
@@ -21,6 +22,8 @@ import pygame
 from .chicken_troughs import FEED, KINDS, LEVELS
 from .house import House
 
+#: The farm's foods other than grain that have pictures of their own, trough_<food>_<n>.png
+FOOD_PICTURES = ("bread", "herbs", "fish", "meat")
 #: Around its collision box the chickens keep clear of, px
 KEEP_CLEAR_PX = 3
 #: Where a chicken stands to peck at it: this far in front of its base, give or take FRONT_SPREAD_PX
@@ -42,7 +45,7 @@ class Trough(House):
         stem = base[:-len("empty.png")] if base.endswith("empty.png") else "trough_"
         self.pictures: Dict[str, Tuple[pygame.Surface, Optional[pygame.Surface]]] = {
             "trough_empty": (self.image, self.source_image)}
-        for kind in KINDS:
+        for kind in (*KINDS, *FOOD_PICTURES):
             for level in range(1, LEVELS + 1):
                 name = f"trough_{kind}_{level}"
                 picture = self._load_picture(f"{folder}/{stem}{kind}_{level}.png" if folder else f"{stem}{kind}_{level}.png")

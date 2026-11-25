@@ -169,7 +169,8 @@ def _trough(x=400, y=400):
 
 def test_every_fill_has_its_picture_on_one_canvas_and_showing_one_swaps_it(display):
     trough = _trough()
-    assert len(trough.pictures) == 1 + 2 * ct.LEVELS
+    from src.models.trough import FOOD_PICTURES
+    assert len(trough.pictures) == 1 + (2 + len(FOOD_PICTURES)) * ct.LEVELS
     assert {picture.get_size() for picture, _ in trough.pictures.values()} == {(64, 32)}
     empty = trough.image
     trough.show("trough_water_3", True)

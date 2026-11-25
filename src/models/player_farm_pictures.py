@@ -2,15 +2,16 @@
 
 What has a sprite uses it: the coops (``House_56`` small, ``House_58`` medium,
 ``House_57`` large, each scaled to its footprint), the troughs (``troughs/``,
-grain and water), the fence (``fences/farm_fence/``, one tile a piece, painted
+grain, water, bread, herbs, fish and meat), the fence (``fences/farm_fence/``, one tile a piece, painted
 by ``wood_fence_painter.py farm_fence``). What has none yet is drawn here and
 listed in ``docs/chicken_farm.md`` for the artist:
 
 - ``water_barrel`` and ``well`` (``barrel_picture``, ``well_picture``);
 - the farm gate, shut and open (``gate_pictures``: the fence piece in fresher
   wood, and the same with its rails taken out);
-- a trough of a food other than grain (``tinted_feed``: the grain picture
-  tinted by ``FOOD_TINTS``);
+- a trough of a food with no picture of its own (``tinted_feed``: the grain
+  picture tinted by ``FOOD_TINTS``; Bread, Herbs, Fish and Meat have theirs,
+  painted by ``trough_painter.py``, so this is only a fallback);
 - anything being built (``under_construction``: the picture faded, in a
   scaffold of poles).
 """

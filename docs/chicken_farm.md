@@ -152,7 +152,6 @@ numbers would then want lowering again: hens laying less, or feed dearer.
 | Water barrel | drawn by code | `player_farm_pictures.barrel_picture` |
 | Well | drawn by code | `well_picture` |
 | Farm gate, shut and open (across and down) | the fence piece in lighter wood / with its rails cut out | `gate_pictures` |
-| Trough of Bread, Herbs, Fish, Meat | the grain trough tinted (`FOOD_TINTS`) | `tinted_feed` |
 | Anything being built | its picture faded with scaffold poles | `under_construction` |
 | One-tile fence piece down the picture | the painter's post plus a rail strip borrowed from `chicken_fence_v6` | `vertical_piece` |
 | Rooster | a hen drawn 10 % bigger | `FarmHenView.adult_size` |

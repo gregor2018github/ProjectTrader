@@ -22,7 +22,7 @@ See docs/chicken_farm.md (design, balance, placeholders, limitations).
 - [ ] draw the placeholders:
   - [ ] water barrel and well (drawn by code in player_farm_pictures.py)
   - [ ] a farm gate across and down the picture, shut and open (now the fence piece retinted / with its rails cut out)
-  - [ ] troughs of Bread, Herbs, Fish and Meat (now the grain trough tinted)
+  - [x] troughs of Bread, Herbs, Fish and Meat (trough_painter.py, `trough_<food>_<n>.png`)
   - [ ] a construction look (now the picture faded in scaffold poles)
   - [ ] a one-tile fence piece down the picture with a proper rail (wood_fence_painter.py paints only its post at length 1)
   - [ ] a rooster look (now a hen drawn 10 % bigger)

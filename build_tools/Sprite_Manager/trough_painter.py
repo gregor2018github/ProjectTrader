@@ -15,6 +15,9 @@ FOOT_Y, so they swap in place in the game, models/trough.py):
     troughs/trough_water_<1..4>.png      water a quarter full to brim full
     troughs/trough_feed_<1..4>.png       grain, heaped above the rim when full,
                                          a few grains pecked out onto the ground
+    troughs/trough_<food>_<1..4>.png     the player's farm's other foods (FOODS):
+                                         torn bread, herbs with stalks and flowers,
+                                         small fish packed like a catch, meat scraps
 
 Each picture is drawn from a random.Random seeded by its name, so painting
 again gives the same pixels.
@@ -226,8 +229,140 @@ def _feed(canvas, rng, level):
         canvas.put(x, y, _grain_pixel(rng, 0.96))
 
 
+# ---------------------------------------------------------------------------
+# The farm's other foods (src/sim/farm, chicken_farm.json "foods"): pieces in a heap
+
+
+#: Each food's palette, darkest first; a piece is drawn in these by its own little grid
+BREAD = {'d': (112, 70, 36), 'c': (156, 100, 50), 'C': (192, 134, 70), 'b': (214, 186, 130),
+         'B': (238, 220, 170)}
+HERBS = {'d': (40, 70, 34), 'g': (62, 104, 44), 'G': (92, 140, 56), 'L': (136, 178, 80),
+         's': (110, 126, 60), 'y': (228, 204, 80), 'w': (236, 236, 222), 'p': (170, 130, 190)}
+FISH = {'d': (52, 62, 72), 'k': (78, 96, 112), 'K': (112, 134, 148), 'w': (196, 206, 208),
+        'W': (232, 238, 236), 'e': (24, 24, 28), 'f': (206, 132, 120), 'F': (230, 168, 150)}
+MEAT = {'d': (92, 24, 24), 'r': (138, 38, 36), 'R': (176, 60, 52), 'h': (210, 104, 92),
+        'f': (232, 214, 186), 'o': (226, 218, 196), 'O': (186, 176, 154)}
+
+#: The pieces, one character a pixel ('.' none), each drawn in its food's palette
+BREAD_PIECES = (
+    ('.CC.', 'cbbc', 'dccd'),            # a torn lump, crumb showing
+    ('CCC', 'cbc'),
+    ('.CCC.', 'CbBbc', 'dcccd'),
+    ('CC', 'cd'),                        # a bit of crust
+    ('bB', 'bb'),                        # a crumb
+)
+HERB_PIECES = (
+    ('.L', 'G.', 'g.'),                  # a sprig leaning right
+    ('L.', '.G', '.g'),
+    ('LG', 'gg'),                        # a leaf
+    ('.L.', 'GgG', '.g.'),
+    ('y', 's'),                          # a flower head on its stalk
+    ('w', 's'),
+    ('p', 'g'),
+)
+FISH_PIECES = (
+    ('..kKKKKk.d', '.eWWWWWwkd', '..wwwwww.d'),     # a small fish, head to the left, its tail forked
+    ('d.kKKKKk..', 'dkwWWWWWe.', 'd.wwwwww..'),     # ...to the right
+    ('.kKKKk.d', 'eWWWWwkd', '.wwww..d'),
+    ('d.kKKk.', 'dkwWWWe', 'd.www..'),
+    ('fFFf', 'dffd'),                    # a gutted piece, its flesh up
+)
+MEAT_PIECES = (
+    ('.hR.', 'rRfr', 'drrd'),            # a scrap with its fat
+    ('Rh', 'rd'),
+    ('.RRh.', 'rfRRr', 'ddrrd'),
+    ('oOO', '.r.'),                      # a bone with a shred on it
+    ('fR', 'rr'),
+)
+
+#: food: (palette, pieces, how high it heaps when full (rows), pieces a column at full, stalks sticking up)
+FOODS = {
+    'bread': (BREAD, BREAD_PIECES, 3, 0.55, 0),
+    'herbs': (HERBS, HERB_PIECES, 2, 0.75, 2),
+    'fish': (FISH, FISH_PIECES, 1, 0.0, 0),
+    'meat': (MEAT, MEAT_PIECES, 2, 0.45, 0),
+}
+#: What the chickens drag out onto the ground in front: (palette letters) of a few bits
+SPILT = {'bread': 'bBC', 'herbs': 'GgL', 'fish': 'Kw', 'meat': 'Rr'}
+
+
+def _stamp(canvas, x, y, piece, palette, k=1.0, below=None):
+    """A piece with its top-left at (x, y); `below(x)` is the topmost row it may reach in column x."""
+    for dy, row in enumerate(piece):
+        for dx, ch in enumerate(row):
+            if ch == '.':
+                continue
+            px, py = x + dx, y + dy
+            if below is not None and py < below(px):
+                continue
+            if py > INSIDE[1]:
+                continue
+            canvas.put(px, py, shade(palette[ch], k))
+
+
+def _food(canvas, rng, level, food):
+    """Pieces of `food` heaped in the trough: a dark bed of it from the floor, pieces over it, lit at the
+    top, heaped in the middle when well filled; stalks poking up for herbs; bits dragged out in front."""
+    palette, pieces, heap_rows, density, stalks = FOODS[food]
+    inner_l, inner_r = INNER
+    span = inner_r - inner_l
+    base = SURFACE_TOP[level]
+    heap = heap_rows * HEAP[level] / HEAP[LEVELS]
+    tops = {}
+    for x in range(inner_l, inner_r + 1):
+        rise = heap * math.sin(math.pi * (x - inner_l) / span)
+        tops[x] = min(INSIDE[1], base - int(rise + rng.uniform(-0.45, 0.45)))
+    # The bed: the food's darkest colours, the gaps between the pieces
+    dark = [palette[k] for k in list(palette)[:2]]
+    for x in range(inner_l, inner_r + 1):
+        if level == 1 and rng.random() < 0.3:
+            continue                                        # the floor shows through in places
+        for y in range(tops[x] + 1, INSIDE[1] + 1):
+            canvas.put(x, y, shade(rng.choice(dark), rng.uniform(0.82, 1.0) - 0.06 * (y - tops[x]) / 6))
+    # Pieces, back rows first so the front ones lie over them; darker deeper down
+    count = int(span * density * (0.35 + 0.65 * level / LEVELS))
+    spots = []
+    if food == 'fish':
+        # Fish lie packed lengthways like a catch, row over row, each row's ends staggered
+        for y in range(base - (1 if level >= 3 else 0), INSIDE[1] + 1, 2):
+            x = inner_l - rng.randint(0, 5)
+            while x < inner_r:
+                piece = rng.choice(pieces[:4]) if rng.random() < 0.85 else pieces[4]
+                spots.append((y + rng.randint(-1, 0), x, piece))
+                x += len(piece[0]) + rng.randint(-1, 1)
+        count = 0
+    for _ in range(count):
+        piece = rng.choice(pieces)
+        w = len(piece[0])
+        x = rng.randint(inner_l - 1, inner_r - w + 2)
+        column_top = min(tops.get(min(max(x + w // 2, inner_l), inner_r), base) for _ in (0,))
+        y = rng.randint(column_top - (1 if level >= 3 else 0), max(column_top, INSIDE[1] - len(piece) + 1))
+        spots.append((y, x, piece))
+    for y, x, piece in sorted(spots):
+        k = 1.06 - 0.16 * (y - base) / 6
+        if level < 3:
+            # Only above the back board's inner face may nothing poke out when the trough is low
+            _stamp(canvas, x, y, piece, palette, k, below=lambda px: INSIDE[0] if inner_l <= px <= inner_r else 99)
+        else:
+            _stamp(canvas, x, y, piece, palette, k,
+                   below=lambda px: BACK_TOP - 3 if inner_l <= px <= inner_r else 99)
+    # Herbs: stalks and seed heads standing up over the heap
+    for _ in range(stalks * level):
+        x = rng.randint(inner_l + 2, inner_r - 2)
+        height = rng.randint(1, 1 + level)
+        for i in range(height):
+            canvas.put(x, tops[x] - i, shade(palette['s'], 1.0 + 0.06 * i))
+        canvas.put(x, tops[x] - height, palette[rng.choice('yLw')])
+    # Bits the chickens have dragged out onto the ground in front
+    for _ in range(1 + level):
+        x = rng.randint(LEFT + 2, RIGHT + 1)
+        y = rng.randint(FOOT_Y + 1, SIZE[1] - 1)
+        for dx in range(rng.randint(1, 2)):
+            canvas.put(x + dx, y, shade(palette[rng.choice(SPILT[food])], 0.94))
+
+
 def paint(name):
-    """The picture called `name` (trough_empty, trough_water_<n>, trough_feed_<n>)."""
+    """The picture called `name` (trough_empty, trough_<water|feed|bread|herbs|fish|meat>_<n>)."""
     canvas = Canvas(SIZE)
     rng = random.Random(zlib.crc32(b'trough'))              # the trough is the same in every picture
     _ground_shadow(canvas)
@@ -237,12 +372,15 @@ def paint(name):
         _empty_floor(canvas, fill)
     else:
         kind, level = name.split('_')[1], int(name.rsplit('_', 1)[1])
-        (_water if kind == 'water' else _feed)(canvas, fill, level)
+        if kind in FOODS:
+            _food(canvas, fill, level, kind)
+        else:
+            (_water if kind == 'water' else _feed)(canvas, fill, level)
     return canvas.surface
 
 
 def names():
-    return ['trough_empty'] + [f'trough_{kind}_{n}' for kind in ('water', 'feed') for n in range(1, LEVELS + 1)]
+    return ['trough_empty'] + [f'trough_{kind}_{n}' for kind in ('water', 'feed', *FOODS) for n in range(1, LEVELS + 1)]
 
 
 def preview(path):
