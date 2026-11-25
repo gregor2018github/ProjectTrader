@@ -10880,7 +10880,7 @@
    </properties>
    <point/>
   </object>
-  <object id="1695" name="Birch Wood Bend" type="Fishing_Spot" x="6912" y="7904">
+  <object id="1695" name="Birch Wood Bend" type="Fishing_Spot" x="6998" y="7784">
    <properties>
     <property name="Scene" value="wood"/>
    </properties>
