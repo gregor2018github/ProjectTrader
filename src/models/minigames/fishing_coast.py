@@ -27,7 +27,7 @@ import pygame
 
 from .fishing_pond import LOW_W, LOW_H, WATER_Y, BANK_EDGE, COAST_BOTTOM, Bottom
 from .fishing_scene import (
-    PondScene, Colour, BANK_TOP, _GRASS, _SNOW, _mix, _shade, _px, _pixmap, _clamp,
+    PondScene, Colour, BANK_TOP, _GRASS, _SNOW, _mix, _shade, _px, _pixmap, _clamp, _hash,
 )
 
 HORIZON = 47                    # the open sea's horizon
@@ -125,13 +125,6 @@ _COG_PAL = {"m": (70, 56, 44), "s": (222, 210, 182), "r": (170, 60, 48), "h": (6
 
 _CRAB = ("k.....k", ".kk.kk.", "..ccc..", ".c.c.c.")
 _CRAB_PAL = {"k": (150, 64, 44), "c": (176, 82, 52)}
-
-
-def _hash(x: int, y: int, salt: int = 0) -> float:
-    """A fixed noise in [0, 1) per pixel, without the stripes a plain modulo leaves."""
-    h = (x * 374761393 + y * 668265263 + salt * 2147483647) & 0xFFFFFFFF
-    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
-    return ((h ^ (h >> 16)) & 0xFFFF) / 65536
 
 
 def _bezier(p0, p1, p2, t: float) -> Tuple[float, float]:

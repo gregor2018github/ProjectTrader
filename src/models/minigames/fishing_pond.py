@@ -82,6 +82,14 @@ COAST_BOTTOM = Bottom(((BANK_EDGE, 90), (94, 97), (112, 110), (136, 132), (164, 
                        (306, 81), (314, 76), (LOW_W, 73)))
 
 
+#: Where the river parts round an island: a sandy shelf under the bank, a deep channel, the gravel
+#: bar running out from the island's tip (still deeper than the standard line), the second channel,
+#: and the far slope with a sunken willow log on it, shallow enough there that a cast thrown too far sticks
+FORK_BOTTOM = Bottom(((BANK_EDGE, WATER_Y), (86, 73), (96, 84), (110, 104), (126, 124), (142, 134),
+                      (158, 126), (172, 110), (186, 103), (200, 108), (214, 124), (232, 138), (250, 140),
+                      (266, 127), (282, 108), (296, 98), (304, 90), (314, 86), (LOW_W, 84)))
+
+
 def bottom_y(x: float, bottom: Bottom = POND_BOTTOM) -> float:
     """The bottom's height at x (the bank's top over the bank)."""
     return bottom.y(x)

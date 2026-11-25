@@ -10,7 +10,7 @@ gets them:
     F6   three hours later
     F7   the next weather (clear, cloudy, rain, storm, fog, snow)
     F8   the next season
-    F9   the next place (fishing_scene.scene_kinds: the river, the coast)
+    F9   the next place (fishing_scene.scene_kinds: the river, the coast, the fork)
     F10  quit (Escape leaves the session, and a new one starts)
 
 The once-a-day rule (``open_fishing`` in ``water_click_menu.py``) does not apply here.

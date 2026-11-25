@@ -109,6 +109,8 @@ def test_each_spot_names_a_scene_there_is():
     assert set(scenes.values()) <= set(scene_kinds())
     assert scenes["Harbor Pier"] == "coast"
     assert scenes["Wide River"] == "river"
+    assert scenes["River Fork"] == "fork"
+    assert len(set(scenes.values())) == len(scenes)      # every spot looks different
 
 
 def test_a_spot_with_a_boat_has_no_rings():

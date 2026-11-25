@@ -201,6 +201,13 @@ def _pixmap(rows: Sequence[str], palette: Dict[str, Colour]) -> pygame.Surface:
     return surf
 
 
+def _hash(x: int, y: int, salt: int = 0) -> float:
+    """A fixed noise in [0, 1) per pixel, without the stripes a plain modulo leaves."""
+    h = (x * 374761393 + y * 668265263 + salt * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65536
+
+
 def _px(surf: pygame.Surface, x: float, y: float, colour) -> None:
     xi, yi = int(round(x)), int(round(y))
     if 0 <= xi < surf.get_width() and 0 <= yi < surf.get_height():
@@ -364,6 +371,7 @@ class PondScene:
     ``_draw_surface``, ``_draw_behind_player``, ``_draw_before_player``, ``_draw_unlit``)."""
 
     bottom: Bottom = POND_BOTTOM
+    current: float = 0.6                     # how fast the water carries the silt along, low pixels a second
 
     def __init__(self, when: Optional[datetime.datetime] = None, conditions: Optional[Conditions] = None,
                  rng: Optional[random.Random] = None) -> None:
@@ -843,7 +851,7 @@ class PondScene:
             self.clouds.append(self._new_cloud())
         for p in self.silt:
             p[2] += dt
-            p[0] += math.sin(p[2] * 0.5) * 1.2 * dt + 0.6 * dt
+            p[0] += math.sin(p[2] * 0.5) * 1.2 * dt + self.current * dt
             p[1] += math.cos(p[2] * 0.7) * 0.8 * dt
             if p[0] > LOW_W:
                 p[0] = BANK_EDGE
@@ -1205,8 +1213,9 @@ class PondScene:
 # ----------------------------------------------------------------------
 
 def _scenes() -> Dict[str, type]:
-    from .fishing_coast import CoastScene      # it builds on this module
-    return {"river": PondScene, "coast": CoastScene}
+    from .fishing_coast import CoastScene      # they build on this module
+    from .fishing_fork import ForkScene
+    return {"river": PondScene, "coast": CoastScene, "fork": ForkScene}
 
 
 def scene_kinds() -> Tuple[str, ...]:

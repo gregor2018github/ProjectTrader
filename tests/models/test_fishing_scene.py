@@ -1,5 +1,6 @@
 """The fishing scenes' drawing: the shafts of light stay in the water, the back-swing stays in the frame,
-and the coast's boat (fishing_coast.py) sits in the water with the player in it."""
+the coast's boat (fishing_coast.py) sits in the water with the player in it, and the River Fork's
+stream (fishing_fork.py) carries things downstream."""
 
 import os
 import random
@@ -117,13 +118,46 @@ def test_the_player_stands_in_the_boat_his_head_over_its_side():
     (10.0, 1, {}), (21.5, 0, {}), (5.5, 2, dict(fog=0.8, clouds=0.3)), (9.0, 3, dict(snow=0.7, snow_cover=0.6)),
     (15.0, 2, dict(rain=1.0, storm=0.9, clouds=1.0, wind=0.7)), (13.0, 1, dict(wind=-0.8)),
 ))
-def test_the_coast_draws_at_every_hour_season_and_weather(hour, season, weather):
+@pytest.mark.parametrize("place, swims", (("coast", (196, 268)), ("fork", (204, 282))))
+def test_each_place_draws_at_every_hour_season_and_weather(place, swims, hour, season, weather):
     pygame.init()
     pygame.display.set_mode((1, 1))
     when = datetime.datetime(1500, 1, 1) + datetime.timedelta(days=season * 7 + 3, hours=hour)
-    scene = make_scene("coast", when, Conditions(**weather), random.Random(2))
+    scene = make_scene(place, when, Conditions(**weather), random.Random(2))
     for _ in range(90):
         scene.update(1 / 15)
         frame = scene.draw(PondView())
     assert frame.get_size() == (scene.backdrop.get_width() * 4, 160 * 4)
-    assert 196 <= scene.swimmer_x <= 268          # the eider keeps to its water, where it rocks the float
+    assert swims[0] <= scene.swimmer_x <= swims[1]     # the eider or the swan keeps to its water, rocking the float
+
+
+# ----------------------------------------------------------------------
+# The River Fork
+# ----------------------------------------------------------------------
+
+def fork():
+    pygame.init()
+    pygame.display.set_mode((1, 1))
+    return make_scene("fork", datetime.datetime(1500, 1, 4, 10), Conditions(), random.Random(3))
+
+
+def test_the_stream_carries_what_drifts_downstream_and_brings_more():
+    scene = fork()
+    first = {id(d): d[0] for d in scene.drift}
+    scene.update(1.0)
+    assert all(d[0] > first[id(d)] for d in scene.drift if id(d) in first)
+    for _ in range(600):
+        scene.update(0.1)
+    assert scene.drift and all(d[0] < LOW_W + 2 for d in scene.drift)
+
+
+def test_the_kingfisher_dives_into_the_water_and_back_to_its_perch():
+    scene = fork()
+    scene._dive_in = 0.01
+    splashed = False
+    for _ in range(40):
+        scene.update(0.05)
+        splashed = splashed or bool(scene.splashes)
+    assert splashed
+    assert scene.dive_t is None
+    assert scene._kingfisher_at()[1] < WATER_Y - 2              # sitting up on its branch again
