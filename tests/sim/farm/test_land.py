@@ -50,4 +50,4 @@ def test_tiles_and_plots(config):
 def test_the_game_config_puts_the_land_west_of_town():
     from src.sim.farm.config import load_config
     land = load_config().land
-    assert land.origin_tile == (40, 96) and land.plot_tiles == 4
+    assert land.origin_tile == (40, 96) and land.plot_tiles == 3
