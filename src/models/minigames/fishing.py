@@ -76,10 +76,10 @@ from .base import MinigameOverlay
 from ..drowsiness import game_penalty
 from ..meal_effects import STEADY_HAND, game_bonus
 from .fishing_pond import (
-    Pond, Hook, Fish, SPECIES, format_kg, WATER_Y, BANK_EDGE, LOW_W, PX_PER_FOOT, bottom_y, in_water,
+    Pond, Hook, Fish, SPECIES, format_kg, WATER_Y, BANK_EDGE, LOW_W, PX_PER_FOOT, POND_BOTTOM,
     APPROACH, INSPECT, NIBBLE, TAKE, HOOKED,
 )
-from .fishing_scene import PondScene, PondView, PX, SCENE_W, SCENE_H, rod_points, curve, fish_sprite
+from .fishing_scene import PondView, PX, SCENE_W, SCENE_H, rod_points, curve, fish_sprite, make_scene
 from .outdoors import Conditions
 from .tutorial_sheet import mouse_icon
 from ...config.colors import BEIGE, SANDY_BROWN, PALE_BROWN, DARK_BROWN, BLACK, GOLD
@@ -289,7 +289,7 @@ class Fight:
         self.bar_h = _lerp(BAR_H, self.heft)
         self.max_speed = _lerp(FISH_SPEED, self.heft)
         self.band, self.keep_s, self.turn, self.anywhere = STYLES[sp.style]
-        self.fish_at = self._share_at(fish.x, fish.y)
+        self.fish_at = self._share_at(fish.x, fish.y, fish.bottom)
         self.fish_v = 0.0
         self.aim = self.fish_at
         self.keep_t = 0.0
@@ -301,9 +301,9 @@ class Fight:
         self.recentre()
 
     @staticmethod
-    def _share_at(x: float, y: float) -> float:
+    def _share_at(x: float, y: float, bottom=POND_BOTTOM) -> float:
         """The share of the column that a place in the water stands for: its surface the head, its bottom the foot."""
-        top, floor = WATER_Y + 2, max(WATER_Y + 6, bottom_y(x) - 2)
+        top, floor = WATER_Y + 2, max(WATER_Y + 6, bottom.y(x) - 2)
         return _clamp((floor - y) / (floor - top))
 
     def recentre(self) -> None:
@@ -347,9 +347,9 @@ class Fight:
         x = self.from_x + (LAND_X - self.from_x) * k if k >= 0 else self.from_x - 40 * k
         step = min(1.0, dt * 3)
         nx = f.x + (min(x, LOW_W - 4) - f.x) * step
-        top, floor = WATER_Y + 2, max(WATER_Y + 6, bottom_y(nx) - 2)
+        top, floor = WATER_Y + 2, max(WATER_Y + 6, f.bottom.y(nx) - 2)
         ny = f.y + (floor - self.fish_at * (floor - top) - f.y) * min(1.0, dt * 8)
-        nx, ny = in_water(nx, ny, 1.5)
+        nx, ny = f.bottom.in_water(nx, ny, 1.5)
         if dt > 0:
             f.vx, f.vy = (nx - f.x) / dt, (ny - f.y) / dt
         f.x, f.y = nx, ny
@@ -389,7 +389,8 @@ class FishingMinigame(MinigameOverlay):
     """Full-screen overlay for the fishing minigame (see the module). With ``demo`` it is one of the
     how-to sheet's moving pictures: silent, played by a script, and with no how-to sheet of its own."""
 
-    def __init__(self, screen: pygame.Surface, game, rng: Optional[random.Random] = None, demo: bool = False) -> None:
+    def __init__(self, screen: pygame.Surface, game, rng: Optional[random.Random] = None, demo: bool = False,
+                 place: str = "river") -> None:
         self.screen = screen
         self.game = game
         self.demo = demo
@@ -417,9 +418,12 @@ class FishingMinigame(MinigameOverlay):
 
         weather = Conditions.of(getattr(game, "weather", None))
         when = getattr(getattr(game, "state", None), "date", None)
-        self.scene = PondScene(when, weather, self.rng)
+        # Where it is fished: the scene and the shape of its bottom (fishing_scene.SCENES)
+        self.place = place
+        self.scene = make_scene(place, when, weather, self.rng)
+        self.bottom = self.scene.bottom
         self.pond = Pond(self.rng, self.scene.hour, self.scene.season, weather.rain, weather.storm,
-                         weather.snow, weather.clouds)
+                         weather.snow, weather.clouds, bottom=self.bottom)
         self.hook = Hook()
         # A meal's Steady Hand: a biting fish holds the bait longer (models/meal_effects.py);
         # worn out, it holds it shorter and the fight's bar is smaller (models/drowsiness.py)
@@ -842,7 +846,7 @@ class FishingMinigame(MinigameOverlay):
                 self.reeled = True
                 self.float_x -= REEL_IDLE_SPEED * dt
                 self._reel_ticks(dt, 0.08)
-            floor = bottom_y(self.hook_x) - 1
+            floor = self.bottom.y(self.hook_x) - 1
             if reeling:
                 target = max(WATER_Y + 1, min(WATER_Y + self.leader * 0.55, floor - CLEAR_OF_BOTTOM))
             else:
@@ -1192,8 +1196,8 @@ class FishingMinigame(MinigameOverlay):
             self.hook.reeling = False
             self.hook.ignored = False
         self._pond_events(self.pond.update(dt, self.hook))
-        # The duck rocks the float as it paddles by: is that a bite?
-        if self.phase == WAIT and abs(self.scene.duck_x - self.float_x) < DUCK_BOB_RANGE and self.rng.random() < dt * 1.2:
+        # The duck (the eider at the coast) rocks the float as it paddles by: is that a bite?
+        if self.phase == WAIT and abs(self.scene.swimmer_x - self.float_x) < DUCK_BOB_RANGE and self.rng.random() < dt * 1.2:
             self.float_dip = max(self.float_dip, 0.9)
         for p in self.popups:
             p[4] += dt

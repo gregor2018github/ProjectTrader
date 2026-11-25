@@ -406,7 +406,8 @@ class TMXMap:
             if isinstance(layer, pytmx.TiledObjectGroup) and layer.name == "Fishing":
                 for obj in layer:
                     if any(water.contains_point(obj.x, obj.y) for water in self.waters):
-                        self.fishing_spots.append(FishingSpot(obj.name or "Fishing Spot", obj.x, obj.y))
+                        scene = str(obj.properties.get('Scene', '') or 'river').strip()
+                        self.fishing_spots.append(FishingSpot(obj.name or "Fishing Spot", obj.x, obj.y, scene))
                     else:
                         print(f"Fishing spot '{obj.name}' is not in the water - left out")
         # A boat moored at a spot is the way to fish there (its Fishing_spot property)

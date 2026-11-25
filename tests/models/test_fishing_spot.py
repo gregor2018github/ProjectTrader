@@ -100,6 +100,17 @@ def test_the_harbour_pier_is_fished_from_its_boat():
         assert named == "Harbor Pier" and named in spot_names
 
 
+def test_each_spot_names_a_scene_there_is():
+    """A spot's Scene in Tiled is one the minigame knows; the harbour's is the coast, fished from the boat."""
+    from src.models.minigames.fishing_scene import scene_kinds
+    root = ElementTree.parse(os.path.join("assets", "tiles", "Map1.tmx")).getroot()
+    scenes = {o.get("name"): next((p.get("value") for p in o.iter("property") if p.get("name") == "Scene"), "river")
+              for o in layer(root, "Fishing")}
+    assert set(scenes.values()) <= set(scene_kinds())
+    assert scenes["Harbor Pier"] == "coast"
+    assert scenes["Wide River"] == "river"
+
+
 def test_a_spot_with_a_boat_has_no_rings():
     pygame.init()
     spot = FishingSpot("Here", 0, 0)

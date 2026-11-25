@@ -32,7 +32,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import pygame
 
-from .fishing_pond import LOW_W, LOW_H, WATER_Y, BANK_EDGE, Fish, Species, bottom_y
+from .fishing_pond import LOW_W, LOW_H, WATER_Y, BANK_EDGE, POND_BOTTOM, Bottom, Fish, Species
 from .outdoors import Conditions
 from .woodhacking_scene import (
     _PLAYER_FILE, _ARMS_CLEAR, _FRONT_SHOULDER, _NEAR_SHOULDER, _HIP,
@@ -358,7 +358,12 @@ def curve(a: Tuple[float, float], b: Tuple[float, float], sag: float, steps: int
 # ----------------------------------------------------------------------
 
 class PondScene:
-    """The pond at a moment and in a weather (see the module)."""
+    """The pond at a moment and in a weather (see the module). Another place's scene is a
+    subclass with a ``bottom`` of its own, overriding what is built once (``_build_backdrop``,
+    ``_build_under``, ``_build_plants``) and the hooks of ``draw`` (``_draw_animals``,
+    ``_draw_surface``, ``_draw_behind_player``, ``_draw_before_player``, ``_draw_unlit``)."""
+
+    bottom: Bottom = POND_BOTTOM
 
     def __init__(self, when: Optional[datetime.datetime] = None, conditions: Optional[Conditions] = None,
                  rng: Optional[random.Random] = None) -> None:
@@ -398,16 +403,7 @@ class PondScene:
                          * _lerp(1.0, 0.62, self.night))
 
         self.t = 0.0
-        # Weeds: x, height, phase
-        self.weeds = []
-        for x0, x1, n in ((252, 322, 26), (112, 136, 6), (84, 94, 3), (214, 238, 4)):
-            for _ in range(n):
-                x = scenery.uniform(x0, x1)
-                self.weeds.append((x, scenery.uniform(6, 22) if x0 >= 252 else scenery.uniform(5, 13),
-                                   scenery.uniform(0, 6.28)))
-        self.reeds = [(scenery.uniform(262, 323), scenery.uniform(6, 17), scenery.uniform(0, 6.28),
-                       scenery.random() < 0.35) for _ in range(30)]
-        self.reeds += [(scenery.uniform(72, 80), scenery.uniform(4, 9), scenery.uniform(0, 6.28), False) for _ in range(5)]
+        self._build_plants(scenery)
         self.silt = [[self.rng.uniform(BANK_EDGE, LOW_W), self.rng.uniform(WATER_Y, LOW_H), self.rng.uniform(0, 6.28)]
                      for _ in range(70)]
         self.stars = [(scenery.randint(0, LOW_W - 1), scenery.randint(0, 40), scenery.uniform(0, 6.28)) for _ in range(46)]
@@ -416,8 +412,7 @@ class PondScene:
         self._shaft_water = self._build_shaft_water()
         self.fireflies = [[self.rng.uniform(4, 94) if i % 2 else self.rng.uniform(256, 320),
                            self.rng.uniform(38, 62), self.rng.uniform(0, 6.28)] for i in range(10)]
-        self.duck_x, self.duck_dir = 260.0, -1
-        self.heron_face, self._heron_t = -1, self.rng.uniform(4, 10)
+        self._start_animals()
         self.splashes: List[List[float]] = []     # x, y, vx, vy, life
         self.rings: List[List[float]] = []        # x, age, size
         self.bubbles: List[List[float]] = []      # x, y, speed
@@ -432,6 +427,27 @@ class PondScene:
     # ------------------------------------------------------------------
     # Built once
     # ------------------------------------------------------------------
+
+    def _build_plants(self, rng: random.Random) -> None:
+        """The weeds on the bottom (x, height, phase) and the reeds (x, height, phase, with a head)."""
+        self.weeds = []
+        for x0, x1, n in ((252, 322, 26), (112, 136, 6), (84, 94, 3), (214, 238, 4)):
+            for _ in range(n):
+                x = rng.uniform(x0, x1)
+                self.weeds.append((x, rng.uniform(6, 22) if x0 >= 252 else rng.uniform(5, 13),
+                                   rng.uniform(0, 6.28)))
+        self.reeds = [(rng.uniform(262, 323), rng.uniform(6, 17), rng.uniform(0, 6.28),
+                       rng.random() < 0.35) for _ in range(30)]
+        self.reeds += [(rng.uniform(72, 80), rng.uniform(4, 9), rng.uniform(0, 6.28), False) for _ in range(5)]
+
+    @property
+    def swimmer_x(self) -> float:
+        """Where the bird paddling on the water is: it rocks the float when it comes near."""
+        return self.duck_x
+
+    def _start_animals(self) -> None:
+        self.duck_x, self.duck_dir = 260.0, -1
+        self.heron_face, self._heron_t = -1, self.rng.uniform(4, 10)
 
     def _sky_colours(self) -> Tuple[Colour, Colour]:
         h = self.hour
@@ -603,15 +619,18 @@ class PondScene:
                 _px(s, x, int(top) - 1, _shade(grass, 0.85))
         return s
 
-    @staticmethod
-    def _build_shaft_water() -> pygame.Surface:
+    def _build_shaft_water(self) -> pygame.Surface:
         """White where a shaft of light may show: the water, not the bank or the bottom."""
         s = pygame.Surface((LOW_W, _SHAFT_H), pygame.SRCALPHA)
         for x in range(LOW_W):
-            depth = int(bottom_y(x)) - _SHAFT_TOP
+            depth = int(self._floor_at(x)) - _SHAFT_TOP
             if depth > 0:
                 s.fill((255, 255, 255, 255), (x, 0, 1, depth))
         return s
+
+    def _floor_at(self, x: float) -> float:
+        """Where the light under water ends at x: the bottom, or the bank."""
+        return WATER_Y if x <= BANK_EDGE else self.bottom.y(x)
 
     def _shaft_layer(self, day: float) -> pygame.Surface:
         """The shafts of light under the surface, cut to the water; its top row is _SHAFT_TOP."""
@@ -631,14 +650,14 @@ class PondScene:
             s.fill(_mix(top, _WATER_LOW, ((y - WATER_Y) / (LOW_H - WATER_Y)) ** 0.8), (0, y, LOW_W, 1))
         # A far slope behind, for depth
         for x in range(LOW_W):
-            back = bottom_y(x) - 16 - 5 * math.sin(x * 0.05) - 3 * math.sin(x * 0.17)
+            back = self.bottom.y(x) - 16 - 5 * math.sin(x * 0.05) - 3 * math.sin(x * 0.17)
             back = max(back, WATER_Y + 12)
             base = s.get_at((x, int(back)))[:3]
             for y in range(int(back), LOW_H):
                 s.set_at((x, y), _mix(s.get_at((x, y))[:3], (34, 66, 72), 0.45))
         # The bottom: silt over earth, pebbles and moss
         for x in range(LOW_W):
-            b = bottom_y(x)
+            b = self.bottom.y(x)
             for y in range(int(b), LOW_H):
                 d = y - int(b)
                 c = (104, 100, 78) if d < 2 else (58, 60, 50) if d < 9 else (44, 46, 40)
@@ -651,7 +670,7 @@ class PondScene:
         # Stones lying on it
         for _ in range(22):
             x = rng.uniform(BANK_EDGE + 4, LOW_W - 4)
-            y = bottom_y(x)
+            y = self.bottom.y(x)
             r = rng.choice((1, 1, 2))
             pygame.draw.ellipse(s, (96, 100, 96), (x - r, y - r, 2 * r + 1, r + 1))
             _px(s, x - r + 1, y - r, (130, 134, 126))
@@ -669,8 +688,8 @@ class PondScene:
             pygame.draw.line(s, (70, 56, 40), (cx, cy), (cx + 5 * math.cos(math.radians(a)), cy + 5 * math.sin(math.radians(a))))
         pygame.draw.circle(s, (92, 74, 52), (cx, cy), 1)
         for x in range(cx - 8, cx + 9):
-            for y in range(int(bottom_y(x)) + 1, int(bottom_y(x)) + 3):
-                s.set_at((x, y), (104, 100, 78) if y == int(bottom_y(x)) + 1 else (58, 60, 50))
+            for y in range(int(self.bottom.y(x)) + 1, int(self.bottom.y(x)) + 3):
+                s.set_at((x, y), (104, 100, 78) if y == int(self.bottom.y(x)) + 1 else (58, 60, 50))
         return s
 
     @staticmethod
@@ -796,13 +815,9 @@ class PondScene:
         for k in range(self.rng.randint(1, 3)):
             self.bubbles.append([x + self.rng.uniform(-1, 1), y - k * 2, self.rng.uniform(8, 14)])
 
-    def update(self, dt: float) -> List[str]:
-        """Move what moves; returns the sounds to play ("thunder")."""
-        sounds: List[str] = []
-        self.t += dt
+    def _update_animals(self, dt: float) -> None:
+        """The duck paddles to and fro over the far side; the heron looks about."""
         rng = self.rng
-        c = self.c
-        # The duck paddles to and fro over the far side; the heron looks about
         self.duck_x += self.duck_dir * 2.6 * dt
         if self.duck_x < 220 or self.duck_x > 312:
             self.duck_dir *= -1
@@ -813,6 +828,14 @@ class PondScene:
         if self._heron_t <= 0:
             self.heron_face *= -1
             self._heron_t = rng.uniform(4, 12)
+
+    def update(self, dt: float) -> List[str]:
+        """Move what moves; returns the sounds to play ("thunder")."""
+        sounds: List[str] = []
+        self.t += dt
+        rng = self.rng
+        c = self.c
+        self._update_animals(dt)
         for cl in self.clouds:
             cl[0] += (c.wind * 6 + 1.0) * cl[3] * dt * (1 if c.wind >= 0 else -1)
         self.clouds = [cl for cl in self.clouds if -40 < cl[0] < LOW_W + 40]
@@ -907,6 +930,33 @@ class PondScene:
             for dx, dy, w, h in parts:
                 pygame.draw.ellipse(frame, light, (x + dx - w / 2, y + dy - h / 2 - 0.5, w, h * 0.8))
 
+    def _draw_animals(self, world: pygame.Surface) -> None:
+        """The heron and the duck."""
+        heron = self.heron_img if self.heron_face < 0 else pygame.transform.flip(self.heron_img, True, False)
+        world.blit(heron, _HERON_POS)
+        duck = self.duck_img if self.duck_dir > 0 else pygame.transform.flip(self.duck_img, True, False)
+        world.blit(duck, (round(self.duck_x) - 5, WATER_Y - 4 + round(math.sin(self.t * 2.0) * 0.4)))
+
+    def _draw_surface(self, world: pygame.Surface) -> None:
+        """The surface, rippling, from the bank across."""
+        for x in range(BANK_EDGE - 1, LOW_W):
+            off = math.sin(x * 0.35 + self.t * 1.7) * 0.5 + math.sin(x * 0.13 - self.t * 1.1) * 0.5
+            world.set_at((x, WATER_Y + round(off * 0.8)), (198, 228, 222))
+            world.set_at((x, WATER_Y + 1), (116, 168, 168))
+
+    def _draw_behind_player(self, world: pygame.Surface) -> None:
+        """What stands behind the player and over the water: nothing on the river bank."""
+
+    def _draw_before_player(self, world: pygame.Surface) -> None:
+        """What stands in front of the player: nothing on the river bank."""
+
+    def _draw_unlit(self, frame: pygame.Surface) -> None:
+        """What shines by its own light, after the hour's light: the fireflies."""
+        if self.night > 0.5 and self.season in (0, 1, 2) and self.c.rain < 0.2:
+            for x, y, ph in self.fireflies:
+                if math.sin(self.t * 2.0 + ph * 3) > 0.3:
+                    _px(frame, x, y, (214, 236, 120))
+
     def _draw_reeds(self, s: pygame.Surface) -> None:
         light, dark = _REEDS[self.season]
         for x, h, ph, head in self.reeds:
@@ -922,7 +972,7 @@ class PondScene:
     def _draw_weeds(self, s: pygame.Surface) -> None:
         col = _WEED[self.season]
         for x, h, ph in self.weeds:
-            base = bottom_y(x)
+            base = self.bottom.y(x)
             for k in range(int(h)):
                 f = k / h
                 sway = math.sin(self.t * 1.3 + ph + k * 0.3) * f * 1.6
@@ -1040,11 +1090,7 @@ class PondScene:
         self._draw_sky(frame)
         world = pygame.Surface((LOW_W, LOW_H), pygame.SRCALPHA)
         world.blit(self.backdrop, (0, 0))
-        # The heron and the duck
-        heron = self.heron_img if self.heron_face < 0 else pygame.transform.flip(self.heron_img, True, False)
-        world.blit(heron, _HERON_POS)
-        duck = self.duck_img if self.duck_dir > 0 else pygame.transform.flip(self.duck_img, True, False)
-        world.blit(duck, (round(self.duck_x) - 5, WATER_Y - 4 + round(math.sin(self.t * 2.0) * 0.4)))
+        self._draw_animals(world)
         # Under the water
         world.blit(self.under, (0, WATER_Y + 1), (0, WATER_Y + 1, LOW_W, LOW_H - WATER_Y - 1))
         self._draw_weeds(world)
@@ -1074,11 +1120,7 @@ class PondScene:
         day = (1 - self.night) * (1 - 0.7 * self.c.clouds) * (1 - 0.5 * self.c.rain)
         if day > 0.1:
             world.blit(self._shaft_layer(day), (0, _SHAFT_TOP))
-        # The surface, rippling, and the rings on it
-        for x in range(BANK_EDGE - 1, LOW_W):
-            off = math.sin(x * 0.35 + self.t * 1.7) * 0.5 + math.sin(x * 0.13 - self.t * 1.1) * 0.5
-            world.set_at((x, WATER_Y + round(off * 0.8)), (198, 228, 222))
-            world.set_at((x, WATER_Y + 1), (116, 168, 168))
+        self._draw_surface(world)
         for x, age, size in self.rings:
             r = size * min(1.0, age * 2.5)
             a = 1 - age / 1.2
@@ -1090,7 +1132,9 @@ class PondScene:
                 _px(world, x + r * 0.5, WATER_Y - 1, col)
         # Over the water: the player, rod, reeds, fish in the air, the net
         self._draw_reeds(world)
+        self._draw_behind_player(world)
         rod = self._draw_player(world, v)
+        self._draw_before_player(world)
         if v.sweet_theta is not None:
             # The rod tip's path, dotted, and where to let go on it, bright
             for deg in range(-84, 72, 6):
@@ -1135,10 +1179,7 @@ class PondScene:
                         ex, ey = fish.mouth[0] - fish.facing * max(1, fish.length * 0.13), fish.y - 1
                         k = 1 - (d - fr * 0.9) / 30
                         _px(frame, ex, ey, _mix(_DARK, (226, 214, 150), 0.25 + 0.6 * k))
-        if self.night > 0.5 and self.season in (0, 1, 2) and self.c.rain < 0.2:
-            for x, y, ph in self.fireflies:
-                if math.sin(self.t * 2.0 + ph * 3) > 0.3:
-                    _px(frame, x, y, (214, 236, 120))
+        self._draw_unlit(frame)
         if self.drops:
             col = _mix((150, 170, 186), (210, 220, 232), 1 - self.night)
             for x, y, _sp in self.drops:
@@ -1157,3 +1198,23 @@ class PondScene:
         if self.flash > 0:
             frame.fill((round(150 * self.flash),) * 3, special_flags=pygame.BLEND_RGB_ADD)
         return pygame.transform.scale(frame, (SCENE_W, SCENE_H))
+
+
+# ----------------------------------------------------------------------
+# The places
+# ----------------------------------------------------------------------
+
+def _scenes() -> Dict[str, type]:
+    from .fishing_coast import CoastScene      # it builds on this module
+    return {"river": PondScene, "coast": CoastScene}
+
+
+def scene_kinds() -> Tuple[str, ...]:
+    """The kinds of place a fishing spot may be (its Tiled ``Scene``)."""
+    return tuple(_scenes())
+
+
+def make_scene(place: str, when: Optional[datetime.datetime] = None, conditions: Optional[Conditions] = None,
+               rng: Optional[random.Random] = None) -> PondScene:
+    """The scene of a kind of place (``scene_kinds``); an unknown one is the river."""
+    return _scenes().get(place, PondScene)(when, conditions, rng)

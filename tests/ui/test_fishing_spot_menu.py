@@ -19,6 +19,7 @@ from src.ui.layout_modules.map_view import _draw_fishing_spots
 
 TODAY = datetime.datetime(1500, 1, 4, 10)
 SPOT = FishingSpot("Wide River", 1000, 1000)
+HARBOUR = FishingSpot("Harbor Pier", 3000, 1000, scene="coast")
 
 
 class FakeMap:
@@ -28,6 +29,9 @@ class FakeMap:
 
     def fishing_spot_near(self, x, y):
         return SPOT if SPOT.boat is None and SPOT.in_reach(x, y) else None
+
+    def fishing_boat_spot(self, house):
+        return HARBOUR if house.fishing_spot == HARBOUR.name else None
 
 
 @pytest.fixture
@@ -80,7 +84,7 @@ def test_at_a_spot_with_a_boat_the_water_offers_no_fishing(state):
 def test_the_boats_menu_offers_the_fishing_and_starts_it(state):
     from src.ui.helper_modules.house_click_menu import show_house_menu
     boat = SimpleNamespace(name="Fishing_Boat", display_name="Fishing Boat", tavern_class="", epitaph="",
-                           fishing_spot="Wide River")
+                           fishing_spot="Harbor Pier")
     state.game.intro = None
     state.game.player = None
     show_house_menu(state, boat, (100, 100))
@@ -88,12 +92,14 @@ def test_the_boats_menu_offers_the_fishing_and_starts_it(state):
     assert "Go Fishing" in menu.options
     press(menu, "Go Fishing")
     assert isinstance(state.minigame, FishingMinigame)
+    assert state.minigame.place == "coast"           # out in the boat, off the coast
     assert state.game.depot.stats.last_fishing_day == TODAY.date().isoformat()
 
 
 def test_go_fishing_starts_the_minigame_and_uses_the_day_up(state):
     press(open_menu(state), "Go Fishing")
     assert isinstance(state.minigame, FishingMinigame)
+    assert state.minigame.place == "river"
     assert state.info_window is None
     assert state.game.depot.stats.last_fishing_day == TODAY.date().isoformat()
 

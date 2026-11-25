@@ -46,26 +46,54 @@ _PROFILE = ((BANK_EDGE, WATER_Y), (86, 74), (98, 88), (114, 116), (132, 140), (1
 PX_PER_FOOT = 5.0                # how deep the line hangs, for the player: low pixels a foot
 
 
-def bottom_y(x: float) -> float:
+class Bottom:
+    """The shape of a water's bottom: (x, y) points from the bank (or the boat's bow) across,
+    straight between them. Each fishing place has its own (``fishing_scene.SCENES``)."""
+
+    def __init__(self, points: Sequence[Tuple[float, float]]) -> None:
+        self.points = tuple(points)
+
+    def y(self, x: float) -> float:
+        """The bottom's height at x (the first point's under the bank or the boat)."""
+        pts = self.points
+        if x <= pts[0][0]:
+            return pts[0][1]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if x0 <= x <= x1:
+                return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+        return pts[-1][1]
+
+    def in_water(self, x: float, y: float, margin: float = 2.0) -> Tuple[float, float]:
+        """The nearest point to (x, y) that is in the water, margin clear of the surface, bottom and sides."""
+        x = min(max(x, BANK_EDGE + 4), LOW_W - 3)
+        floor = self.y(x) - margin
+        y = min(max(y, WATER_Y + margin), max(WATER_Y + margin, floor))
+        return x, y
+
+
+#: The river pond: its bank comes up to the surface at BANK_EDGE
+POND_BOTTOM = Bottom(_PROFILE)
+
+#: Off the coast, fished from a boat whose bow ends at BANK_EDGE: sand five feet down under
+#: the boat, sloping to the deep, then a reef of boulders rising to just under the surface on
+#: the far right, where a cast too far or too deep sticks
+COAST_BOTTOM = Bottom(((BANK_EDGE, 90), (94, 97), (112, 110), (136, 132), (164, 146), (196, 152),
+                       (226, 148), (246, 136), (262, 119), (276, 106), (290, 97), (298, 88),
+                       (306, 81), (314, 76), (LOW_W, 73)))
+
+
+def bottom_y(x: float, bottom: Bottom = POND_BOTTOM) -> float:
     """The bottom's height at x (the bank's top over the bank)."""
-    if x <= _PROFILE[0][0]:
-        return WATER_Y
-    for (x0, y0), (x1, y1) in zip(_PROFILE, _PROFILE[1:]):
-        if x0 <= x <= x1:
-            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
-    return _PROFILE[-1][1]
+    return bottom.y(x)
 
 
 def profile() -> Sequence[Tuple[int, int]]:
     return _PROFILE
 
 
-def in_water(x: float, y: float, margin: float = 2.0) -> Tuple[float, float]:
+def in_water(x: float, y: float, margin: float = 2.0, bottom: Bottom = POND_BOTTOM) -> Tuple[float, float]:
     """The nearest point to (x, y) that is in the water, margin clear of the surface, bottom and sides."""
-    x = min(max(x, BANK_EDGE + 4), LOW_W - 3)
-    floor = bottom_y(x) - margin
-    y = min(max(y, WATER_Y + margin), max(WATER_Y + margin, floor))
-    return x, y
+    return bottom.in_water(x, y, margin)
 
 
 def _clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -220,8 +248,9 @@ BORED_S = 5.0                    # one that wandered off from the bait this long
 class Fish:
     """One fish of the pond (see the module)."""
 
-    def __init__(self, species: Species, rng: random.Random) -> None:
+    def __init__(self, species: Species, rng: random.Random, bottom: Bottom = POND_BOTTOM) -> None:
         self.species = species
+        self.bottom = bottom
         self.zone = rng.choice(species.zones)
         lo, hi = species.cm
         self.cm = round(lo + (hi - lo) * rng.random() ** 1.6, 1)
@@ -255,8 +284,8 @@ class Fish:
         if mode == "surface":
             y = WATER_Y + rng.uniform(d0, d1)
         else:
-            y = bottom_y(x) - rng.uniform(d0, d1)
-        return in_water(x, y, 2 if mode == "surface" else 1.5)
+            y = self.bottom.y(x) - rng.uniform(d0, d1)
+        return self.bottom.in_water(x, y, 2 if mode == "surface" else 1.5)
 
     @property
     def mouth(self) -> Tuple[float, float]:
@@ -276,7 +305,7 @@ class Fish:
         k = min(1.0, dt * turn)
         self.vx += (dvx - self.vx) * k
         self.vy += (dvy - self.vy) * k
-        self.x, self.y = in_water(self.x + self.vx * dt, self.y + self.vy * dt, 1.5)
+        self.x, self.y = self.bottom.in_water(self.x + self.vx * dt, self.y + self.vy * dt, 1.5)
         if abs(self.vx) > 0.8:
             self.facing = 1 if self.vx > 0 else -1
         return math.hypot(tx - self.x, ty - self.y)
@@ -288,7 +317,7 @@ class Fish:
         self.timer = rng.uniform(1.0, 1.6)
         self.spooked = max(self.spooked, seconds)
         away = 1 if (hook is None or self.x >= hook.x) else -1
-        self.target = in_water(self.x + away * rng.uniform(30, 60), self.y + rng.uniform(-8, 12))
+        self.target = self.bottom.in_water(self.x + away * rng.uniform(30, 60), self.y + rng.uniform(-8, 12))
 
     def leave(self, hook: Hook, rng: random.Random) -> None:
         """Loses interest in the bait and swims off."""
@@ -502,8 +531,9 @@ class Pond:
     """The fish of one session, by the hour, the season and the weather."""
 
     def __init__(self, rng: random.Random, hour: float = 12.0, season: int = 0, rain: float = 0.0,
-                 storm: float = 0.0, snow: float = 0.0, clouds: float = 0.0) -> None:
+                 storm: float = 0.0, snow: float = 0.0, clouds: float = 0.0, bottom: Bottom = POND_BOTTOM) -> None:
         self.rng = rng
+        self.bottom = bottom
         self.night = hour < 5.0 or hour > 21.0
         self.time = time_of_day(hour)
         self.mood, self.lore = bite_mood(hour, season, rain, storm, snow, clouds)
@@ -522,7 +552,7 @@ class Pond:
                 if golden and sp.key == "carp" and i == 0:
                     kind = SPECIES["golden_carp"]
                     golden = False
-                self.fish.append(Fish(kind, rng))
+                self.fish.append(Fish(kind, rng, bottom))
         self._respawn: List[Tuple[float, Species]] = []
 
     def update(self, dt: float, hook: Hook) -> List[tuple]:
@@ -535,7 +565,7 @@ class Pond:
             left -= dt
             if left <= 0:
                 del self._respawn[i]
-                self.fish.append(Fish(sp, self.rng))
+                self.fish.append(Fish(sp, self.rng, self.bottom))
             else:
                 self._respawn[i] = (left, sp)
         return events

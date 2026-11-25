@@ -28,6 +28,8 @@ See docs/p1_living_market.md and docs/roadmap.md ("Known issues and loose ends")
   - [ ] the shocks are carted off rather than gone at once three days into Winter; the crates of products set down beside the field
   - [ ] future idea: let the harvest feed the economy (a field cut brings its wheat to the market, the town's grain in the sim; the workers paid a wage); marked TODO (economy) in models/harvest.py
 - [ ] have different surroundings and backgrounds for the different fishing spots
+  - [x] the Harbor Pier: out in the boat off the coast, the town behind, boulders on the right whose reef catches hooks (fishing_coast.py)
+  - [ ] the River Fork: a scene of its own
 - [ ] add a high-class tavern (`Tavern` = `high`): its dishes are in dishes.csv already, the only class of tavern without a building
 - [ ] give every workshop type of buildings.json a building on the map, so the player sees where the town's goods come from (only the mill, smithy, woodcutter's shed, wheat field and sheep fold have one so far); first ones:
   - [ ] charcoal burner in the forest: his hut, two wood stacks and a smoking charcoal kiln (an earth-covered mound)

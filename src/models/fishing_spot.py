@@ -12,6 +12,10 @@ A spot may have a boat moored at it: a building on the "Houses" layer whose
 ``TMXMap._load_fishing_spots``), as the fishing boat at the harbour's pier.
 There the fishing starts from the boat's own menu, "Go Fishing", not from a
 click on the water, and the boat glows instead of the rings.
+
+What the fishing there looks like is the spot's ``Scene`` property in Tiled, one of
+``fishing_scene.scene_kinds()`` (``river``, the pond on the bank, if it has none;
+``coast``, out in a boat off the town, for the Harbor Pier).
 """
 
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
@@ -52,10 +56,12 @@ def _ring_surface(radius_px: int, alpha: int, width: int) -> pygame.Surface:
 class FishingSpot:
     """One of the map's fishing spots (see the module)."""
 
-    def __init__(self, name: str, x: float, y: float) -> None:
+    def __init__(self, name: str, x: float, y: float, scene: str = "river") -> None:
         self.name = name
         self.x = x
         self.y = y
+        #: The fishing minigame's scene here (fishing_scene.make_scene)
+        self.scene = scene
         #: The boat the spot is fished from, a House; None if it is fished from the bank
         self.boat: Optional[Any] = None
 

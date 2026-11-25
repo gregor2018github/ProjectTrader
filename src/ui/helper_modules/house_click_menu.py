@@ -522,7 +522,7 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
 
         if option_text == "Go Fishing" and house.fishing_spot:
             from .water_click_menu import open_fishing
-            open_fishing(game_state)
+            open_fishing(game_state, game_state.game.game_map.tmx_map.fishing_boat_spot(house))
             return
 
         if option_text == "Look In" and isinstance(house, Trough):

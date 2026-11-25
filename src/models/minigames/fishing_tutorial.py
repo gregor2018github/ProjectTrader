@@ -302,7 +302,7 @@ class StrikeDemo(PondDemo):
     def _send_fish(self) -> None:
         g = self.game
         kind = SPECIES["roach"]
-        self.fish = fish = Fish(kind, g.rng)
+        self.fish = fish = Fish(kind, g.rng, g.bottom)
         fish.cm = kind.avg_cm
         fish.length = length_px(fish.cm, kind)
         fish.x, fish.y = g.hook_x + _FISH_COMES_FROM[0], g.hook_y + _FISH_COMES_FROM[1]
@@ -401,7 +401,7 @@ class FightDemo(PondDemo):
         g = self.game
         self._empty_the_pond()
         kind, cm = SPECIES[_FIGHT_FISH[0]], _FIGHT_FISH[1]
-        fish = Fish(kind, g.rng)
+        fish = Fish(kind, g.rng, g.bottom)
         fish.cm = cm
         fish.length = length_px(cm, kind)
         fish.x, fish.y = _FIGHT_FROM

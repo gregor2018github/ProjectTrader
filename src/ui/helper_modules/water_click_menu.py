@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from ...models.water import Water
     from ...models.map import GameMap, Camera
     from ...game_state import GameState
+    from ...models.fishing_spot import FishingSpot
 
 
 # Maximum distance (in world units) the player can be from a water body to interact with it
@@ -75,8 +76,9 @@ def fishing_available(game_state: 'GameState') -> bool:
     return game.depot.stats.last_fishing_day != game_state.date.date().isoformat()
 
 
-def open_fishing(game_state: 'GameState') -> bool:
-    """Start the day's fishing, or say it has been done; whether it started.
+def open_fishing(game_state: 'GameState', spot: Optional['FishingSpot'] = None) -> bool:
+    """Start the day's fishing at a spot (its scene; the river's without one), or say it has been
+    done; whether it started.
 
     The day counts as fished from here on, however the session ends, as the woodhacking's does.
     """
@@ -89,7 +91,8 @@ def open_fishing(game_state: 'GameState') -> bool:
     game_state.game.depot.stats.last_fishing_day = game_state.date.date().isoformat()
     game_state.previous_time_level = game_state.time_level
     game_state.time_level = 1
-    game_state.minigame = FishingMinigame(game_state.screen, game_state.game)
+    place = spot.scene if spot is not None else "river"
+    game_state.minigame = FishingMinigame(game_state.screen, game_state.game, place=place)
     return True
 
 
@@ -102,7 +105,7 @@ def show_water_menu(game_state: 'GameState', water: 'Water', click_pos: Tuple[in
 
     def menu_callback(option_text: str) -> None:
         if option_text == "Go Fishing":
-            open_fishing(game_state)
+            open_fishing(game_state, spot)
             return
         if option_text == "Throw Stone":
             water.throw_rock(game_state)

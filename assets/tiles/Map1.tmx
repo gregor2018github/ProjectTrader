@@ -10872,6 +10872,9 @@
    <point/>
   </object>
   <object id="1085" name="Harbor Pier" type="Fishing_Spot" x="5120" y="2464">
+   <properties>
+    <property name="Scene" value="coast"/>
+   </properties>
    <point/>
   </object>
  </objectgroup>

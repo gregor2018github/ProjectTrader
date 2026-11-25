@@ -23,7 +23,10 @@ TOO_DEEP = fishing.LEADER_RANGE[1]
 SHALLOW_LINE = 14.0             # hangs free out there, and deeper than the water by the bank
 
 
-def make(seed=1):
+PLACES = ("river", "coast")     # the bank's pond, and the coast's reef fished from a boat
+
+
+def make(seed=1, place="river"):
     pygame.init()
     screen = pygame.display.set_mode((1920, 1080))
     state = SimpleNamespace(date=datetime.datetime(1500, 1, 4, 10), coin_popups=[], screen=screen,
@@ -32,7 +35,7 @@ def make(seed=1):
     stats.minigame_tips_seen = [fishing.TIP_TUTORIAL_CAST, fishing.TIP_TUTORIAL_FIGHT]
     game = SimpleNamespace(state=state, sounds={}, weather=SimpleNamespace(),
                            depot=SimpleNamespace(stats=stats, book_labor_income=lambda *a: None))
-    m = FishingMinigame(screen, game, random.Random(seed))
+    m = FishingMinigame(screen, game, random.Random(seed), place=place)
     m.pond.fish.clear()         # only the hook and the bottom here
     m.pond._respawn.clear()
     return m
@@ -136,21 +139,23 @@ def whip_at_the_mark(m, power, early=0.0):
     return m.float_x
 
 
+@pytest.mark.parametrize("place", PLACES)
 @pytest.mark.parametrize("power", (0.8, 1.0, 1.15, 1.3))
 @pytest.mark.parametrize("early", (-0.035, -0.02, 0.0, 0.02, 0.035))
-def test_a_perfect_cast_at_the_standard_depth_does_not_stick(power, early):
-    m = make()
+def test_a_perfect_cast_at_the_standard_depth_does_not_stick(power, early, place):
+    m = make(place=place)
     x = whip_at_the_mark(m, power, early)
     assert m.cast_label == "PERFECT CAST"
-    assert WATER_Y + fishing.LEADER_START < bottom_y(x) - 1     # clear of the bottom, not by chance
+    assert WATER_Y + fishing.LEADER_START < m.bottom.y(x) - 1     # clear of the bottom, not by chance
     assert fishing.STUCK not in run(m, 10)
 
 
+@pytest.mark.parametrize("place", PLACES)
 @pytest.mark.parametrize("power", (1.6, 1.7))
-def test_a_cast_thrown_too_far_at_the_standard_depth_sticks(power):
-    m = make()
+def test_a_cast_thrown_too_far_at_the_standard_depth_sticks(power, place):
+    m = make(place=place)
     x = whip_at_the_mark(m, power)
-    assert x > whip_at_the_mark(make(), 1.0)
+    assert x > whip_at_the_mark(make(place=place), 1.0)
     assert fishing.STUCK in run(m, 10)
 
 

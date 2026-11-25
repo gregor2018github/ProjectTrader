@@ -1,6 +1,6 @@
 """A test bench for the fishing minigame, without starting a game (temporary).
 
-    python main.py --fishing [--hour 18.5] [--season autumn] [--weather rain] [--seed 3]
+    python main.py --fishing [--place coast] [--hour 18.5] [--season autumn] [--weather rain] [--seed 3]
 
 opens the fishing straight away, on a stand-in for the game (a purse, the
 statistics, the sounds; nothing is saved). Keys, read before the minigame
@@ -10,6 +10,7 @@ gets them:
     F6   three hours later
     F7   the next weather (clear, cloudy, rain, storm, fog, snow)
     F8   the next season
+    F9   the next place (fishing_scene.scene_kinds: the river, the coast)
     F10  quit (Escape leaves the session, and a new one starts)
 
 The once-a-day rule (``open_fishing`` in ``water_click_menu.py``) does not apply here.
@@ -27,6 +28,7 @@ from typing import List, Optional
 import pygame
 
 from .fishing import FishingMinigame
+from .fishing_scene import scene_kinds
 from ..statistics import Statistics
 from ...config.constants import PICTURES_PATH
 
@@ -93,12 +95,13 @@ def _date(hour: float, season: int) -> datetime.datetime:
 
 def run(screen: pygame.Surface, argv: List[str]) -> None:
     parser = argparse.ArgumentParser(prog="main.py --fishing")
+    parser.add_argument("--place", choices=scene_kinds(), default="river")
     parser.add_argument("--hour", type=float, default=10.0)
     parser.add_argument("--season", choices=SEASONS, default="autumn")
     parser.add_argument("--weather", choices=tuple(WEATHERS), default="clear")
     parser.add_argument("--seed", type=int, default=None)
     args, _ = parser.parse_known_args(argv)
-    hour, season, weather = args.hour % 24, SEASONS.index(args.season), args.weather
+    hour, season, weather, place = args.hour % 24, SEASONS.index(args.season), args.weather, args.place
 
     sounds = _load_sounds()
     game = _Game(screen, sounds)
@@ -114,9 +117,9 @@ def run(screen: pygame.Surface, argv: List[str]) -> None:
         game.weather = SimpleNamespace(**{k: 0.0 for k in ("rain", "snow", "clouds", "fog", "storm", "wind", "snow_cover")})
         for k, v in WEATHERS[weather].items():
             setattr(game.weather, k, v)
-        mg = FishingMinigame(screen, game, random.Random(args.seed) if args.seed is not None else None)
-        # The world sounding round the pond, as the map's ambience would
-        loops = [("amb_river_loop", 0.25)]
+        mg = FishingMinigame(screen, game, random.Random(args.seed) if args.seed is not None else None, place=place)
+        # The world sounding round the water, as the map's ambience would
+        loops = [("amb_sea_waves_loop", 0.35) if place == "coast" else ("amb_river_loop", 0.25)]
         night = mg.scene.night > 0.5
         if not WEATHERS[weather].get("rain"):
             loops.append(("amb_crickets_night_loop" if night else "amb_birds_day_loop", 0.3))
@@ -128,7 +131,7 @@ def run(screen: pygame.Surface, argv: List[str]) -> None:
                 if ch is not None:
                     ch.set_volume(vol)
                     ambience.append(ch)
-        pygame.display.set_caption(f"Fishing test — {hour:04.1f}h, {SEASONS[season]}, {weather}")
+        pygame.display.set_caption(f"Fishing test — {place}, {hour:04.1f}h, {SEASONS[season]}, {weather}")
         return mg
 
     mg = start()
@@ -139,7 +142,7 @@ def run(screen: pygame.Surface, argv: List[str]) -> None:
             if event.type == pygame.QUIT:
                 running = False
                 continue
-            if event.type == pygame.KEYDOWN and event.key in (pygame.K_F5, pygame.K_F6, pygame.K_F7, pygame.K_F8, pygame.K_F10):
+            if event.type == pygame.KEYDOWN and event.key in (pygame.K_F5, pygame.K_F6, pygame.K_F7, pygame.K_F8, pygame.K_F9, pygame.K_F10):
                 if event.key == pygame.K_F10:
                     running = False
                     continue
@@ -150,6 +153,9 @@ def run(screen: pygame.Surface, argv: List[str]) -> None:
                     weather = names[(names.index(weather) + 1) % len(names)]
                 elif event.key == pygame.K_F8:
                     season = (season + 1) % 4
+                elif event.key == pygame.K_F9:
+                    kinds = scene_kinds()
+                    place = kinds[(kinds.index(place) + 1) % len(kinds)]
                 mg = start()
                 continue
             mg.handle_event(event)
@@ -158,8 +164,8 @@ def run(screen: pygame.Surface, argv: List[str]) -> None:
         mg.update(dt)
         screen.fill((24, 20, 16))
         mg.draw()
-        info = small.render(f"TEST  {hour:04.1f}h  {SEASONS[season]}  {weather}   ·   F5 new  F6 +3h  F7 weather  "
-                            f"F8 season  F10 quit   ·   purse {game.depot.money:.2f}", True, (200, 190, 160))
+        info = small.render(f"TEST  {place}  {hour:04.1f}h  {SEASONS[season]}  {weather}   ·   F5 new  F6 +3h  "
+                            f"F7 weather  F8 season  F9 place  F10 quit   ·   purse {game.depot.money:.2f}", True, (200, 190, 160))
         screen.blit(info, (10, 6))
         pygame.display.flip()
     for ch in ambience:
