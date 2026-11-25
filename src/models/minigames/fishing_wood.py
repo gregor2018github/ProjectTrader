@@ -200,11 +200,19 @@ class WoodScene(PondScene):
                 if winter and y < top + 2:
                     c = _mix(_SNOW, c, 0.5) if self.snowy else _mix((130, 124, 118), c, 0.4)
                 _px(s, x, y, c)
-        # Trunks in three distances: far and pale, nearer and darker, the birches white
+        # The trees behind: the farthest only pale trunks going up into the far foliage; the nearer ones
+        # darker, each under a crown of its own, which shows against the sky in the canopy's gap
         for x, width, k, birch in ((24, 1, 0.65, False), (66, 1, 0.65, True), (98, 2, 0.5, False), (138, 1, 0.65, False),
-                                   (152, 2, 0.45, True), (184, 1, 0.6, False), (196, 3, 0.4, False), (226, 2, 0.45, True),
-                                   (246, 1, 0.6, False), (268, 2, 0.5, False), (316, 2, 0.5, True)):
-            start = int(27 + 3 * math.sin(x * 0.11) + 2 * math.sin(x * 0.37)) - 6
+                                   (152, 2, 0.45, True), (184, 1, 0.65, False), (196, 3, 0.4, False), (226, 2, 0.45, True),
+                                   (246, 1, 0.65, False), (268, 2, 0.5, False), (316, 2, 0.5, True)):
+            near = _clamp((0.62 - k) / 0.22)                 # 0 far off .. 1 the nearest
+            if near <= 0:
+                start = int(self._far_top(x)) + 3            # lost in the far foliage
+            else:
+                rx = (8 + 6 * near) * (0.75 if birch else 1.0)
+                ry = 9 + 6 * near
+                cy = self._far_top(x) - 2 - 4 * near
+                start = int(cy)
             for y in range(start, WATER_Y - 4):
                 for dx in range(width):
                     if birch:
@@ -214,12 +222,65 @@ class WoodScene(PondScene):
                     else:
                         c = _BARK_LIT if dx == 0 and width > 1 else _BARK
                     _px(s, x + dx, y, _mix(c, haze, k))
+            if near > 0:
+                self._far_crown(s, rng, x + width / 2, cy, rx, ry, k, birch)
         # Undergrowth along the far side: low dark bushes and ferns
         green = _BRACKEN[self.season][1]
         for x in range(LOW_W):
             h = 3 + 3 * _hash(x // 3, 1, 32) + 2 * math.sin(x * 0.2)
             for y in range(int(WATER_Y - 8 - h), WATER_Y - 6):
                 _px(s, x, y, _mix(green, haze, 0.45) if _hash(x, y, 33) > 0.25 else _mix(green, (20, 30, 20), 0.4))
+
+    @staticmethod
+    def _far_top(x: float) -> float:
+        """The top of the far wood's foliage, the line the trees beyond the bank make."""
+        return 27 + 3 * math.sin(x * 0.11) + 2 * math.sin(x * 0.37)
+
+    def _far_crown(self, s: pygame.Surface, rng: random.Random, cx: float, cy: float, rx: float, ry: float,
+                   k: float, birch: bool) -> None:
+        """A tree's crown behind the bank, hazed by its distance: limbs from the trunk up into it, and over
+        them clumps of leaves lit from above and the left, gaps between them showing the limbs; a birch's
+        narrower, looser and lighter. In Winter only its limbs, forking into twigs."""
+        haze = self._haze()
+        bark = _mix(_BIRCH if birch else _BARK, haze, k)
+        twig = _mix((84, 76, 68), haze, k)
+        base = (cx, cy + ry * 0.55)
+
+        leaves = _LEAVES[self.season]
+        deepest = 3 if leaves is None else 1             # in leaf, only the main limbs, hidden in the crown
+
+        def limb(x, y, angle, length, depth):
+            for r in range(int(length)):
+                x += math.sin(math.radians(angle))
+                y -= math.cos(math.radians(angle))
+                _px(s, x, y, bark if depth == 0 else twig)
+                if self.snowy and depth > 0 and r % 3 == 1:
+                    _px(s, x, y - 1, _mix(_SNOW, haze, k * 0.6))
+            if depth < deepest:
+                for turn in (-1, 1):
+                    limb(x, y, angle + turn * rng.uniform(18, 34), length * rng.uniform(0.6, 0.75), depth + 1)
+
+        for angle in (-28, -6, 22) if not birch else (-14, 12):
+            limb(base[0], base[1], angle + rng.uniform(-6, 6), ry * (0.5 if leaves else 0.6), 0 if leaves else 1)
+        if leaves is None:
+            return
+        light, mid, dark = (_mix(c, haze, k) for c in leaves)
+        if birch:
+            light, mid = _mix(light, (200, 214, 150), 0.25), _mix(mid, light, 0.3)
+        lobes = [(cx + rx * 0.55 * rng.uniform(-1, 1), cy + ry * 0.55 * rng.uniform(-1, 0.7),
+                  rx * rng.uniform(0.4, 0.56), ry * rng.uniform(0.32, 0.45)) for _ in range(14)]
+        lobes.sort(key=lambda lobe: -lobe[1])                  # the lower clumps first, the upper over them
+        for lx, ly, lrx, lry in lobes:
+            for y in range(int(ly - lry) - 1, int(ly + lry) + 2):
+                for x in range(int(lx - lrx) - 1, int(lx + lrx) + 2):
+                    d = ((x - lx) / lrx) ** 2 + ((y - ly) / lry) ** 2
+                    if d > 1 - 0.35 * _hash(x, y, 65) or _hash(x, y, 66) < (0.12 if birch else 0.03):
+                        continue
+                    shade = (x - lx) * 0.5 + (y - ly)
+                    c = light if shade < -lry * 0.3 else mid if shade < lry * 0.4 else dark
+                    if self.season == 2 and _hash(x // 2, y // 2, 67) < 0.3:
+                        c = _mix(c, _mix((96, 128, 60), haze, k), 0.5)
+                    _px(s, x, y, c)
 
     def _build_far_bank(self, s: pygame.Surface, rng: random.Random) -> None:
         """The low shore on the left where the deer drinks, the steep undercut bank of the bend, the elder,
