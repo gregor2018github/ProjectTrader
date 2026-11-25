@@ -1,0 +1,337 @@
+"""The farm's numbers, read from ``assets/data/chicken_farm.json`` and checked.
+
+Every balance value of the player's chicken farm lives in that file; this
+module turns it into frozen dataclasses (``FarmConfig``) the rules read, and
+refuses a file that is missing something or makes no sense. No pygame.
+"""
+import json
+import os
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+from ..calendar import SEASONS
+
+#: The data file, from the repository's root
+CONFIG_PATH = os.path.join("assets", "data", "chicken_farm.json")
+
+#: Structure kinds the rules know by name
+FENCE = "fence"
+GATE = "gate"
+TROUGH = "trough"
+WATER_BARREL = "water_barrel"
+WELL = "well"
+COOPS = ("coop_small", "coop_medium", "coop_large")
+EDGE_KINDS = (FENCE, GATE)
+WATER_SOURCES = (WATER_BARREL, WELL)
+
+
+class FarmConfigError(ValueError):
+    """The farm's data file is missing something or makes no sense."""
+
+
+@dataclass(frozen=True)
+class LandConfig:
+    origin_tile: Tuple[int, int]
+    plot_tiles: int
+    columns: int
+    rows: int
+    first_price: float
+    price_growth: float
+
+
+@dataclass(frozen=True)
+class StructureDef:
+    """One kind of thing the player can build."""
+    kind: str
+    name: str
+    coin: float
+    wood: int
+    build_hours: float
+    footprint: Tuple[int, int] = (0, 0)     # tiles wide, high; (0, 0) for a fence or gate (an edge)
+    capacity: int = 0                       # a coop's places for the night
+    buckets: int = 0                        # a barrel's water, in buckets (a well's is endless)
+    refill_per_day: float = 0.0             # buckets a barrel gets back a day
+    rain_fill_per_hour: float = 0.0         # ...and buckets an hour at full rain
+
+    @property
+    def is_coop(self) -> bool:
+        return self.capacity > 0
+
+    @property
+    def is_edge(self) -> bool:
+        return self.kind in EDGE_KINDS
+
+
+@dataclass(frozen=True)
+class TroughConfig:
+    water_rations: float          # hen-days of water a full trough holds
+    food_rations: float           # hen-days of food
+    rain_fill_per_hour: float     # rations of water an hour at full rain (only into water)
+    buckets_carried: int          # buckets the player carries at once; one fills a trough
+
+
+@dataclass(frozen=True)
+class FoodDef:
+    """What a good does as chicken feed."""
+    good: str
+    rations: float        # hen-days a unit feeds
+    laying: float         # laying multiplier while eaten
+    health: float         # health regained a day on top of the usual
+    mood: float           # the contentment it brings, 0 to 1
+
+
+@dataclass(frozen=True)
+class BirdConfig:
+    hen_price: float
+    rooster_price: float
+    sell_back_share: float
+    crate_size: int
+    adult_days: float
+    laying_from_days: float
+    young_laying: float
+    chick_size: float
+    lifespan_days: float
+    old_from_share: float
+    old_laying_floor: float
+    bought_age_days: Tuple[float, float]
+
+
+@dataclass(frozen=True)
+class LayingConfig:
+    per_day: Dict[str, float]
+    mood_floor: float
+    outside_share: float
+    eggs_per_unit: int
+
+
+@dataclass(frozen=True)
+class NeedsConfig:
+    food_belly: float
+    water_belly: float
+    per_day: float
+    hungry_below: float
+    laying_stops_hours: float
+    health_drops_hours: float
+    starving_health_per_day: float
+    thirst_health_per_day: float
+    regen_per_day: float
+    mood_glide_per_day: float
+    hungry_mood: float
+    outside_mood: float
+    outside_health_per_night: float
+    winter_outside_factor: float
+    start_mood: float
+    night_hour: int                   # when the birds are counted into the coops for the night
+
+
+@dataclass(frozen=True)
+class EggConfig:
+    spoil_days: float
+    basket_spoil_days: float
+    nest_cap_per_bird: float
+    hatch_days: float
+    hatch_chance: float
+    fertility: float
+    hens_per_rooster: float
+    broody_per_day: Dict[str, float]
+    clutch_size: int
+    brood_crowd_limit: float
+    rooster_share: float
+
+
+@dataclass(frozen=True)
+class HerderConfig:
+    wage_per_day: float
+    work_hours: Tuple[int, ...]
+    feed_bin_units: int
+
+
+@dataclass(frozen=True)
+class TraitDef:
+    """One inherited number: drawn about `mean` by `sd` for a bought bird, the parents' mean plus
+    `mutation_sd` for a chick, always within [min, max]."""
+    name: str
+    mean: float
+    sd: float
+    low: float
+    high: float
+    mutation_sd: float
+
+    def clamp(self, value: float) -> float:
+        return min(self.high, max(self.low, value))
+
+
+@dataclass(frozen=True)
+class LookConfig:
+    mutation_chance: float
+    heads: Tuple[str, ...]
+    tails: Tuple[str, ...]
+    colour_odds: Dict[str, int]
+
+
+@dataclass(frozen=True)
+class FarmConfig:
+    land: LandConfig
+    structures: Dict[str, StructureDef]
+    troughs: TroughConfig
+    foods: Dict[str, FoodDef]
+    birds: BirdConfig
+    laying: LayingConfig
+    needs: NeedsConfig
+    eggs: EggConfig
+    herder: HerderConfig
+    traits: Dict[str, TraitDef]
+    looks: LookConfig = field(default_factory=lambda: LookConfig(0.0, (), (), {}))
+
+    def structure(self, kind: str) -> StructureDef:
+        try:
+            return self.structures[kind]
+        except KeyError:
+            raise KeyError(f"no such farm structure: {kind!r}") from None
+
+
+def _need(data: Mapping[str, Any], key: str, where: str) -> Any:
+    if key not in data:
+        raise FarmConfigError(f"{where}: missing {key!r}")
+    return data[key]
+
+
+def _positive(value: Any, where: str, zero: bool = False) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise FarmConfigError(f"{where}: {value!r} is not a number") from None
+    if number < 0 or (number == 0 and not zero):
+        raise FarmConfigError(f"{where}: {number} must be {'0 or more' if zero else 'above 0'}")
+    return number
+
+
+def _dataclass(cls: type, data: Mapping[str, Any], where: str, zero: Tuple[str, ...] = ()) -> Any:
+    """Build a dataclass of numbers from `data`, every field required and positive."""
+    values = {}
+    for name, kind in cls.__annotations__.items():
+        raw = _need(data, name, where)
+        if kind in ("float", float):
+            values[name] = _positive(raw, f"{where}.{name}", zero=name in zero)
+        elif kind in ("int", int):
+            values[name] = int(_positive(raw, f"{where}.{name}", zero=name in zero))
+        else:
+            values[name] = raw
+    return cls(**values)
+
+
+def _seasonal(data: Any, where: str) -> Dict[str, float]:
+    if not isinstance(data, dict) or set(data) != set(SEASONS):
+        raise FarmConfigError(f"{where}: needs a value for each of {', '.join(SEASONS)}")
+    return {season: _positive(data[season], f"{where}.{season}", zero=True) for season in SEASONS}
+
+
+def parse_config(data: Mapping[str, Any]) -> FarmConfig:
+    """The farm's numbers from the data file's contents.
+
+    Raises:
+        FarmConfigError: If anything is missing or makes no sense.
+    """
+    land = _need(data, "land", "farm")
+    origin = tuple(int(v) for v in _need(land, "origin_tile", "land"))
+    land_cfg = LandConfig(origin, int(_positive(_need(land, "plot_tiles", "land"), "land.plot_tiles")),
+                          int(_positive(_need(land, "columns", "land"), "land.columns")),
+                          int(_positive(_need(land, "rows", "land"), "land.rows")),
+                          _positive(_need(land, "first_price", "land"), "land.first_price"),
+                          _positive(_need(land, "price_growth", "land"), "land.price_growth"))
+    if land_cfg.price_growth < 1:
+        raise FarmConfigError("land.price_growth: each plot must cost at least as much as the last")
+
+    structures: Dict[str, StructureDef] = {}
+    for kind, raw in _need(data, "structures", "farm").items():
+        where = f"structures.{kind}"
+        footprint = tuple(int(v) for v in raw.get("footprint", (0, 0)))
+        structures[kind] = StructureDef(
+            kind, str(_need(raw, "name", where)), _positive(_need(raw, "coin", where), where + ".coin", True),
+            int(_positive(_need(raw, "wood", where), where + ".wood", True)),
+            _positive(_need(raw, "build_hours", where), where + ".build_hours"),
+            footprint, int(raw.get("capacity", 0)), int(raw.get("buckets", 0)),
+            float(raw.get("refill_per_day", 0.0)), float(raw.get("rain_fill_per_hour", 0.0)))
+    for kind in (FENCE, GATE, TROUGH, WATER_BARREL, WELL, *COOPS):
+        if kind not in structures:
+            raise FarmConfigError(f"structures: missing {kind!r}")
+        if kind not in EDGE_KINDS and min(structures[kind].footprint) <= 0:
+            raise FarmConfigError(f"structures.{kind}: needs a footprint")
+    for kind in COOPS:
+        if structures[kind].capacity <= 0:
+            raise FarmConfigError(f"structures.{kind}: a coop needs a capacity")
+
+    foods = {good: FoodDef(good, _positive(_need(raw, "rations", f"foods.{good}"), f"foods.{good}.rations"),
+                           _positive(_need(raw, "laying", f"foods.{good}"), f"foods.{good}.laying", True),
+                           float(_need(raw, "health", f"foods.{good}")),
+                           _positive(_need(raw, "mood", f"foods.{good}"), f"foods.{good}.mood", True))
+             for good, raw in _need(data, "foods", "farm").items()}
+    if not foods:
+        raise FarmConfigError("foods: the chickens must be able to eat something")
+
+    birds_raw = dict(_need(data, "birds", "farm"))
+    ages = tuple(float(v) for v in _need(birds_raw, "bought_age_days", "birds"))
+    birds_raw["bought_age_days"] = ages
+    birds = _dataclass(BirdConfig, birds_raw, "birds")
+    if birds.laying_from_days > birds.adult_days:
+        raise FarmConfigError("birds: a hen must start laying by the time she is grown")
+
+    laying_raw = _need(data, "laying", "farm")
+    laying = LayingConfig(_seasonal(_need(laying_raw, "per_day", "laying"), "laying.per_day"),
+                          _positive(_need(laying_raw, "mood_floor", "laying"), "laying.mood_floor", True),
+                          _positive(_need(laying_raw, "outside_share", "laying"), "laying.outside_share", True),
+                          int(_positive(_need(laying_raw, "eggs_per_unit", "laying"), "laying.eggs_per_unit")))
+    needs = _dataclass(NeedsConfig, _need(data, "needs", "farm"), "needs",
+                       zero=("hungry_mood", "outside_mood", "outside_health_per_night"))
+    eggs_raw = dict(_need(data, "eggs", "farm"))
+    eggs_raw["broody_per_day"] = _seasonal(_need(eggs_raw, "broody_per_day", "eggs"), "eggs.broody_per_day")
+    eggs = _dataclass(EggConfig, eggs_raw, "eggs")
+    herder_raw = dict(_need(data, "herder", "farm"))
+    herder_raw["work_hours"] = tuple(int(h) % 24 for h in _need(herder_raw, "work_hours", "herder"))
+    herder = _dataclass(HerderConfig, herder_raw, "herder")
+    troughs = _dataclass(TroughConfig, _need(data, "troughs", "farm"), "troughs", zero=("rain_fill_per_hour",))
+
+    traits = {}
+    for name, raw in _need(data, "traits", "farm").items():
+        where = f"traits.{name}"
+        trait = TraitDef(name, _positive(_need(raw, "mean", where), where + ".mean"),
+                         _positive(_need(raw, "sd", where), where + ".sd", True),
+                         _positive(_need(raw, "min", where), where + ".min"),
+                         _positive(_need(raw, "max", where), where + ".max"),
+                         _positive(_need(raw, "mutation_sd", where), where + ".mutation_sd", True))
+        if not trait.low <= trait.mean <= trait.high:
+            raise FarmConfigError(f"{where}: the mean must lie within min and max")
+        traits[name] = trait
+    for name in ("laying", "hardiness", "size", "longevity"):
+        if name not in traits:
+            raise FarmConfigError(f"traits: missing {name!r}")
+
+    looks_raw = _need(data, "looks", "farm")
+    looks = LookConfig(_positive(_need(looks_raw, "mutation_chance", "looks"), "looks.mutation_chance", True),
+                       tuple(_need(looks_raw, "heads", "looks")), tuple(_need(looks_raw, "tails", "looks")),
+                       {str(k): int(v) for k, v in _need(looks_raw, "colour_odds", "looks").items()})
+    if not looks.heads or not looks.tails or not looks.colour_odds:
+        raise FarmConfigError("looks: needs heads, tails and colours")
+    return FarmConfig(land_cfg, structures, troughs, foods, birds, laying, needs, eggs, herder, traits, looks)
+
+
+_cache: Dict[str, FarmConfig] = {}
+
+
+def load_config(path: Optional[str] = None) -> FarmConfig:
+    """The farm's numbers from the data file (read once per path)."""
+    path = path or CONFIG_PATH
+    if path not in _cache:
+        with open(path, encoding="utf-8") as handle:
+            _cache[path] = parse_config(json.load(handle))
+    return _cache[path]
+
+
+def raw_config(path: Optional[str] = None) -> Dict[str, Any]:
+    """The data file's contents, for tests that change a number."""
+    with open(path or CONFIG_PATH, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def season_names() -> List[str]:
+    return list(SEASONS)

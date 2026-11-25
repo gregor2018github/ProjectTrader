@@ -1,0 +1,813 @@
+"""The player's chicken farm: a business actor with land, buildings, a flock, troughs, eggs and books.
+
+``Farm`` holds everything of it and runs its rules hour by hour on the game's
+clock (``update``), from wherever the game or the headless runner drives it.
+What the player does (buying land, building, buying, releasing and catching
+birds, filling troughs, collecting eggs, hiring a herder) are its methods, each
+returning an ``Outcome`` that says why not when it cannot be done. Money and
+goods go through the ``Owner`` handed in (owner.py); the farm keeps its own
+books by category (``books``) beside them.
+
+Each game hour (``_hour``), in this order:
+
+1. what was being built and is ready now stands (pens are worked out anew);
+2. every bird in a pen gets hungrier and thirstier, then eats and drinks from
+   its pen's troughs (troughs.py: shared out evenly, the food's effects mixed
+   in by rations);
+3. its neglect, health and mood follow (birds.py), and a hen lays her share of
+   the day's eggs: fertile if a grown rooster shares her pen (one serves
+   ``hens_per_rooster``), lost if the pen's nest is full;
+4. the rain tops up water troughs and barrels;
+5. at the night hour the first birds of each pen, as many as its coops hold,
+   go in; the rest sleep out, losing a little health (more in Winter) and
+   laying less the next day;
+6. at the herder's hours he does his round (herder.py);
+7. at midnight the day's business: old age, spoiled eggs, hatching, hens going
+   broody (taking fertile eggs under them while the pen has room), the
+   herder's wage, the barrels refilled.
+
+Every draw comes from ``_rng(tags)``, seeded by the game's seed and what is
+being decided, so nothing of a generator is saved and the same game plays out
+the same. Saved as one block (``to_dict``, ``from_dict``). No pygame.
+"""
+import datetime
+import math
+import random
+from dataclasses import dataclass, field
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from ..calendar import SEASONS, game_date
+from .birds import HEN, ROOSTER, SEXES, Bird
+from .config import COOPS, EDGE_KINDS, TROUGH, WATER_BARREL, WATER_SOURCES, WELL, FarmConfig
+from .eggs import Basket, Egg
+from .herder import Herder, work
+from .land import Land, Plot, Tile
+from .layout import Edge, Layout, Region, Structure
+from .owner import Owner
+from .traits import Genome, inherit, random_genome
+from .troughs import WATER, TroughContents, diet_of, share_out, units_to_fill
+
+FARM_VERSION = 1
+HOUR = datetime.timedelta(hours=1)
+EGGS_GOOD = "Eggs"
+WOOD_GOOD = "Wood"
+
+#: The books' categories (what the owner's ledger is told too)
+LAND = "Farm Land"
+BUILDING = "Farm Buildings"
+BIRDS = "Chickens Bought"
+BIRDS_SOLD = "Chickens Sold"
+WAGES = "Herder's Wage"
+EGG_SALES = "Eggs Sold"
+
+STAT_KEYS = ("eggs_laid", "eggs_collected", "eggs_spoiled", "eggs_lost", "eggs_rotted", "chicks_hatched",
+             "units_to_owner", "units_sold", "birds_bought", "birds_sold", "feed_units_used",
+             "died_old_age", "died_neglect")
+
+
+@dataclass
+class Outcome:
+    """What came of something the player tried."""
+    ok: bool
+    message: str = ""
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+
+@dataclass
+class FarmEvent:
+    at: datetime.datetime
+    kind: str            # "built", "hatched", "died", "herder_left", "herder_says", "spoiled"
+    message: str
+
+
+def _floor_hour(moment: datetime.datetime) -> datetime.datetime:
+    return moment.replace(minute=0, second=0, microsecond=0)
+
+
+def _season(moment: datetime.datetime) -> str:
+    return SEASONS[game_date(moment).season]
+
+
+class Farm:
+    """The player's chicken farm."""
+
+    def __init__(self, config: FarmConfig, seed: int, now: datetime.datetime) -> None:
+        self.config = config
+        self.seed = seed
+        self.land = Land(config.land)
+        self.layout = Layout(config, self.land)
+        self.birds: Dict[int, Bird] = {}
+        self.next_bird_id = 1
+        self.crate: List[int] = []                     # birds the player carries, by id
+        self.eggs: List[Egg] = []
+        self.basket = Basket()
+        self.troughs: Dict[int, TroughContents] = {}   # by the trough's structure id
+        self.barrels: Dict[int, float] = {}            # buckets in each water barrel
+        self.buckets = 0                               # buckets of water the player carries
+        self.feed_bin: Dict[str, int] = {}
+        self.herder: Optional[Herder] = None
+        self.for_sale = 0                              # units of Eggs the herder takes to market
+        self.clock = _floor_hour(now)
+        self.rain = 0.0
+        self.events: List[FarmEvent] = []
+        self.stats: Dict[str, int] = {key: 0 for key in STAT_KEYS}
+        self.books: Dict[str, float] = {}
+
+    # -- randomness, books and events ------------------------------------------------
+
+    def _rng(self, *tags: Any) -> random.Random:
+        return random.Random("farm/" + "/".join(str(t) for t in (self.seed, *tags)))
+
+    def _pay(self, owner: Owner, amount: float, what: str) -> bool:
+        if amount <= 0:
+            return True
+        if not owner.pay(amount, what):
+            return False
+        self.books[what] = self.books.get(what, 0.0) - amount
+        return True
+
+    def _earn(self, owner: Owner, amount: float, what: str) -> None:
+        if amount > 0:
+            owner.earn(amount, what)
+            self.books[what] = self.books.get(what, 0.0) + amount
+
+    def book_sale(self, amount: float) -> None:
+        """The herder's eggs sold at market for `amount` (the game or the runner sells them)."""
+        if amount > 0:
+            self.books[EGG_SALES] = self.books.get(EGG_SALES, 0.0) + amount
+
+    def _event(self, at: datetime.datetime, kind: str, message: str) -> None:
+        self.events.append(FarmEvent(at, kind, message))
+
+    def drain_events(self) -> List[FarmEvent]:
+        events, self.events = self.events, []
+        return events
+
+    def take_for_sale(self) -> int:
+        """The units of Eggs the herder brought to market since last asked (the caller sells them)."""
+        units, self.for_sale = self.for_sale, 0
+        self.stats["units_sold"] += units
+        return units
+
+    # -- looking up --------------------------------------------------------------------
+
+    def placed_birds(self) -> List[Bird]:
+        return [b for b in sorted(self.birds.values(), key=lambda b: b.id) if b.tile is not None]
+
+    def carried(self) -> List[Bird]:
+        return [self.birds[i] for i in self.crate if i in self.birds]
+
+    def birds_in(self, region: Region) -> List[Bird]:
+        pens = self.layout.pens()
+        return [b for b in self.placed_birds() if pens.by_tile.get(b.tile) is region]
+
+    def trough_contents_in(self, region: Region) -> List[TroughContents]:
+        return [self.troughs.setdefault(s.id, TroughContents())
+                for s in sorted(self.layout.in_pen(region, TROUGH), key=lambda s: s.id)]
+
+    def eggs_in(self, region: Region) -> List[Egg]:
+        pens = self.layout.pens()
+        return [e for e in self.eggs if pens.by_tile.get(e.tile) is region]
+
+    def pen_at(self, tile: Tile) -> Optional[Region]:
+        return self.layout.pens().pen_at(tile)
+
+    def pen_summary(self, region: Region, now: datetime.datetime) -> Dict[str, Any]:
+        """What the farm's window shows of a pen."""
+        birds = self.birds_in(region)
+        hens = [b for b in birds if b.is_hen]
+        season = _season(now)
+        return {
+            "birds": len(birds), "hens": len(hens), "roosters": len(birds) - len(hens),
+            "places": self.layout.coop_places(region),
+            "eggs": sum(1 for e in self.eggs_in(region) if not e.brooded),
+            "brooded": sum(1 for e in self.eggs_in(region) if e.brooded),
+            "laying_per_day": sum(b.laying_rate(now, season, self.config) for b in hens),
+            "water_days": self._days_left(region, water=True),
+            "food_days": self._days_left(region, water=False),
+        }
+
+    def _days_left(self, region: Region, water: bool) -> Optional[float]:
+        birds = len(self.birds_in(region))
+        if not birds:
+            return None
+        held = sum(c.rations for c in self.trough_contents_in(region) if not c.empty and (c.kind == WATER) == water)
+        return held / (birds * self.config.needs.per_day)
+
+    # -- land ----------------------------------------------------------------------------
+
+    def buy_plot(self, plot: Plot, owner: Owner) -> Outcome:
+        why = self.land.why_not_buy(plot)
+        if why:
+            return Outcome(False, why)
+        price = self.land.price()
+        if not self._pay(owner, price, LAND):
+            return Outcome(False, f"The plot costs {price:.0f} coins; you have {owner.money:.0f}.")
+        self.land.add(plot)
+        self.layout.changed()
+        return Outcome(True, f"You bought the plot for {price:.0f} coins.")
+
+    # -- building ----------------------------------------------------------------------
+
+    def cost(self, kind: str) -> Tuple[float, int]:
+        definition = self.config.structure(kind)
+        return definition.coin, definition.wood
+
+    def why_not_build(self, kind: str, tile: Tile, way: str = "") -> Optional[str]:
+        if kind not in self.config.structures:
+            return "Nothing of that kind can be built."
+        if kind in EDGE_KINDS:
+            if way not in ("h", "v"):
+                return "A fence runs along a side of a tile."
+            return self.layout.why_not_edge((tile[0], tile[1], way))
+        return self.layout.why_not_building(kind, tile)
+
+    def build(self, kind: str, tile: Tile, owner: Owner, now: datetime.datetime, way: str = "") -> Outcome:
+        """Pay for something and lay it out; it stands once its build time has passed."""
+        why = self.why_not_build(kind, tile, way)
+        if why:
+            return Outcome(False, why)
+        coin, wood = self.cost(kind)
+        name = self.config.structure(kind).name
+        if owner.money + 1e-9 < coin:
+            return Outcome(False, f"A {name} costs {coin:.0f} coins; you have {owner.money:.0f}.")
+        if owner.holds(WOOD_GOOD) < wood:
+            return Outcome(False, f"A {name} takes {wood} Wood; you hold {owner.holds(WOOD_GOOD)}. Buy some at the market.")
+        if wood and not owner.take_goods({WOOD_GOOD: wood}):
+            return Outcome(False, f"A {name} takes {wood} Wood.")
+        if not self._pay(owner, coin, BUILDING):
+            owner.receive_goods(WOOD_GOOD, wood)
+            return Outcome(False, f"A {name} costs {coin:.0f} coins.")
+        structure = self.layout.add(kind, tile, way if kind in EDGE_KINDS else "", now)
+        hours = self.config.structure(kind).build_hours
+        return Outcome(True, f"{name} going up: ready in {_describe_hours(hours)}.")
+
+    def why_not_demolish(self, structure_id: int) -> Optional[str]:
+        structure = self.layout.structures.get(structure_id)
+        if structure is None:
+            return "There is nothing there."
+        if structure.is_edge and structure.built:
+            after = self.layout.pens_without(structure_id)
+            if any(after.pen_at(b.tile) is None for b in self.placed_birds()):
+                return "The chickens would get out: take them out of the pen first."
+        return None
+
+    def demolish(self, structure_id: int, owner: Owner) -> Outcome:
+        """Take something down: one still being built is called off and paid back, a built one is gone."""
+        why = self.why_not_demolish(structure_id)
+        if why:
+            return Outcome(False, why)
+        structure = self.layout.remove(structure_id)
+        name = self.config.structure(structure.kind).name
+        self.troughs.pop(structure_id, None)
+        self.barrels.pop(structure_id, None)
+        if not structure.built:
+            coin, wood = self.cost(structure.kind)
+            if wood:
+                owner.receive_goods(WOOD_GOOD, wood)
+            if coin:
+                self._earn(owner, coin, BUILDING)
+            return Outcome(True, f"The {name} was called off; its coin and wood are back.")
+        return Outcome(True, f"The {name} was taken down.")
+
+    def structure(self, structure_id: int) -> Optional[Structure]:
+        return self.layout.structures.get(structure_id)
+
+    # -- birds -----------------------------------------------------------------------------
+
+    def bird_price(self, sex: str) -> float:
+        return self.config.birds.rooster_price if sex == ROOSTER else self.config.birds.hen_price
+
+    def sell_price(self, bird: Bird, now: datetime.datetime) -> float:
+        """What the farmer gives for a bird: a share of its price, a chick's by how grown it is."""
+        grown = bird.growth(now, self.config)
+        return round(self.bird_price(bird.sex) * self.config.birds.sell_back_share * (0.25 + 0.75 * grown), 2)
+
+    def _new_bird(self, sex: str, genome: Genome, hatched: datetime.datetime, tile: Optional[Tile],
+                  generation: int = 0, mother: Optional[int] = None, father: Optional[int] = None) -> Bird:
+        needs = self.config.needs
+        bird = Bird(self.next_bird_id, sex, genome, hatched, tile, food=needs.food_belly, water=needs.water_belly,
+                    mood=needs.start_mood, diet_mood=needs.start_mood, mother=mother, father=father,
+                    generation=generation)
+        bird.egg_progress = self._rng("phase", bird.id).random()
+        self.birds[bird.id] = bird
+        self.next_bird_id += 1
+        return bird
+
+    def buy_bird(self, sex: str, owner: Owner, now: datetime.datetime) -> Outcome:
+        """Buy a hen or a rooster from the farmer into the crate the player carries."""
+        if sex not in SEXES:
+            return Outcome(False, "The farmer sells hens and roosters.")
+        if len(self.crate) >= self.config.birds.crate_size:
+            return Outcome(False, f"Your crate holds {self.config.birds.crate_size} birds: let some out first.")
+        price = self.bird_price(sex)
+        if not self._pay(owner, price, BIRDS):
+            return Outcome(False, f"A {sex} costs {price:.0f} coins; you have {owner.money:.0f}.")
+        rng = self._rng("bought", self.next_bird_id)
+        low, high = self.config.birds.bought_age_days
+        age = rng.uniform(low, high)
+        bird = self._new_bird(sex, random_genome(self.config, rng), now - datetime.timedelta(days=age), None)
+        self.crate.append(bird.id)
+        self.stats["birds_bought"] += 1
+        return Outcome(True, f"A {sex} is in your crate. Let it out in one of your pens.")
+
+    def why_not_release(self, tile: Tile) -> Optional[str]:
+        if not self.crate:
+            return "You carry no chickens."
+        region = self.layout.pens().by_tile.get(tile)
+        if region is None:
+            return "Chickens can only be let out in one of your own pens."
+        if not region.is_pen:
+            return region.problem() or "That is no pen."
+        return None
+
+    def release(self, tile: Tile, now: datetime.datetime, bird_ids: Optional[Iterable[int]] = None) -> Outcome:
+        """Let the carried birds (or these of them) out in the pen at `tile`."""
+        why = self.why_not_release(tile)
+        if why:
+            return Outcome(False, why)
+        chosen = list(bird_ids) if bird_ids is not None else list(self.crate)
+        for bird_id in chosen:
+            if bird_id in self.crate:
+                self.crate.remove(bird_id)
+                self.birds[bird_id].tile = tile
+        return Outcome(True, f"{len(chosen)} chicken{'s' if len(chosen) != 1 else ''} let out into the pen.")
+
+    def catch(self, bird_id: int) -> Outcome:
+        """Pick a bird up out of its pen into the crate."""
+        bird = self.birds.get(bird_id)
+        if bird is None or bird.tile is None:
+            return Outcome(False, "There is no such chicken in your pens.")
+        if len(self.crate) >= self.config.birds.crate_size:
+            return Outcome(False, "Your crate is full.")
+        if bird.is_brooding(self.clock):
+            return Outcome(False, "She is sitting on her eggs and will not be moved.")
+        bird.tile = None
+        bird.outside = False
+        self.crate.append(bird_id)
+        return Outcome(True, f"You caught the {bird.sex}.")
+
+    def sell_bird(self, bird_id: int, owner: Owner, now: datetime.datetime) -> Outcome:
+        """Sell a carried bird back to the farmer."""
+        if bird_id not in self.crate or bird_id not in self.birds:
+            return Outcome(False, "Carry the chicken to the farmer first.")
+        bird = self.birds.pop(bird_id)
+        self.crate.remove(bird_id)
+        price = self.sell_price(bird, now)
+        self._earn(owner, price, BIRDS_SOLD)
+        self.stats["birds_sold"] += 1
+        return Outcome(True, f"The farmer gave you {price:.1f} coins for the {bird.sex}.")
+
+    # -- water and feed ------------------------------------------------------------------
+
+    def fetch_water(self, source_id: int) -> Outcome:
+        """Fill the player's buckets at a well or barrel."""
+        source = self.layout.structures.get(source_id)
+        if source is None or source.kind not in WATER_SOURCES or not source.built:
+            return Outcome(False, "There is no water to be had here yet.")
+        room = self.config.troughs.buckets_carried - self.buckets
+        if room <= 0:
+            return Outcome(False, "Your buckets are full.")
+        if source.kind == WATER_BARREL:
+            held = int(self.barrels.get(source_id, 0.0) + 1e-9)
+            room = min(room, held)
+            if room <= 0:
+                return Outcome(False, "The barrel is empty; it fills again with the rain and the water cart.")
+            self.barrels[source_id] -= room
+        self.buckets += room
+        return Outcome(True, f"You carry {self.buckets} bucket{'s' if self.buckets != 1 else ''} of water.")
+
+    def _trough(self, trough_id: int) -> Optional[TroughContents]:
+        structure = self.layout.structures.get(trough_id)
+        if structure is None or structure.kind != TROUGH or not structure.built:
+            return None
+        return self.troughs.setdefault(trough_id, TroughContents())
+
+    def pour_water(self, trough_id: int) -> Outcome:
+        contents = self._trough(trough_id)
+        if contents is None:
+            return Outcome(False, "That trough is not built yet.")
+        if self.buckets <= 0:
+            return Outcome(False, "Fetch water at your well or barrel first.")
+        if not contents.takes(WATER, self.config):
+            return Outcome(False, "It holds food: tip it out first." if not contents.empty and contents.kind != WATER
+                           else "It is full.")
+        contents.kind, contents.rations = WATER, self.config.troughs.water_rations
+        self.buckets -= 1
+        return Outcome(True, "You filled the trough with water.")
+
+    def fill_food(self, trough_id: int, good: str, owner: Owner) -> Outcome:
+        contents = self._trough(trough_id)
+        if contents is None:
+            return Outcome(False, "That trough is not built yet.")
+        if good not in self.config.foods:
+            return Outcome(False, f"Chickens do not eat {good}.")
+        if not contents.takes(good, self.config):
+            if not contents.empty and contents.kind != good:
+                return Outcome(False, "It holds something else: tip it out first.")
+            return Outcome(False, "It is full.")
+        units = units_to_fill(contents, good, self.config)
+        units = min(units, owner.holds(good))
+        if units <= 0 or not owner.take_goods({good: units}):
+            return Outcome(False, f"You hold no {good}.")
+        start = 0.0 if contents.empty else contents.rations
+        contents.kind = good
+        contents.rations = min(self.config.troughs.food_rations, start + units * self.config.foods[good].rations)
+        self.stats["feed_units_used"] += units
+        return Outcome(True, f"You put {units} {good} in the trough.")
+
+    def tip_out(self, trough_id: int) -> Outcome:
+        contents = self._trough(trough_id)
+        if contents is None or contents.empty:
+            return Outcome(False, "It is empty.")
+        contents.kind, contents.rations = None, 0.0
+        return Outcome(True, "You tipped the trough out.")
+
+    def deposit_feed(self, good: str, units: int, owner: Owner) -> Outcome:
+        """Put feed in the bin for the herder."""
+        if good not in self.config.foods:
+            return Outcome(False, f"Chickens do not eat {good}.")
+        room = self.config.herder.feed_bin_units - sum(self.feed_bin.values())
+        units = min(units, room, owner.holds(good))
+        if units <= 0:
+            return Outcome(False, "The bin is full." if room <= 0 else f"You hold no {good}.")
+        if not owner.take_goods({good: units}):
+            return Outcome(False, f"You hold no {good}.")
+        self.feed_bin[good] = self.feed_bin.get(good, 0) + units
+        return Outcome(True, f"You put {units} {good} in the feed bin.")
+
+    # -- eggs ----------------------------------------------------------------------------
+
+    def take_eggs(self, region: Region) -> List[Egg]:
+        """Take every egg nobody sits on out of a pen."""
+        taken = [e for e in self.eggs_in(region) if not e.brooded]
+        if taken:
+            ids = {id(e) for e in taken}
+            self.eggs = [e for e in self.eggs if id(e) not in ids]
+        return taken
+
+    def collect_eggs(self, region: Region, owner: Owner) -> Outcome:
+        """Gather a pen's eggs into the basket and pack its whole dozens into the owner's stock."""
+        eggs = self.take_eggs(region)
+        self.basket.add(eggs)
+        self.stats["eggs_collected"] += len(eggs)
+        units = self.pack_basket(owner)
+        left = len(self.basket)
+        if not eggs and not units:
+            return Outcome(False, "There are no eggs to collect." if not left else
+                           f"No new eggs; {left} loose in your basket.")
+        words = f"You gathered {len(eggs)} egg{'s' if len(eggs) != 1 else ''}"
+        if units:
+            words += f" and packed {units} {EGGS_GOOD}"
+        return Outcome(True, words + (f"; {left} loose in your basket." if left else "."))
+
+    def pack_basket(self, owner: Owner) -> int:
+        """Whole dozens out of the basket into the owner's stock, as many as there is room for."""
+        per_unit = self.config.laying.eggs_per_unit
+        units = len(self.basket) // per_unit
+        while units > 0 and not owner.receive_goods(EGGS_GOOD, units):
+            units -= 1
+        if units > 0:
+            self.basket.take_dozens(per_unit, units)
+            self.stats["units_to_owner"] += units
+        return units
+
+    # -- the herder -----------------------------------------------------------------------
+
+    def hire_herder(self, owner: Owner, now: datetime.datetime) -> Outcome:
+        if self.herder is not None:
+            return Outcome(False, "You have a herder already.")
+        wage = self.config.herder.wage_per_day
+        if owner.money < wage:
+            return Outcome(False, f"A herder wants {wage:.0f} coin a day; you cannot pay him.")
+        self.herder = Herder(now)
+        return Outcome(True, f"A herder will see to your farm for {wage:.1f} coin a day.")
+
+    def dismiss_herder(self) -> Outcome:
+        if self.herder is None:
+            return Outcome(False, "You have no herder.")
+        self.herder = None
+        return Outcome(True, "You let the herder go.")
+
+    # -- time ----------------------------------------------------------------------------
+
+    def update(self, now: datetime.datetime, owner: Owner, rain: float = 0.0) -> None:
+        """Run the farm's hours up to `now` (each whole hour once)."""
+        self.rain = max(0.0, rain)
+        while self.clock + HOUR <= now:
+            self.clock += HOUR
+            self._hour(self.clock, owner)
+
+    def restart(self, now: datetime.datetime) -> None:
+        """Count from `now` on, without running the time between (a fresh farm put on a running clock)."""
+        self.clock = _floor_hour(now)
+
+    def _hour(self, t: datetime.datetime, owner: Owner) -> None:
+        for structure in self.layout.finish(t):
+            name = self.config.structure(structure.kind).name
+            if structure.kind == WATER_BARREL:
+                self.barrels[structure.id] = float(self.config.structure(WATER_BARREL).buckets)
+            if structure.kind == TROUGH:
+                self.troughs.setdefault(structure.id, TroughContents())
+            if not structure.is_edge:
+                self._event(t, "built", f"Your {name} is built.")
+        season = _season(t)
+        pens = self.layout.pens()
+        by_pen: Dict[Optional[Tile], List[Bird]] = {}
+        regions: Dict[Optional[Tile], Optional[Region]] = {}
+        for bird in self.placed_birds():
+            region = pens.by_tile.get(bird.tile)
+            region = region if region is not None and region.is_pen else None
+            key = region.key if region else None
+            by_pen.setdefault(key, []).append(bird)
+            regions[key] = region
+        for key, birds in by_pen.items():
+            self._feed_pen(regions[key], birds)
+            self._lay(regions[key], birds, t, season)
+        self._rain_hour()
+        if t.hour == self.config.needs.night_hour:
+            self._night(by_pen, regions, season)
+        if self.herder is not None and t.hour in self.config.herder.work_hours:
+            for message in work(self, t):
+                self._event(t, "herder_says", message)
+        if t.hour == 0:
+            self._day(t, owner)
+        for bird in self.placed_birds():
+            if bird.health <= 0:
+                self._bury(bird, t, "neglect")
+
+    def _feed_pen(self, region: Optional[Region], birds: List[Bird]) -> None:
+        needs = self.config.needs
+        drain = needs.per_day / 24.0
+        for bird in birds:
+            bird.food = max(0.0, bird.food - drain)
+            bird.water = max(0.0, bird.water - drain)
+        troughs = self.trough_contents_in(region) if region is not None else []
+        foods = [c for c in troughs if not c.empty and c.kind != WATER]
+        waters = [c for c in troughs if not c.empty and c.kind == WATER]
+        eaten, taken = share_out(foods, [needs.food_belly - b.food for b in birds])
+        drunk, _ = share_out(waters, [needs.water_belly - b.water for b in birds])
+        diet = diet_of(taken, self.config)
+        glide = needs.mood_glide_per_day / 24.0
+        for bird, food, water in zip(birds, eaten, drunk):
+            bird.food = min(needs.food_belly, bird.food + food)
+            bird.water = min(needs.water_belly, bird.water + water)
+            if diet is not None and food > 0:
+                weight = min(1.0, food / needs.food_belly * 4.0)
+                bird.diet_laying += (diet[0] - bird.diet_laying) * weight
+                bird.diet_health += (diet[1] - bird.diet_health) * weight
+                bird.diet_mood += (diet[2] - bird.diet_mood) * weight
+            bird.hunger_hours = bird.hunger_hours + 1 if bird.food <= 1e-9 else 0.0
+            bird.thirst_hours = bird.thirst_hours + 1 if bird.water <= 1e-9 else 0.0
+            hardy = bird.genome.stat("hardiness")
+            if bird.hunger_hours >= needs.health_drops_hours:
+                bird.health -= needs.starving_health_per_day / 24.0 / hardy
+            if bird.thirst_hours >= needs.health_drops_hours / 2:
+                bird.health -= needs.thirst_health_per_day / 24.0 / hardy
+            if bird.hunger_hours == 0 and bird.thirst_hours == 0:
+                bird.health = min(1.0, bird.health + (needs.regen_per_day + bird.diet_health) / 24.0 * hardy)
+            starving = (bird.food < needs.hungry_below * needs.food_belly
+                        or bird.water < needs.hungry_below * needs.water_belly)
+            target = needs.hungry_mood if starving else bird.diet_mood
+            if bird.outside:
+                target -= needs.outside_mood
+            target = min(1.0, max(0.0, target))
+            bird.mood += max(-glide, min(glide, target - bird.mood))
+
+    def _lay(self, region: Optional[Region], birds: List[Bird], t: datetime.datetime, season: str) -> None:
+        roosters = [b for b in birds if b.sex == ROOSTER and b.is_grown(t, self.config)]
+        hens = [b for b in birds if b.is_hen and b.is_grown(t, self.config)]
+        eggs_cfg = self.config.eggs
+        fertile = eggs_cfg.fertility * min(1.0, len(roosters) * eggs_cfg.hens_per_rooster / max(1, len(hens)))
+        nest_cap = eggs_cfg.nest_cap_per_bird * len(birds)
+        lying = sum(1 for e in self.eggs_in(region) if not e.brooded) if region is not None else 0
+        for hen in birds:
+            rate = hen.laying_rate(t, season, self.config)
+            if rate <= 0:
+                continue
+            hen.egg_progress += rate / 24.0
+            if hen.egg_progress < 1.0:
+                continue
+            hen.egg_progress -= 1.0
+            self.stats["eggs_laid"] += 1
+            if region is None or lying >= nest_cap:
+                self.stats["eggs_lost"] += 1
+                continue
+            rng = self._rng("egg", hen.id, t.isoformat())
+            egg = Egg(t, hen.tile, hen.id, hen.genome)
+            if roosters and rng.random() < fertile:
+                father = rng.choice(roosters)
+                egg.father, egg.father_genome = father.id, father.genome
+                egg.generation = max(hen.generation, father.generation) + 1
+            self.eggs.append(egg)
+            lying += 1
+
+    def _rain_hour(self) -> None:
+        if self.rain <= 0:
+            return
+        for contents in self.troughs.values():
+            if not contents.empty and contents.kind == WATER:
+                contents.rations = min(self.config.troughs.water_rations,
+                                       contents.rations + self.rain * self.config.troughs.rain_fill_per_hour)
+        barrel = self.config.structure(WATER_BARREL)
+        for sid in self.barrels:
+            self.barrels[sid] = min(float(barrel.buckets), self.barrels[sid] + self.rain * barrel.rain_fill_per_hour)
+
+    def _night(self, by_pen: Dict[Optional[Tile], List[Bird]], regions: Dict[Optional[Tile], Optional[Region]],
+               season: str) -> None:
+        needs = self.config.needs
+        cold = needs.winter_outside_factor if season == "Winter" else 1.0
+        for key, birds in by_pen.items():
+            places = self.layout.coop_places(regions[key]) if regions[key] is not None else 0
+            for index, bird in enumerate(birds):
+                bird.outside = index >= places
+                if bird.outside:
+                    bird.health -= needs.outside_health_per_night * cold / bird.genome.stat("hardiness")
+
+    def _day(self, t: datetime.datetime, owner: Owner) -> None:
+        season = _season(t)
+        for bird in self.placed_birds() + self.carried():
+            if bird.dies_of_age(self.config) <= t:
+                self._bury(bird, t, "old_age")
+        self._spoil(t)
+        self._hatch(t)
+        self._go_broody(t, season)
+        self._pay_herder(t, owner)
+        barrel = self.config.structure(WATER_BARREL)
+        for sid in self.barrels:
+            self.barrels[sid] = min(float(barrel.buckets), self.barrels[sid] + barrel.refill_per_day)
+
+    def _bury(self, bird: Bird, t: datetime.datetime, cause: str) -> None:
+        self.birds.pop(bird.id, None)
+        if bird.id in self.crate:
+            self.crate.remove(bird.id)
+        for egg in self.eggs:
+            if egg.brooder == bird.id:
+                egg.brooder, egg.brood_start = None, None
+        self.stats["died_old_age" if cause == "old_age" else "died_neglect"] += 1
+        words = "died of old age" if cause == "old_age" else "died of neglect"
+        self._event(t, "died", f"One of your {bird.sex}s {words}.")
+
+    def _spoil(self, t: datetime.datetime) -> None:
+        keep = []
+        spoiled = 0
+        for egg in self.eggs:
+            if not egg.brooded and egg.spoils_at(self.config) <= t:
+                spoiled += 1
+            else:
+                keep.append(egg)
+        self.eggs = keep
+        spoiled += self.basket.spoil(t, self.config)
+        self.stats["eggs_spoiled"] += spoiled
+
+    def _hatch(self, t: datetime.datetime) -> None:
+        keep = []
+        for egg in self.eggs:
+            due = egg.hatches_at(self.config)
+            if due is None or due > t:
+                keep.append(egg)
+                continue
+            rng = self._rng("hatch", egg.mother, egg.laid.isoformat())
+            if egg.fertile and egg.mother_genome is not None and egg.father_genome is not None \
+                    and rng.random() < self.config.eggs.hatch_chance:
+                sex = ROOSTER if rng.random() < self.config.eggs.rooster_share else HEN
+                genome = inherit(egg.mother_genome, egg.father_genome, self.config, rng)
+                self._new_bird(sex, genome, t, egg.tile, egg.generation, egg.mother, egg.father)
+                self.stats["chicks_hatched"] += 1
+            else:
+                self.stats["eggs_rotted"] += 1
+        hatched = len(self.eggs) - len(keep)
+        self.eggs = keep
+        if hatched:
+            self._event(t, "hatched", "Chicks have hatched on your farm.")
+        for bird in self.birds.values():
+            if bird.brooding_until is not None and bird.brooding_until <= t:
+                bird.brooding_until = None
+
+    def _go_broody(self, t: datetime.datetime, season: str) -> None:
+        chance = self.config.eggs.broody_per_day[season]
+        if chance <= 0:
+            return
+        pens = self.layout.pens()
+        for region in pens.pens():
+            birds = self.birds_in(region)
+            places = self.layout.coop_places(region)
+            for hen in birds:
+                if not hen.is_hen or hen.is_brooding(t) or hen.age_laying(t, self.config) <= 0:
+                    continue
+                if self._rng("broody", hen.id, t.date().isoformat()).random() >= chance:
+                    continue
+                under = [e for e in self.eggs_in(region) if e.brooded]
+                expected = len(birds) + len(under) * self.config.eggs.hatch_chance
+                if expected >= places * self.config.eggs.brood_crowd_limit:
+                    break
+                clutch = sorted((e for e in self.eggs_in(region) if e.fertile and not e.brooded),
+                                key=lambda e: e.laid)[:self.config.eggs.clutch_size]
+                if not clutch:
+                    break
+                for egg in clutch:
+                    egg.brooder, egg.brood_start = hen.id, t
+                hen.brooding_until = t + datetime.timedelta(days=self.config.eggs.hatch_days)
+
+    def _pay_herder(self, t: datetime.datetime, owner: Owner) -> None:
+        herder = self.herder
+        if herder is None or herder.hired >= t:
+            return
+        wage = self.config.herder.wage_per_day
+        if self._pay(owner, wage, WAGES):
+            herder.days_worked += 1
+            herder.wages_paid += wage
+        else:
+            self.herder = None
+            self._event(t, "herder_left", "Your herder left: you could not pay his wage.")
+
+    # -- the save ----------------------------------------------------------------------
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "farm_version": FARM_VERSION,
+            "clock": self.clock.isoformat(),
+            "land": self.land.to_list(),
+            "structures": self.layout.to_list(),
+            "next_structure_id": self.layout.next_id,
+            "birds": [b.to_dict() for b in sorted(self.birds.values(), key=lambda b: b.id)],
+            "next_bird_id": self.next_bird_id,
+            "crate": list(self.crate),
+            "eggs": [e.to_dict() for e in self.eggs],
+            "basket": self.basket.to_list(),
+            "troughs": {str(k): v.to_list() for k, v in sorted(self.troughs.items())},
+            "barrels": {str(k): v for k, v in sorted(self.barrels.items())},
+            "buckets": self.buckets,
+            "feed_bin": dict(sorted(self.feed_bin.items())),
+            "herder": self.herder.to_dict() if self.herder else None,
+            "for_sale": self.for_sale,
+            "stats": dict(self.stats),
+            "books": {k: v for k, v in sorted(self.books.items())},
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any, config: FarmConfig, seed: int, now: datetime.datetime) -> "Farm":
+        """A saved farm; a save without one (or unreadable) has a farm with nothing on it yet."""
+        farm = cls(config, seed, now)
+        if not isinstance(data, dict):
+            return farm
+        try:
+            farm._load(data, now)
+        except (KeyError, TypeError, ValueError, IndexError):
+            farm = cls(config, seed, now)
+        return farm
+
+    def _load(self, data: Dict[str, Any], now: datetime.datetime) -> None:
+        self.clock = _floor_hour(datetime.datetime.fromisoformat(data.get("clock") or now.isoformat()))
+        self.land = Land.from_list(self.config.land, data.get("land"))
+        self.layout = Layout(self.config, self.land)
+        self.layout.load(data.get("structures"))
+        self.layout.next_id = max(self.layout.next_id, int(data.get("next_structure_id", 1)))
+        rng = self._rng("load")
+        for item in data.get("birds") or ():
+            genome = Genome.from_dict(item.get("genome"), self.config, rng)
+            bird = Bird.from_dict(item, genome)
+            self.birds[bird.id] = bird
+        self.next_bird_id = max([int(data.get("next_bird_id", 1))] + [b + 1 for b in self.birds])
+        self.crate = [i for i in data.get("crate") or () if i in self.birds and self.birds[i].tile is None]
+        for item in data.get("eggs") or ():
+            self.eggs.append(_egg_from(item, self.config, rng))
+        self.basket = Basket.from_list(data.get("basket"))
+        for key, value in (data.get("troughs") or {}).items():
+            sid = int(key)
+            if sid in self.layout.structures:
+                kind = value[0] if value[0] == WATER or value[0] in self.config.foods else None
+                contents = TroughContents(kind, float(value[1]))
+                contents.settle()
+                self.troughs[sid] = contents
+        for key, value in (data.get("barrels") or {}).items():
+            if int(key) in self.layout.structures:
+                self.barrels[int(key)] = float(value)
+        self.buckets = max(0, min(int(data.get("buckets", 0)), self.config.troughs.buckets_carried))
+        self.feed_bin = {str(k): int(v) for k, v in (data.get("feed_bin") or {}).items()
+                         if k in self.config.foods and int(v) > 0}
+        self.herder = Herder.from_dict(data.get("herder"))
+        self.for_sale = max(0, int(data.get("for_sale", 0)))
+        for key, value in (data.get("stats") or {}).items():
+            if key in self.stats:
+                self.stats[key] = int(value)
+        self.books = {str(k): float(v) for k, v in (data.get("books") or {}).items()}
+
+
+def _egg_from(item: Dict[str, Any], config: FarmConfig, rng: random.Random) -> Egg:
+    def genome(key: str) -> Optional[Genome]:
+        return Genome.from_dict(item[key], config, rng) if item.get(key) else None
+    start = item.get("brood_start")
+    return Egg(datetime.datetime.fromisoformat(item["laid"]), (int(item["tile"][0]), int(item["tile"][1])),
+               int(item["mother"]), genome("mother_genome"), item.get("father"), genome("father_genome"),
+               item.get("brooder"), datetime.datetime.fromisoformat(start) if start else None,
+               int(item.get("generation", 1)))
+
+
+def _describe_hours(hours: float) -> str:
+    if hours < 24:
+        return f"{hours:.0f} hours"
+    days = hours / 24.0
+    return f"{days:.1f} days".replace(".0 days", " days").replace("1 days", "1 day")

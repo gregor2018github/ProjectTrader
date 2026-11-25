@@ -1,0 +1,114 @@
+{
+  "_comment": "The player's chicken farm (src/sim/farm/). Times are game hours and days (a day 24 hours, a year 28 days); money in coins. docs/chicken_farm.md explains the numbers.",
+
+  "land": {
+    "origin_tile": [40, 96],
+    "plot_tiles": 4,
+    "columns": 6,
+    "rows": 7,
+    "first_price": 12,
+    "price_growth": 1.15
+  },
+
+  "structures": {
+    "fence":        {"name": "Fence",          "coin": 0,  "wood": 1,  "build_hours": 2},
+    "gate":         {"name": "Gate",           "coin": 2,  "wood": 2,  "build_hours": 4},
+    "coop_small":   {"name": "Small Coop",     "coin": 10, "wood": 8,  "build_hours": 24, "footprint": [2, 2], "capacity": 8},
+    "coop_medium":  {"name": "Medium Coop",    "coin": 25, "wood": 18, "build_hours": 36, "footprint": [3, 2], "capacity": 25},
+    "coop_large":   {"name": "Large Coop",     "coin": 45, "wood": 32, "build_hours": 48, "footprint": [4, 3], "capacity": 50},
+    "trough":       {"name": "Trough",         "coin": 2,  "wood": 3,  "build_hours": 6,  "footprint": [2, 1]},
+    "water_barrel": {"name": "Water Barrel",   "coin": 4,  "wood": 3,  "build_hours": 8,  "footprint": [1, 1], "buckets": 6, "refill_per_day": 4, "rain_fill_per_hour": 0.5},
+    "well":         {"name": "Well",           "coin": 30, "wood": 6,  "build_hours": 40, "footprint": [2, 2]}
+  },
+
+  "troughs": {
+    "water_rations": 100,
+    "food_rations": 160,
+    "rain_fill_per_hour": 1.5,
+    "buckets_carried": 2
+  },
+
+  "foods": {
+    "Wheat":  {"rations": 80, "laying": 1.0,  "health": 0.0,  "mood": 0.6},
+    "Flour":  {"rations": 90, "laying": 0.95, "health": 0.0,  "mood": 0.5},
+    "Bread":  {"rations": 60, "laying": 0.9,  "health": 0.0,  "mood": 0.8},
+    "Herbs":  {"rations": 30, "laying": 1.0,  "health": 0.12, "mood": 0.9},
+    "Fish":   {"rations": 40, "laying": 1.2,  "health": 0.03, "mood": 0.8},
+    "Meat":   {"rations": 50, "laying": 1.25, "health": 0.05, "mood": 0.9}
+  },
+
+  "birds": {
+    "hen_price": 3,
+    "rooster_price": 4,
+    "sell_back_share": 0.5,
+    "crate_size": 6,
+    "adult_days": 14,
+    "laying_from_days": 9,
+    "young_laying": 0.5,
+    "chick_size": 0.5,
+    "lifespan_days": 98,
+    "old_from_share": 0.6,
+    "old_laying_floor": 0.25,
+    "bought_age_days": [14, 28]
+  },
+
+  "laying": {
+    "per_day": {"Spring": 1.0, "Summer": 0.85, "Autumn": 0.6, "Winter": 0.3},
+    "mood_floor": 0.8,
+    "outside_share": 0.75,
+    "eggs_per_unit": 12
+  },
+
+  "needs": {
+    "food_belly": 1.0,
+    "water_belly": 0.5,
+    "per_day": 1.0,
+    "hungry_below": 0.35,
+    "laying_stops_hours": 12,
+    "health_drops_hours": 24,
+    "starving_health_per_day": 0.35,
+    "thirst_health_per_day": 0.6,
+    "regen_per_day": 0.1,
+    "mood_glide_per_day": 0.5,
+    "hungry_mood": 0.2,
+    "outside_mood": 0.15,
+    "outside_health_per_night": 0.015,
+    "winter_outside_factor": 2.0,
+    "start_mood": 0.6,
+    "night_hour": 21
+  },
+
+  "eggs": {
+    "spoil_days": 5,
+    "basket_spoil_days": 7,
+    "nest_cap_per_bird": 3,
+    "hatch_days": 21,
+    "hatch_chance": 0.8,
+    "fertility": 0.9,
+    "hens_per_rooster": 12,
+    "broody_per_day": {"Spring": 0.12, "Summer": 0.1, "Autumn": 0.03, "Winter": 0.0},
+    "clutch_size": 8,
+    "brood_crowd_limit": 1.0,
+    "rooster_share": 0.5
+  },
+
+  "herder": {
+    "wage_per_day": 1.0,
+    "work_hours": [8, 16],
+    "feed_bin_units": 60
+  },
+
+  "traits": {
+    "laying":    {"mean": 1.0, "sd": 0.08, "min": 0.6, "max": 1.5, "mutation_sd": 0.04},
+    "hardiness": {"mean": 1.0, "sd": 0.1,  "min": 0.5, "max": 1.6, "mutation_sd": 0.05},
+    "size":      {"mean": 1.0, "sd": 0.07, "min": 0.82, "max": 1.2, "mutation_sd": 0.03},
+    "longevity": {"mean": 1.0, "sd": 0.15, "min": 0.57, "max": 1.43, "mutation_sd": 0.05}
+  },
+
+  "looks": {
+    "mutation_chance": 0.05,
+    "heads": ["A", "B", "D", "E", "F"],
+    "tails": ["short", "tall", "fan", "plume", "sickle", "swept"],
+    "colour_odds": {"buff": 2200, "white": 2200, "red": 2200, "black": 900, "speckled": 700, "barred": 600, "blue": 500, "golden": 200, "calico": 150, "lavender": 100, "rose": 100, "mint": 100, "lava": 30, "midnight": 8, "ghost": 8, "rainbow": 4}
+  }
+}
