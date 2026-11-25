@@ -20,6 +20,7 @@ LEFT_COLUMN: List[Section] = [
         ([["Left click"]], "Talk, knock, at the water: fish"),
         ([["Left click"]], "A gate near you: open or shut it"),
         ([["1"], ["0"], ["Esc"]], "Farm building: choose a tool / stop"),
+        ([["Drag"], ["Enter"]], "Building: look round / buy chosen land"),
     ]),
     ("Town Map", [
         ([["Drag"]], "Move the plan around"),

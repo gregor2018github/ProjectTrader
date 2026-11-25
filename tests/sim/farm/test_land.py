@@ -51,3 +51,42 @@ def test_the_game_config_puts_the_land_west_of_town():
     from src.sim.farm.config import load_config
     land = load_config().land
     assert land.origin_tile == (40, 96) and land.plot_tiles == 3
+
+
+def test_plots_chosen_together_must_join_owned_land_or_each_other(config):
+    land = Land(config.land, {(0, 3)})               # a 4 x 4 grid in the tests' config
+    assert land.why_not_choose((1, 3), []) is None
+    assert "border" in land.why_not_choose((2, 3), [])
+    assert land.why_not_choose((2, 3), [(1, 3)]) is None            # through a chosen one
+    assert "already" in land.why_not_choose((1, 3), [(1, 3)])
+    assert "own" in land.why_not_choose((0, 3), [])
+    assert "not for sale" in land.why_not_choose((4, 3), [(3, 3)])
+    fresh = Land(config.land)
+    assert fresh.why_not_choose((3, 3), []) is None                  # the first may be anywhere
+    assert "border" in fresh.why_not_choose((0, 0), [(3, 3)])
+
+
+def test_the_buying_order_keeps_each_plot_next_to_land_owned_by_then(config):
+    land = Land(config.land, {(0, 0)})
+    assert land.buying_order([(2, 0), (1, 0)]) == [(1, 0), (2, 0)]
+    assert land.buying_order([(2, 0), (3, 3)]) == []                 # neither joins
+    fresh = Land(config.land)
+    assert fresh.buying_order([(2, 2), (2, 3), (0, 0)]) == [(2, 2), (2, 3)]
+
+
+def test_chosen_plots_cost_what_buying_them_one_by_one_would(config):
+    land = Land(config.land, {(0, 0)})
+    assert land.price_of(3) == pytest.approx(15 + 22.5 + 33.75)
+    assert land.price_of(0) == 0
+
+
+def test_buying_several_plots_is_all_or_nothing(config):
+    farm = Farm(config, 1, START)
+    poor = Purse(20)
+    refused = farm.buy_plots([(0, 0), (1, 0)], poor)                 # 10 + 15
+    assert not refused.ok and "25" in refused.message and not farm.land.owned and poor.money == 20
+    owner = Purse(100)
+    done = farm.buy_plots([(1, 0), (0, 0)], owner)
+    assert done.ok and "2 plots" in done.message
+    assert farm.land.owned == {(0, 0), (1, 0)} and owner.money == 75
+    assert not farm.buy_plots([], owner).ok

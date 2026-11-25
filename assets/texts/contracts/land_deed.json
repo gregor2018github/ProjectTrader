@@ -1,0 +1,16 @@
+{
+  "about": "The deed signed when the player first buys farm land (src/ui/helper_modules/land_deed.py): its title, its body (one entry per line, \"\" for a blank one; [$$plots$$] and [$$price$$] are filled in) and the line under the signature box. Laid out like a trading licence (licenses.json).",
+  "title": "Deed of Seisin of Land Without the Walls",
+  "body": [
+    "Be it known to all men present and to come that the Town Council of Blackwater, by the ink-stained witness of its Clerk of the Land Roll, doth grant and enfeoff the bearer with [$$plots$$] of the common land west of the market, to have and to hold forever, with all its mud, stones, thistles, moles and whatsoever worms dwell therein. Seisin was delivered in the ancient manner, by a clod of turf and a twig pressed into the bearer's hand, which the bearer may now put down. From this day the bearer is no wandering peddler but a Landholder of Blackwater, proudly entitled to pay the land tax, the ground rent at Michaelmas, scot and lot, the tithe of all that grows, crawls or lays an egg thereon, and whatever new tax the Council shall think of next.",
+    "",
+    "• Land Granted: [$$plots$$], measured by the town's own rod",
+    "• Purchase Price: [$$price$$] Gold Coins, paid in full and never returned",
+    "",
+    "Duties of the Landholder: Fences shall be kept mended, ditches clear, and boundary stones exactly where the surveyor set them. Whoever moves a boundary stone by night shall, by the custom of our fathers, be buried in that field up to the neck and the plough driven over the head. Chickens straying onto the Council's road are forfeit to the first hungry alderman to catch them.",
+    "",
+    "",
+    "Witness Thereto:"
+  ],
+  "signature": "(Sign here, Landholder, and may your hens be many and your assessors few.)"
+}

@@ -249,6 +249,15 @@ def handle_mouse_click(pos: Tuple[int, int],
             town.open_population_stats(game_state, pos)
             return
 
+    # The Build button: the build mode over the map, choosing land to buy (farm_build_mode.py); again closes it
+    if "pictogram_construction" in buttons and buttons["pictogram_construction"].collidepoint(pos):
+        from ..ui.helper_modules.farm_build_mode import close_build_mode, open_build_mode
+        if game_state.farm_build is not None:
+            close_build_mode(game_state)
+        else:
+            open_build_mode(game_state, choose_land=True)
+        return
+
     # Ledger modal button — opens the event log, no left/right sub-buttons
     if "pictogram_ledger" in buttons and buttons["pictogram_ledger"].collidepoint(pos):
         game_state.info_window = LedgerWindow(game_state.screen, game_state)

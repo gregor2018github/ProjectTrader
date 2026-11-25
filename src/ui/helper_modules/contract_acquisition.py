@@ -35,6 +35,15 @@ def load_license_texts() -> dict:
     texts.pop("about", None)
     return texts
 
+
+def fill_document(document: dict, placeholders: dict) -> Tuple[List[str], str]:
+    """A document's lines (title first, each ending in a newline) with ``[$$key$$]`` filled in, and its signature line."""
+    lines = [document["title"], *document["body"]]
+    for key, value in placeholders.items():
+        lines = [line.replace(f"[$${key}$$]", str(value)) for line in lines]
+    return [line + "\n" for line in lines], document.get("signature", "").strip()
+
+
 class ContractView:
     """A UI component that displays a license contract for trading specific goods.
     
@@ -77,20 +86,7 @@ class ContractView:
 
         # Load Text: the title first, then the body's lines, and the line
         # under the signature box
-        document = load_license_texts().get(contract_type)
-        if document:
-            placeholders = {
-                "contract_term": describe_seasons(contract_seasons),
-                "contract_cost": contract_cost,
-            }
-            lines = [document["title"], *document["body"]]
-            for key, value in placeholders.items():
-                lines = [line.replace(f"[$${key}$$]", str(value)) for line in lines]
-            self.raw_text = [line + "\n" for line in lines]
-            self.extra_text = document.get("signature", "").strip()
-        else:
-            self.raw_text = ["Contract text not found."]
-            self.extra_text = ""
+        self.raw_text, self.extra_text = self._document()
 
         # Load Images
         # 1. Essential UI Images
@@ -104,18 +100,7 @@ class ContractView:
             self.stamp_image = None
 
         # 2. Specific Contract Image
-        try:
-            self.contract_image = pygame.image.load(os.path.join(PICTURES_PATH, "contracts", image_file))
-            # Scale contract image if needed. Let's aim for a reasonable width, maybe 100px
-            if self.contract_image:
-                 target_width = 100
-                 orig_w, orig_h = self.contract_image.get_size()
-                 scale_factor = target_width / orig_w
-                 new_size = (int(orig_w * scale_factor), int(orig_h * scale_factor))
-                 self.contract_image = pygame.transform.smoothscale(self.contract_image, new_size)
-        except Exception as e:
-            print(f"Contract specific image not found: {e}")
-            self.contract_image = None
+        self.contract_image = self._picture(image_file)
 
         # Dimensions
         self.total_width = SCREEN_WIDTH + SIDEBAR_WIDTH
@@ -174,6 +159,26 @@ class ContractView:
         
         self.btn_confirm = pygame.Rect(start_x, btn_y, btn_w, btn_h)
         self.btn_deny = pygame.Rect(start_x + btn_w + spacing, btn_y, btn_w, btn_h)
+
+    def _document(self) -> Tuple[List[str], str]:
+        """The contract's lines (title first, each ending in a newline) and the line under the signature box."""
+        document = load_license_texts().get(self.contract_type)
+        if not document:
+            return ["Contract text not found."], ""
+        return fill_document(document, {
+            "contract_term": describe_seasons(self.contract_seasons),
+            "contract_cost": self.contract_cost,
+        })
+
+    def _picture(self, image_file: str) -> Optional[pygame.Surface]:
+        """The picture in the contract's top right corner, 100 px wide, or None."""
+        try:
+            image = pygame.image.load(os.path.join(PICTURES_PATH, "contracts", image_file))
+        except Exception as e:
+            print(f"Contract specific image not found: {e}")
+            return None
+        width, height = image.get_size()
+        return pygame.transform.smoothscale(image, (100, int(height * 100 / width)))
 
     def split_text_to_lines(self, text: str, font: pygame.font.Font, paper_w: int, x_margin: int, start_y: int, line_height: int, img_rect: Optional[pygame.Rect] = None, use_drop_caps: bool = True) -> List[Tuple[str, bool]]:
         """Split a long text string into lines that fit within the contract's width.

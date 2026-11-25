@@ -628,8 +628,9 @@ def draw_right_bar(screen: pygame.Surface, images: Dict[str, Any], buttons: Dict
     tooltips = []
 
     # Draw pictograms for side menu
-    pictogram_names = ["map", "market", "depot", "politics", "trade_routes", "building", "ledger"]
+    pictogram_names = ["map", "market", "depot", "politics", "trade_routes", "building", "construction", "ledger"]
     label_map = {
+        "construction": "Build",
         "map": "Explore",
         "market": "Market",
         "depot": "Depot",
@@ -643,7 +644,8 @@ def draw_right_bar(screen: pygame.Surface, images: Dict[str, Any], buttons: Dict
     spacing = -15   # the higher the number (also pos), the further apart the buttons
     
     # Buttons that open a modal instead of switching layout modules — no sub-buttons
-    modal_buttons = {"ledger"}
+    modal_buttons = {"construction", "ledger"}
+    building = getattr(game_state, "farm_build", None) is not None
 
     for i, name in enumerate(pictogram_names):
         img_key = f"pictogram_{name}"
@@ -685,6 +687,12 @@ def draw_right_bar(screen: pygame.Surface, images: Dict[str, Any], buttons: Dict
             # Draw main pictogram image after left and right buttons so it overlaps the buttons by 2 pixels
             screen.blit(img, rect)
             buttons[f"pictogram_{name}"] = visible_rect
+            if name == "construction" and building:
+                # The build mode is open: the button stays pressed in
+                pressed = pygame.Surface(visible_rect.size, pygame.SRCALPHA)
+                pressed.fill((120, 80, 20, 70))
+                screen.blit(pressed, visible_rect.topleft)
+                pygame.draw.rect(screen, DARK_BROWN, visible_rect, 3, border_radius=4)
 
             # Main pictogram hover effect
             is_pictogram_hovered = visible_rect.collidepoint(mouse_pos) and not is_left_hovered and not is_right_hovered and not menu_is_open

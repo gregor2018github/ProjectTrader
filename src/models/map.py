@@ -1549,6 +1549,9 @@ class GameMap:
             self.zoom_index = 1.25  # Default fallback
             
         self.camera.set_zoom(self.zoom_levels[self.zoom_index])
+        #: A world point the camera looks at instead of the player, while set
+        #: (the build mode's own camera, ui/helper_modules/farm_build_mode.py)
+        self.camera_focus: Optional[Tuple[float, float]] = None
         
         # Load TMX map
         tmx_path = os.path.join('assets', 'tiles', 'Map1.tmx')
@@ -1634,6 +1637,8 @@ class GameMap:
                 self.zoom_index -= 1
         
         self.camera.set_zoom(self.zoom_levels[self.zoom_index])
+        if self.camera_focus is not None:
+            self.follow_camera()
         self.map_player.on_zoom_change()
         for animal in (*self.tmx_map.sheep, *self.tmx_map.chickens, *self.tmx_map.farm_chickens):
             animal.on_zoom_change()
@@ -1684,11 +1689,24 @@ class GameMap:
         self.tmx_map.update_mills(dt)
         self.update_ripples(dt)
         self.water_anim_time += dt
+        self.follow_camera()
+
+    def follow_camera(self) -> None:
+        """Put the camera over the player, or over ``camera_focus`` while one is set."""
+        world_w = self.tmx_map.width * self.tmx_map.tile_size
+        world_h = self.tmx_map.height * self.tmx_map.tile_size
+        if self.camera_focus is not None:
+            camera = self.camera
+            camera.update(*self.camera_focus, world_w, world_h)
+            # Kept where the camera, held by the map's edges, really looks, so a drag back moves it at once
+            scale = round(self.tmx_map.tile_size * camera.zoom) / self.tmx_map.tile_size
+            self.camera_focus = (camera.x + camera.screen_width / 2.0 / scale,
+                                 camera.y + camera.screen_height / 2.0 / scale)
+            return
         self.camera.update(
             self.map_player.x + self.map_player.width / 2.0,
             self.map_player.y + self.map_player.height / 2.0,
-            self.tmx_map.width * self.tmx_map.tile_size,
-            self.tmx_map.height * self.tmx_map.tile_size
+            world_w, world_h,
         )
     
     def world_view(self) -> pygame.Rect:

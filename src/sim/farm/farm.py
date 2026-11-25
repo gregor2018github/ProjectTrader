@@ -66,6 +66,10 @@ STAT_KEYS = ("eggs_laid", "eggs_collected", "eggs_spoiled", "eggs_lost", "eggs_r
              "died_old_age", "died_neglect")
 
 
+def _plots(count: int) -> str:
+    return "plot" if count == 1 else f"{count} plots"
+
+
 @dataclass
 class Outcome:
     """What came of something the player tried."""
@@ -209,6 +213,20 @@ class Farm:
         self.land.add(plot)
         self.layout.changed()
         return Outcome(True, f"You bought the plot for {price:.0f} coins.")
+
+    def buy_plots(self, plots: Iterable[Plot], owner: Owner) -> Outcome:
+        """Buy several chosen plots at once (``Land.buying_order``), all or none."""
+        order = self.land.buying_order(plots)
+        if not order:
+            return Outcome(False, "Choose a plot to buy first.")
+        total = self.land.price_of(len(order))
+        if owner.money < total:
+            return Outcome(False, f"The {_plots(len(order))} cost {total:.0f} coins; you have {owner.money:.0f}.")
+        for plot in order:
+            outcome = self.buy_plot(plot, owner)
+            if not outcome:
+                return outcome
+        return Outcome(True, f"You bought {_plots(len(order))} for {total:.0f} coins.")
 
     # -- building ----------------------------------------------------------------------
 

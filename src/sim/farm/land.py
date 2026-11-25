@@ -87,6 +87,57 @@ class Land:
             return "A new plot must border land you own."
         return None
 
+    # -- choosing several plots to buy at once ------------------------------------
+
+    def why_not_choose(self, plot: Plot, chosen: Iterable[Plot]) -> Optional[str]:
+        """Why this plot cannot be added to those chosen to buy together, or None if it can.
+
+        Plots chosen count as owned already: each must border owned land or another
+        chosen plot, so they can be bought one after another.
+        """
+        chosen = set(chosen)
+        if plot in chosen:
+            return "You have chosen this plot already."
+        if not self.in_grid(plot):
+            return "That land is not for sale."
+        if plot in self.owned:
+            return "You own this plot already."
+        held = self.owned | chosen
+        if held and not any((plot[0] + dx, plot[1] + dy) in held for dx, dy in NEIGHBOURS):
+            return "A new plot must border land you own or have chosen."
+        return None
+
+    def buying_order(self, chosen: Iterable[Plot]) -> List[Plot]:
+        """The chosen plots that can be bought, in an order where each borders land owned by then.
+
+        Plots cut off from the rest (once a plot between them is dropped) are left out.
+        With no land owned, the first plot chosen starts the chain.
+        """
+        wanted = [p for p in dict.fromkeys(chosen) if self.in_grid(p) and p not in self.owned]
+        if not wanted:
+            return []
+        held = set(self.owned)
+        order: List[Plot] = []
+        if not held:
+            order.append(wanted[0])
+            held.add(wanted[0])
+        left = [p for p in wanted if p not in held]
+        grew = True
+        while left and grew:
+            grew = False
+            for plot in list(left):
+                if any((plot[0] + dx, plot[1] + dy) in held for dx, dy in NEIGHBOURS):
+                    order.append(plot)
+                    held.add(plot)
+                    left.remove(plot)
+                    grew = True
+        return order
+
+    def price_of(self, count: int) -> float:
+        """What the next ``count`` plots cost together, each dearer than the last."""
+        owned = len(self.owned)
+        return round(sum(self.price(owned + i) for i in range(count)), 2)
+
     def buyable(self) -> List[Plot]:
         return [plot for plot in self.plots() if self.why_not_buy(plot) is None]
 

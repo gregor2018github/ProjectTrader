@@ -517,9 +517,10 @@ class Game:
                 images['goods_icon'][good.name] = pygame.image.load(img_path)
 
         # Load pictograms for the side menu
-        pictogram_names = ["map", "market", "depot", "politics", "trade_routes", "building"]
-        # View keys whose picture is named after the button's label instead
-        pictogram_files = {"map": "explore", "building": "town_map"}
+        pictogram_names = ["map", "market", "depot", "politics", "trade_routes", "building", "construction"]
+        # View keys whose picture is named after the button's label instead; the build
+        # mode's hammer and saw is painted by build_tools/Sprite_Manager/build_pictogram_painter.py
+        pictogram_files = {"map": "explore", "building": "town_map", "construction": "build"}
         for name in pictogram_names:
             img_path = os.path.join(PICTURES_PATH, f"pictogram_{pictogram_files.get(name, name)}_100.png")
             images[f'pictogram_{name}'] = pygame.image.load(img_path)

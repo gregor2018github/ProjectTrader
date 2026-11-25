@@ -25,8 +25,15 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
 
 - **Land.** A grid of 8 × 9 plots of 3 × 3 tiles, its top-left tile (40, 96), on the empty grass
   west of the market (no trees, buildings, water or doors on it or within two tiles; the market is
-  about 40 tiles east). The town hall's **Farm Land** opens the build mode. The first plot may be any;
+  about 40 tiles east). The sidebar's **Build** pictogram (hammer and saw) opens the build mode from
+  anywhere, its camera over the land (dragged to look round, `GameMap.camera_focus`): plots are clicked
+  to choose them (again to drop one), each next to owned land or another chosen one
+  (`Land.why_not_choose`), and **Buy** buys them together (`Farm.buy_plots`, all or none). The town
+  hall's **Farm Land** and a farm building's menu open the same mode buying a plot at a click. The
+  first land bought waits for a deed to be signed (`land_deed.py`, text in
+  `assets/texts/contracts/land_deed.json`; torn up, nothing is bought). The first plot may be any;
   each later one must share a side with owned land and costs `first_price × price_growth^owned`.
+  The deed promises a land tax; none is charged yet.
 - **Building** (build mode, keys 1–0): fences and gates go on tile edges, one tile at a time, where
   either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
   the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and

@@ -1,11 +1,16 @@
 """Building on the player's farm: buying land, laying fences and gates, placing coops, troughs and water.
 
-Opened from the town hall's "Farm Land" or a farm building's "Build on Your
-Farm" (``open_build_mode``), it lays a toolbar over the top of the Explore map
-and shows, under the pointer, what the chosen tool would do there:
+Opened from the sidebar's Build pictogram (``choose_land``), the town hall's
+"Farm Land" or a farm building's "Build on Your Farm" (``open_build_mode``), it
+lays a toolbar over the top of the Explore map and shows, under the pointer,
+what the chosen tool would do there:
 
 - **Land**: the plots of the land west of town, the player's outlined, those
-  for sale tinted green with their price, a click buys one;
+  for sale tinted green with their price. From the sidebar a click chooses a
+  plot (or drops it again), several may be chosen, each next to owned land or
+  another chosen one, and "Buy" (or Enter) buys them together; from the town
+  hall or the farm a click buys one at once. The first land bought waits for
+  the deed to be signed (``land_deed.py``);
 - **Fence**, **Gate**: the tile edge nearest the pointer, a click lays one there;
 - **Coops**, **Trough**, **Barrel**, **Well**: its footprint centred on the
   pointer, green where it may stand and red (with why not) where not;
@@ -13,9 +18,12 @@ and shows, under the pointer, what the chosen tool would do there:
 
 Every pen laid out is outlined, gold when it is a pen and red with the gap
 marked when it is not (a gap, or no gate), and why is written on the bar.
-Keys: 1 to 0 choose a tool, Escape (or a right-click) closes it. The rules are
-the farm's (src/sim/farm/); this only turns pointer positions into tiles and
-edges and draws.
+Keys: 1 to 0 choose a tool, Enter buys the chosen plots, Escape (or a
+right-click) closes it. Dragging the map pans its own camera
+(``GameMap.camera_focus``), so the land can be looked over from anywhere; the
+sidebar's mode starts it over the land. The rules are the farm's
+(src/sim/farm/); this only turns pointer positions into tiles and edges and
+draws.
 """
 import math
 from typing import TYPE_CHECKING, List, Optional, Tuple
@@ -23,7 +31,9 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 import pygame
 
 from ...sim.farm.config import EDGE_KINDS
+from ...sim.farm.land import Plot
 from ...sim.farm.layout import Edge
+from .land_deed import describe_plots, needs_deed, open_land_deed
 
 if TYPE_CHECKING:
     from ...game_state import GameState
@@ -38,6 +48,10 @@ TOOLS: Tuple[Tuple[str, str], ...] = (
 )
 BAR_HEIGHT = 58
 BUTTON_GAP = 4
+#: How far, in screen px, a press must move to pan the map rather than click
+DRAG_PX = 6
+BUY = "buy"
+CLEAR = "clear"
 #: How near an edge the pointer must be, in tiles, for Take Down to pick the fence rather than a building
 EDGE_PICK_TILES = 0.25
 #: The player's feet box (width, height) in world px, kept clear of what is built (as MapPlayer moves)
@@ -47,31 +61,73 @@ OK_FILL = (90, 200, 90, 70)
 BAD_FILL = (220, 70, 60, 80)
 OWNED_LINE = (240, 220, 150)
 SALE_FILL = (120, 210, 120, 45)
+CHOSEN_FILL = (235, 180, 60, 110)
+CHOSEN_LINE = (250, 205, 90)
 PEN_LINE = (230, 190, 70)
 GAP_LINE = (230, 70, 60)
 BAR_BG = (40, 30, 20, 215)
 BAR_TEXT = (240, 225, 190)
 BUTTON_ON = (150, 110, 60)
 BUTTON_OFF = (80, 60, 40)
+BUTTON_DIM = (70, 62, 55)
+BUY_ON = (70, 120, 50)
 
 
-def open_build_mode(game_state: 'GameState') -> None:
-    """Start building on the farm, the map shown."""
-    if game_state.left_side_mode != "map" and game_state.right_side_mode != "map":
+def open_build_mode(game_state: 'GameState', choose_land: bool = False) -> None:
+    """Start building on the farm, the map shown.
+
+    ``choose_land`` (the sidebar's Build): the map takes the whole width, its
+    camera goes to the land, and plots are chosen first and bought together.
+    """
+    if choose_land:
+        if game_state.left_side_mode != "map":
+            game_state.left_side_prev_mode, game_state.left_side_mode = game_state.left_side_mode, "map"
+        if game_state.right_side_mode != "map":
+            game_state.right_side_prev_mode, game_state.right_side_mode = game_state.right_side_mode, "map"
+    elif game_state.left_side_mode != "map" and game_state.right_side_mode != "map":
         game_state.left_side_mode = game_state.right_side_mode = "map"
-    game_state.farm_build = FarmBuildMode()
-    game_state.show_warning("Building on your farm: choose a tool above the map; Escape to stop.")
+    mode = FarmBuildMode(choose_land=choose_land)
+    game_state.farm_build = mode
+    game_map = getattr(game_state.game, "game_map", None)
+    if choose_land and game_map is not None:
+        mode.look_at_land(game_state.game, game_map)
+        game_state.show_warning("Click the plots you want, then Buy. Drag the map to look around; Escape to stop.")
+    else:
+        game_state.show_warning("Building on your farm: choose a tool above the map; Escape to stop.")
+
+
+def close_build_mode(game_state: 'GameState') -> None:
+    """Stop building, if it is open."""
+    if game_state.farm_build is not None:
+        game_state.farm_build.close(game_state)
 
 
 class FarmBuildMode:
     """The build tool over the map, while it is open."""
 
-    def __init__(self) -> None:
+    def __init__(self, choose_land: bool = False) -> None:
         self.tool = PLOT
         self.message = ""
+        #: Plots are chosen and bought together (the sidebar's mode), else bought one click at a time
+        self.choose_land = choose_land
+        #: The plots chosen to buy, in the order chosen
+        self.chosen: List[Plot] = []
         self._view: Optional[pygame.Rect] = None
         self._buttons: List[Tuple[pygame.Rect, str]] = []
+        self._actions: List[Tuple[pygame.Rect, str]] = []
         self._game_map = None
+        #: Where the left button went down on the map, and whether it has been dragged since
+        self._press: Optional[Tuple[int, int]] = None
+        self._dragging = False
+        self._hovered_chosen = False
+
+    def look_at_land(self, game, game_map) -> None:
+        """Turn the map's camera to the land for sale."""
+        self._game_map = game_map
+        tile = game_map.tmx_map.tile_size
+        x, y, w, h = game.farm.land.grid_rect_tiles()
+        game_map.camera_focus = ((x + w / 2) * tile, (y + h / 2) * tile)
+        game_map.follow_camera()
 
     # -- where the pointer is ---------------------------------------------------------
 
@@ -106,6 +162,10 @@ class FarmBuildMode:
             plot = farm.land.plot_of_tile((int(world[0] // tile), int(world[1] // tile)))
             if plot is None:
                 return PLOT, None, "That land is not for sale."
+            if self.choose_land:
+                if plot in self.chosen:
+                    return PLOT, plot, None
+                return PLOT, plot, farm.land.why_not_choose(plot, self.chosen)
             return PLOT, plot, farm.land.why_not_buy(plot)
         if self.tool in EDGE_KINDS:
             edge, _ = self._edge_at(world)
@@ -126,9 +186,15 @@ class FarmBuildMode:
 
     def handle_event(self, event: pygame.event.Event, game_state: 'GameState') -> bool:
         """Take the event if it is the build mode's; True if it was."""
+        if "map" not in (game_state.left_side_mode, game_state.right_side_mode):
+            self._press = None
+            return False            # the map is not shown: the keys and clicks are the other views'
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 self.close(game_state)
+                return True
+            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and self.choose_land:
+                self.buy_chosen(game_state)
                 return True
             keys = [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5, pygame.K_6, pygame.K_7,
                     pygame.K_8, pygame.K_9, pygame.K_0]
@@ -136,6 +202,16 @@ class FarmBuildMode:
                 self.tool = TOOLS[keys.index(event.key)][0]
                 return True
             return False
+        if event.type == pygame.MOUSEMOTION:
+            return self._drag(event)
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self._press is not None:
+            press, dragged = self._press, self._dragging
+            self._press, self._dragging = None, False
+            if not dragged:
+                world = self._world(press)
+                if world is not None:
+                    self.apply(game_state, world)
+            return True
         if event.type != pygame.MOUSEBUTTONDOWN or self._view is None:
             return False
         if event.button == 3 and self._view.collidepoint(event.pos):
@@ -147,11 +223,95 @@ class FarmBuildMode:
             if rect.collidepoint(event.pos):
                 self.tool = tool
                 return True
-        world = self._world(event.pos)
-        if world is None:
+        for rect, action in self._actions:
+            if rect.collidepoint(event.pos):
+                if action == BUY:
+                    self.buy_chosen(game_state)
+                elif action == CLEAR:
+                    self.chosen.clear()
+                return True
+        if self._world(event.pos) is None:
             return False
-        self.apply(game_state, world)
+        # A click acts when the button comes up unmoved; moved, it pans the map
+        self._press, self._dragging = event.pos, False
         return True
+
+    def _drag(self, event: pygame.event.Event) -> bool:
+        """Pan the map's camera while the left button is held down on it."""
+        if self._press is None or self._game_map is None:
+            return False
+        if not event.buttons[0]:
+            self._press, self._dragging = None, False
+            return False
+        if not self._dragging:
+            dx, dy = event.pos[0] - self._press[0], event.pos[1] - self._press[1]
+            if dx * dx + dy * dy < DRAG_PX * DRAG_PX:
+                return True
+            self._dragging = True
+        game_map = self._game_map
+        camera = game_map.camera
+        tile = game_map.tmx_map.tile_size
+        scale = round(tile * camera.zoom) / tile
+        if game_map.camera_focus is None:
+            game_map.camera_focus = (camera.x + camera.screen_width / 2 / scale,
+                                     camera.y + camera.screen_height / 2 / scale)
+        fx, fy = game_map.camera_focus
+        game_map.camera_focus = (fx - event.rel[0] / scale, fy - event.rel[1] / scale)
+        game_map.follow_camera()
+        return True
+
+    # -- the land -----------------------------------------------------------------------
+
+    def choose(self, game, plot: Plot) -> Optional[str]:
+        """Choose a plot to buy, or drop it if chosen; why not, or None if done."""
+        land = game.farm.land
+        if plot in self.chosen:
+            self.chosen.remove(plot)
+            # Plots that bordered only the one dropped are dropped with it
+            kept = set(land.buying_order(self.chosen))
+            self.chosen = [p for p in self.chosen if p in kept]
+            return None
+        why = land.why_not_choose(plot, self.chosen)
+        if why is None:
+            self.chosen.append(plot)
+        return why
+
+    def chosen_price(self, game) -> float:
+        return game.farm.land.price_of(len(game.farm.land.buying_order(self.chosen)))
+
+    def buy_chosen(self, game_state: 'GameState') -> None:
+        """Buy the plots chosen, after the deed if it is the first land."""
+        if not self.chosen:
+            game_state.show_warning("Click the plots you want to buy first.")
+            return
+        self._buy(game_state, list(self.chosen))
+
+    def _buy(self, game_state: 'GameState', plots: List[Plot]) -> None:
+        game = game_state.game
+        farm, owner = game.farm, game.farm_owner
+        order = farm.land.buying_order(plots)
+        total = farm.land.price_of(len(order))
+        if owner.money < total:
+            game_state.show_warning(f"The {describe_plots(len(order))} cost {total:.0f} coins; "
+                                    f"you have {owner.money:.0f}.")
+            return
+        if needs_deed(farm):
+            open_land_deed(game_state, order, total, lambda: self._pay_for(game_state, order))
+            return
+        self._pay_for(game_state, order)
+
+    def _pay_for(self, game_state: 'GameState', plots: List[Plot]) -> None:
+        from ..transaction_feedback import on_money_spent
+        game = game_state.game
+        owner = game.farm_owner
+        money = owner.money
+        outcome = game.farm.buy_plots(plots, owner)
+        game_state.show_warning(outcome.message)
+        if owner.money < money:
+            on_money_spent(game_state, money - owner.money)
+        if outcome.ok:
+            self.chosen = [p for p in self.chosen if p not in plots]
+        game.farm_map.sync(game_state.date)
 
     def apply(self, game_state: 'GameState', world: Tuple[float, float]) -> None:
         """Do what the tool does at a world point."""
@@ -165,10 +325,16 @@ class FarmBuildMode:
         if what not in (PLOT, DEMOLISH) and self._under_player(game, what, where):
             game_state.show_warning("Step out of the way first: you stand where it would go.")
             return
-        money = owner.money
         if what == PLOT:
-            outcome = farm.buy_plot(where, owner)
-        elif what == DEMOLISH:
+            if self.choose_land:
+                why = self.choose(game, where)
+                if why:
+                    game_state.show_warning(why)
+            else:
+                self._buy(game_state, [where])
+            return
+        money = owner.money
+        if what == DEMOLISH:
             outcome = farm.demolish(where.id, owner)
         elif what in EDGE_KINDS:
             outcome = farm.build(what, where[:2], owner, now, where[2])
@@ -195,6 +361,10 @@ class FarmBuildMode:
 
     def close(self, game_state: 'GameState') -> None:
         game_state.farm_build = None
+        game_map = self._game_map or getattr(game_state.game, "game_map", None)
+        if game_map is not None:
+            game_map.camera_focus = None            # back over the player
+            game_map.follow_camera()
         game_state.show_warning("Done building.")
 
     # -- drawing -----------------------------------------------------------------------------
@@ -222,12 +392,21 @@ class FarmBuildMode:
     def _draw_land(self, overlay, game, tile, zoom_tile) -> None:
         land = game.farm.land
         font = game.small_font if hasattr(game, "small_font") else game.font
-        price = land.price()
+        price = land.price(len(land.owned) + len(self.chosen)) if self.choose_land else land.price()
+        order = land.buying_order(self.chosen) if self.chosen else []
         for plot in land.plots():
             rect = self._rect(*land.plot_rect_tiles(plot), tile)
             if plot in land.owned:
                 pygame.draw.rect(overlay, (*OWNED_LINE, 200), rect, 2)
-            elif self.tool == PLOT and land.why_not_buy(plot) is None:
+            elif plot in self.chosen:
+                overlay.fill(CHOSEN_FILL, rect)
+                pygame.draw.rect(overlay, (*CHOSEN_LINE, 230), rect, 2)
+                if zoom_tile >= 16 and plot in order:
+                    cost = land.price(len(land.owned) + order.index(plot))
+                    label = font.render(f"{cost:.0f}", True, (255, 250, 225))
+                    overlay.blit(label, label.get_rect(center=rect.center))
+            elif self.tool == PLOT and (land.why_not_choose(plot, self.chosen) if self.choose_land
+                                        else land.why_not_buy(plot)) is None:
                 overlay.fill(SALE_FILL, rect)
                 pygame.draw.rect(overlay, (120, 210, 120, 160), rect, 1)
                 if zoom_tile >= 16:
@@ -256,6 +435,7 @@ class FarmBuildMode:
 
     def _draw_target(self, overlay, game, world, tile, zoom_tile) -> None:
         what, where, why = self._target(game, world)
+        self._hovered_chosen = what == PLOT and where in self.chosen
         self.message = why or self._describe(game, what)
         fill = BAD_FILL if why else OK_FILL
         if where is None:
@@ -280,6 +460,11 @@ class FarmBuildMode:
     def _describe(self, game, what: str) -> str:
         farm = game.farm
         if what == PLOT:
+            if self.choose_land:
+                if self._hovered_chosen:
+                    return "Click to drop this plot."
+                count = len(self.chosen)
+                return f"Choose this plot ({farm.land.price(len(farm.land.owned) + count):.0f} coins)."
             return f"Buy this plot for {farm.land.price():.0f} coins."
         if what == DEMOLISH:
             return "Take this down (something still being built is paid back)."
@@ -307,10 +492,42 @@ class FarmBuildMode:
             self._buttons.append((rect, tool))
             x += width + BUTTON_GAP
         farm = game.farm
+        status_right = bar.right - 8
+        self._actions = []
+        if self.choose_land:
+            status_right = self._draw_buy_buttons(screen, bar, game, font)
         pens = farm.layout.pens(built_only=False)
         problems = [r.problem() for r in pens.regions if r.fenced and r.problem()]
-        status = self.message or "Escape or right-click to stop building."
+        status = self.message or "Escape or right-click to stop building; drag the map to look around."
         if problems:
             status += "   |   " + problems[0]
         status += f"   |   Coins {game.depot.money:.0f}, Wood {game.farm_owner.holds('Wood')}"
+        width = status_right - (bar.x + 8) - 8
+        while status and font.size(status)[0] > width:
+            status = status[:-2].rstrip() + "…"
+            if status == "…":
+                break
         screen.blit(font.render(status, True, BAR_TEXT), (bar.x + 8, bar.y + 34))
+
+    def _draw_buy_buttons(self, screen, bar: pygame.Rect, game, font) -> int:
+        """The chosen plots' Buy and Clear buttons at the bar's right end; the x left of them."""
+        count = len(game.farm.land.buying_order(self.chosen))
+        total = self.chosen_price(game)
+        affordable = count > 0 and game.farm_owner.money >= total
+        label = (f"Buy {describe_plots(count)}: {total:.0f} coins" if count else "Choose plots to buy")
+        buy = font.render(label, True, BAR_TEXT)
+        clear = font.render("Clear", True, BAR_TEXT)
+        clear_rect = pygame.Rect(0, bar.y + 32, clear.get_width() + 16, 22)
+        clear_rect.right = bar.right - 6
+        buy_rect = pygame.Rect(0, bar.y + 32, buy.get_width() + 20, 22)
+        buy_rect.right = clear_rect.left - BUTTON_GAP
+        mouse = pygame.mouse.get_pos()
+        colour = BUY_ON if affordable else BUTTON_DIM
+        if affordable and buy_rect.collidepoint(mouse):
+            colour = tuple(min(255, c + 25) for c in colour)
+        pygame.draw.rect(screen, colour, buy_rect, border_radius=4)
+        screen.blit(buy, buy.get_rect(center=buy_rect.center))
+        pygame.draw.rect(screen, BUTTON_OFF if self.chosen else BUTTON_DIM, clear_rect, border_radius=4)
+        screen.blit(clear, clear.get_rect(center=clear_rect.center))
+        self._actions = [(buy_rect, BUY), (clear_rect, CLEAR)]
+        return buy_rect.left

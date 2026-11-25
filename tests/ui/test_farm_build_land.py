@@ -1,0 +1,156 @@
+"""Buying farm land in the build mode: plots chosen and bought together, the deed before the first, panning."""
+from types import SimpleNamespace
+
+import pygame
+import pytest
+
+from src.sim.farm.farm import Farm
+from src.sim.farm.owner import Purse
+from src.ui.helper_modules import farm_build_mode
+from src.ui.helper_modules.farm_build_mode import FarmBuildMode
+from src.ui.helper_modules.land_deed import LandDeedView, deed_text, describe_plots, draw_plat
+from tests.fakes import START_DATE
+from tests.sim.farm.conftest import make_config
+
+
+@pytest.fixture(autouse=True)
+def display():
+    pygame.display.init()
+    pygame.font.init()
+    pygame.display.set_mode((1, 1))
+
+
+def _state(money=1_000, plots=()):
+    farm = Farm(make_config(), 1, START_DATE)
+    owner = Purse(money)
+    for plot in plots:
+        farm.buy_plot(plot, owner)
+    game = SimpleNamespace(farm=farm, farm_owner=owner, farm_map=SimpleNamespace(sync=lambda now: None),
+                           depot=SimpleNamespace(money=owner.money), sounds={},
+                           font=pygame.font.SysFont("arial", 12), coin_popups=[])
+    state = SimpleNamespace(game=game, date=START_DATE, warnings=[], time_level=3, previous_time_level=3,
+                            contract_acquisition=None, screen=pygame.Surface((1920, 1080)),
+                            left_side_mode="map", right_side_mode="map", events=[])
+    state.show_warning = state.warnings.append
+    state.log_event = lambda category, text: state.events.append((category, text))
+    game.state = state
+    return state
+
+
+@pytest.fixture(autouse=True)
+def no_coin_feedback(monkeypatch):
+    import src.ui.transaction_feedback as feedback
+    monkeypatch.setattr(feedback, "on_money_spent", lambda state, amount: None)
+
+
+def test_plots_are_chosen_next_to_each_other_and_dropped_again():
+    state = _state(plots=[(0, 0)])
+    mode = FarmBuildMode(choose_land=True)
+    game = state.game
+    assert mode.choose(game, (1, 0)) is None
+    assert mode.choose(game, (2, 0)) is None
+    assert "border" in mode.choose(game, (3, 3))
+    assert mode.chosen == [(1, 0), (2, 0)]
+    assert mode.chosen_price(game) == pytest.approx(15 + 22.5)
+    mode.choose(game, (1, 0))                       # dropping it cuts (2, 0) off too
+    assert mode.chosen == []
+
+
+def test_the_first_land_waits_for_the_deed_and_tearing_it_up_buys_nothing():
+    state = _state()
+    mode = FarmBuildMode(choose_land=True)
+    mode.choose(state.game, (1, 1))
+    mode.choose(state.game, (1, 2))
+    mode.buy_chosen(state)
+    deed = state.contract_acquisition
+    assert isinstance(deed, LandDeedView) and state.time_level == 1
+    assert deed.plots == [(1, 1), (1, 2)] and deed.price == pytest.approx(25)
+    assert not state.game.farm.land.owned               # nothing yet: torn up, nothing is bought
+    deed._finalize_contract()                            # stamped
+    assert state.game.farm.land.owned == {(1, 1), (1, 2)}
+    assert state.game.farm_owner.money == pytest.approx(975)
+    assert mode.chosen == [] and state.events[-1][0] == "LICENSE"
+    deed._finalize_contract()                            # never twice
+    assert state.game.farm_owner.money == pytest.approx(975)
+
+
+def test_later_land_is_bought_without_a_deed():
+    state = _state(plots=[(0, 0)])
+    mode = FarmBuildMode(choose_land=True)
+    mode.choose(state.game, (0, 1))
+    mode.buy_chosen(state)
+    assert state.contract_acquisition is None
+    assert (0, 1) in state.game.farm.land.owned and "You bought" in state.warnings[-1]
+
+
+def test_too_dear_a_choice_is_refused_before_the_deed():
+    state = _state(money=12)
+    mode = FarmBuildMode(choose_land=True)
+    mode.choose(state.game, (0, 0))
+    mode.choose(state.game, (1, 0))
+    mode.buy_chosen(state)
+    assert state.contract_acquisition is None and "25" in state.warnings[-1]
+    assert mode.chosen == [(0, 0), (1, 0)]
+
+
+def test_the_town_halls_mode_buys_at_once_but_the_first_plot_still_wants_the_deed():
+    state = _state()
+    mode = FarmBuildMode()
+    mode._buy(state, [(2, 2)])
+    assert isinstance(state.contract_acquisition, LandDeedView)
+    state.contract_acquisition._finalize_contract()
+    state.contract_acquisition = None
+    mode._buy(state, [(2, 3)])
+    assert state.contract_acquisition is None
+    assert state.game.farm.land.owned == {(2, 2), (2, 3)}
+
+
+def test_the_deed_names_the_plots_and_their_price():
+    lines, signature = deed_text(3, 45.6)
+    text = "".join(lines)
+    assert "three plots" in text and "46 Gold Coins" in text and "[$$" not in text
+    assert lines[0].startswith("Deed") and signature
+    assert describe_plots(1) == "one plot" and describe_plots(14) == "14 plots"
+
+
+def test_the_plat_marks_the_new_plots_red():
+    state = _state(plots=[(0, 0)])
+    land = state.game.farm.land
+    plat = draw_plat(land, [(1, 0)], width=40)
+    cell = 40 // land.config.columns
+    assert plat.get_at((cell + cell // 2, cell // 2))[:3] == (150, 45, 30)
+    assert plat.get_at((3 * cell + cell // 2, 3 * cell + cell // 2))[:3] != (150, 45, 30)
+
+
+def test_dragging_the_map_pans_its_camera_and_does_not_click():
+    state = _state()
+    mode = FarmBuildMode(choose_land=True)
+    followed = []
+    camera = SimpleNamespace(x=0.0, y=0.0, zoom=1.0, screen_width=800, screen_height=600)
+    game_map = SimpleNamespace(camera=camera, tmx_map=SimpleNamespace(tile_size=32), camera_focus=(1000.0, 1000.0),
+                               follow_camera=lambda: followed.append(game_map.camera_focus))
+    mode._game_map, mode._view = game_map, pygame.Rect(0, 0, 800, 600)
+    down = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(400, 300))
+    assert mode.handle_event(down, state)
+    move = pygame.event.Event(pygame.MOUSEMOTION, pos=(440, 320), rel=(40, 20), buttons=(1, 0, 0))
+    assert mode.handle_event(move, state)
+    assert game_map.camera_focus == (960.0, 980.0) and followed
+    up = pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(440, 320))
+    assert mode.handle_event(up, state)
+    assert mode.chosen == []                             # a drag chooses nothing
+
+
+def test_the_mode_leaves_the_keys_alone_while_the_map_is_not_shown():
+    state = _state()
+    state.left_side_mode = state.right_side_mode = "market"
+    mode = FarmBuildMode(choose_land=True)
+    assert not mode.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_2), state)
+
+
+def test_closing_puts_the_camera_back_over_the_player(monkeypatch):
+    state = _state()
+    game_map = SimpleNamespace(camera_focus=(5.0, 5.0), follow_camera=lambda: None)
+    state.game.game_map = game_map
+    state.farm_build = FarmBuildMode(choose_land=True)
+    farm_build_mode.close_build_mode(state)
+    assert state.farm_build is None and game_map.camera_focus is None
