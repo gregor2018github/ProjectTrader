@@ -1,6 +1,6 @@
 """The fishing scenes' drawing: the shafts of light stay in the water, the back-swing stays in the frame,
 the coast's boat (fishing_coast.py) sits in the water with the player in it, and the River Fork's
-stream (fishing_fork.py) carries things downstream."""
+stream (fishing_fork.py) carries things downstream, and the wood's (fishing_wood.py) animals come and go."""
 
 import os
 import random
@@ -47,9 +47,10 @@ def test_no_light_on_the_bank_or_in_the_bottom(layer):
 
 
 def test_the_open_water_still_gets_its_light(layer):
-    layer, _ = layer
-    assert layer.get_at((150, 0)).a > 0
-    assert layer.get_at((150, 40)).a > 0
+    layer, scene = layer
+    deepest = max(range(BANK_EDGE + 1, LOW_W), key=scene._floor_at)        # where each place's water is deepest
+    assert layer.get_at((deepest, 0)).a > 0
+    assert layer.get_at((deepest, 40)).a > 0
 
 
 @pytest.mark.parametrize("bend", (-20.0, 0.0, 20.0))
@@ -118,7 +119,7 @@ def test_the_player_stands_in_the_boat_his_head_over_its_side():
     (10.0, 1, {}), (21.5, 0, {}), (5.5, 2, dict(fog=0.8, clouds=0.3)), (9.0, 3, dict(snow=0.7, snow_cover=0.6)),
     (15.0, 2, dict(rain=1.0, storm=0.9, clouds=1.0, wind=0.7)), (13.0, 1, dict(wind=-0.8)),
 ))
-@pytest.mark.parametrize("place, swims", (("coast", (196, 268)), ("fork", (204, 282))))
+@pytest.mark.parametrize("place, swims", (("coast", (196, 268)), ("fork", (204, 282)), ("wood", (180, 264))))
 def test_each_place_draws_at_every_hour_season_and_weather(place, swims, hour, season, weather):
     pygame.init()
     pygame.display.set_mode((1, 1))
@@ -161,3 +162,54 @@ def test_the_kingfisher_dives_into_the_water_and_back_to_its_perch():
     assert splashed
     assert scene.dive_t is None
     assert scene._kingfisher_at()[1] < WATER_Y - 2              # sitting up on its branch again
+
+
+# ----------------------------------------------------------------------
+# The bend in the wood
+# ----------------------------------------------------------------------
+
+def wood(hour=10.0, season=1):
+    pygame.init()
+    pygame.display.set_mode((1, 1))
+    when = datetime.datetime(1500, 1, 1) + datetime.timedelta(days=season * 7 + 3, hours=hour)
+    return make_scene("wood", when, Conditions(), random.Random(3))
+
+
+def test_the_beaver_slaps_its_tail_dives_and_comes_up_elsewhere():
+    scene = wood()
+    scene._dive_in = 0.01
+    scene.update(0.05)
+    assert scene.beaver_under > 0 and scene.splashes
+    for _ in range(300):
+        scene.update(0.05)
+    assert scene.beaver_under <= 0
+    assert 180 <= scene.swimmer_x <= 264
+
+
+def test_in_autumn_leaves_come_down_onto_the_water_and_float_off():
+    scene = wood(season=2)
+    for _ in range(1200):
+        scene.update(0.05)
+    assert scene.floating
+    assert all(BANK_EDGE < x < LOW_W for x, _, _ in scene.floating)
+
+
+def test_no_leaves_fall_in_winter():
+    scene = wood(season=3)
+    for _ in range(600):
+        scene.update(0.05)
+    assert not scene.falling and not scene.floating
+
+
+def test_at_dawn_the_deer_comes_down_to_drink_and_goes_again():
+    scene = wood(hour=6.5, season=0)
+    scene.deer = [86.0, "wait", 0.1]
+    seen = set()
+    for _ in range(2000):
+        scene.update(0.05)
+        seen.add(scene.deer[1])
+    assert {"come", "drink", "go"} <= seen
+
+
+def test_by_day_the_deer_stays_away():
+    assert wood(hour=13.0).deer is None

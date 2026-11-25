@@ -30,6 +30,7 @@ See docs/p1_living_market.md and docs/roadmap.md ("Known issues and loose ends")
 - [x] have different surroundings and backgrounds for the different fishing spots
   - [x] the Harbor Pier: out in the boat off the coast, the town behind, boulders on the right whose reef catches hooks (fishing_coast.py)
   - [x] the River Fork: lowland where the river parts round an island, a stream that flows, a kingfisher, an eel trap, a sunken log that catches hooks (fishing_fork.py)
+  - [x] a fourth spot, the Birch Wood Bend: a shaded pool under the canopy, shafts of sun, an undercut bank with hanging roots, an old oak, a beaver, a drinking deer (fishing_wood.py)
 - [ ] add a high-class tavern (`Tavern` = `high`): its dishes are in dishes.csv already, the only class of tavern without a building
 - [ ] give every workshop type of buildings.json a building on the map, so the player sees where the town's goods come from (only the mill, smithy, woodcutter's shed, wheat field and sheep fold have one so far); first ones:
   - [ ] charcoal burner in the forest: his hut, two wood stacks and a smoking charcoal kiln (an earth-covered mound)

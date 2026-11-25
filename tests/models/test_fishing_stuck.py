@@ -23,7 +23,7 @@ TOO_DEEP = fishing.LEADER_RANGE[1]
 SHALLOW_LINE = 14.0             # hangs free out there, and deeper than the water by the bank
 
 
-PLACES = ("river", "coast", "fork")   # the bank's pond, the coast's reef from a boat, the fork's sunken log
+PLACES = ("river", "coast", "fork", "wood")   # the pond, the coast's reef, the fork's sunken log, the wood's roots
 
 
 def make(seed=1, place="river"):

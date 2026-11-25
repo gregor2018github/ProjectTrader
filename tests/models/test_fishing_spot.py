@@ -30,8 +30,8 @@ def tiled():
     return spots, water
 
 
-def test_the_map_has_the_three_spots(tiled):
-    assert set(tiled[0]) == {"Wide River", "River Fork", "Harbor Pier"}
+def test_the_map_has_the_four_spots(tiled):
+    assert set(tiled[0]) == {"Wide River", "River Fork", "Harbor Pier", "Birch Wood Bend"}
 
 
 def test_every_spot_lies_in_the_water(tiled):
@@ -110,6 +110,7 @@ def test_each_spot_names_a_scene_there_is():
     assert scenes["Harbor Pier"] == "coast"
     assert scenes["Wide River"] == "river"
     assert scenes["River Fork"] == "fork"
+    assert scenes["Birch Wood Bend"] == "wood"
     assert len(set(scenes.values())) == len(scenes)      # every spot looks different
 
 

@@ -1215,7 +1215,8 @@ class PondScene:
 def _scenes() -> Dict[str, type]:
     from .fishing_coast import CoastScene      # they build on this module
     from .fishing_fork import ForkScene
-    return {"river": PondScene, "coast": CoastScene, "fork": ForkScene}
+    from .fishing_wood import WoodScene
+    return {"river": PondScene, "coast": CoastScene, "fork": ForkScene, "wood": WoodScene}
 
 
 def scene_kinds() -> Tuple[str, ...]:

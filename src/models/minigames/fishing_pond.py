@@ -90,6 +90,14 @@ FORK_BOTTOM = Bottom(((BANK_EDGE, WATER_Y), (86, 73), (96, 84), (110, 104), (126
                       (266, 127), (282, 108), (296, 98), (304, 90), (314, 86), (LOW_W, 84)))
 
 
+#: A bend in the wood: the inside of the bend a gentle point bar of sand sloping from the bank, the
+#: deep pool scoured out under the far, outside bank, which is undercut, its roots hanging into the
+#: water; a cast thrown too far catches in them
+WOOD_BOTTOM = Bottom(((BANK_EDGE, WATER_Y), (90, 72), (110, 80), (134, 90), (160, 100), (190, 112),
+                      (220, 124), (248, 136), (268, 144), (282, 146), (290, 138), (296, 120), (300, 100),
+                      (304, 90), (312, 86), (LOW_W, 84)))
+
+
 def bottom_y(x: float, bottom: Bottom = POND_BOTTOM) -> float:
     """The bottom's height at x (the bank's top over the bank)."""
     return bottom.y(x)
