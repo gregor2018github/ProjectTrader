@@ -61,6 +61,8 @@ UPRIGHT_SHARE = 1.3          # it faces the front or back when its way runs this
 #: Which way it steps on facing each way (x, y)
 CLIMB_SPEED = 10.0           # px per second up or down the hen ladder, at tile_size 32
 CLIMB_FRAME_S = 0.16
+ROOST_IN_FRONT_PX = 6        # asleep outside, it lies at least this far in front of the coop's base
+SLEEP_FRAME_S = (1.7, 1.3)   # breathed out, breathed in: asleep outside it breathes slowly
 DETOUR_PX = 2                # walking round a trough, it keeps this far off its keep-out's corners
 JUMP_MINUTES = 30            # a jump of the clock past this puts it where it would be by then
 #: What it does by day, the only states it leaves for the night
@@ -81,12 +83,14 @@ def chicken_frames(look, youth: float = 0.0) -> Dict[str, Dict[str, list]]:
     key = (look.head, look.tail, look.colour, youth)
     if key not in _frame_cache:
         left = frames(look.head, look.tail, look.colour, youth)
-        left = {"stand": [left["stand"]], "walk": left["walk"], "peck": left["peck"]}
+        left = {"stand": [left["stand"]], "walk": left["walk"], "peck": left["peck"], "sleep": left["sleep"]}
         right = {pose: [mirrored(f) for f in fs] for pose, fs in left.items()}
         views = {"left": left, "right": right}
         for view in ("front", "back"):
             upright = upright_frames(view, look.head, look.tail, look.colour, youth)
-            views[view] = {"stand": [upright["stand"]], "walk": upright["walk"], "peck": upright["peck"]}
+            # Asleep it lies on its side, seen from the side whichever way it last faced
+            views[view] = {"stand": [upright["stand"]], "walk": upright["walk"], "peck": upright["peck"],
+                           "sleep": left["sleep"]}
         _frame_cache[key] = views
     return _frame_cache[key]
 
@@ -139,6 +143,8 @@ class Chicken(Animal):
         self.wake_offset = self.rng.uniform(0.0, BED_SPREAD_HOURS)
         self._last_now = None
         self._after_flight: Optional[str] = None    # what it was on its way to when the player scared it
+        #: Seconds it has been asleep outside, for the "zzz" over it (map_view)
+        self.asleep_s = 0.0
         self.place_feet(*self._free_spot())
         self._set_frame()
         if now is not None:
@@ -304,6 +310,8 @@ class Chicken(Animal):
             self.direction = "front"
         elif state == "roost":
             self.direction = self.rng.choice(("left", "right"))
+            self.frame_index = self.rng.randrange(2)       # not all breathing in step
+            self.asleep_s = self.rng.uniform(0.0, 3.0)
         elif state == "peck":
             self.timer = self.rng.uniform(*PECK_SECONDS)
         else:
@@ -364,7 +372,12 @@ class Chicken(Animal):
         """Where one without a place in the coop sleeps: near its ladder, or where it stands with no coop."""
         if self.coop is None:
             return self.feet
-        return self._spot_near(self.rng.uniform(0.8, ROOST_TILES) * self.tile_size, around=self.coop.foot)
+        # In front of the coop (south of its base line), where it is seen, not hidden behind it
+        for _ in range(20):
+            x, y = self._spot_near(self.rng.uniform(0.8, ROOST_TILES) * self.tile_size, around=self.coop.foot)
+            if y > self.coop.base_y + ROOST_IN_FRONT_PX:
+                return x, y
+        return self._in_zone(self.coop.foot[0], self.coop.base_y + self.tile_size)
 
     def settle(self, night: bool) -> None:
         """Put it where it would be by now: in the coop (or roosting by it) at night, out in the pen by day."""
@@ -509,6 +522,12 @@ class Chicken(Animal):
             if self.frame_timer >= step:
                 self.frame_timer -= step
                 self.frame_index = (self.frame_index + 1) % len(self.poses[self.direction]["walk"])
+        elif self.state == "roost":
+            self.asleep_s += dt
+            seconds = SLEEP_FRAME_S[self.frame_index % 2]
+            if self.frame_timer >= seconds:
+                self.frame_timer -= seconds
+                self.frame_index = (self.frame_index + 1) % 2
         elif self.state == "peck":
             frame, seconds = PECK_SEQUENCE[self.frame_index]
             if frame == 2:
@@ -534,7 +553,8 @@ class Chicken(Animal):
         self.place_feet(x, y)
 
     def _set_frame(self) -> None:
-        pose = "walk" if self.state in WALKING + CLIMBING else "peck" if self.state == "peck" else "stand"
+        pose = ("walk" if self.state in WALKING + CLIMBING else "peck" if self.state == "peck"
+                else "sleep" if self.state == "roost" else "stand")
         frames_ = self.poses[self.direction][pose]
         if pose == "peck":
             frame = frames_[PECK_SEQUENCE[self.frame_index % len(PECK_SEQUENCE)][0]]

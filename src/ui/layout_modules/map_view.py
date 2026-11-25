@@ -243,6 +243,8 @@ def draw_map_view(
 
     # Hearts float above everything and stay visible at night
     _draw_pet_hearts(screen, game_map, offset_x, offset_y)
+    # And the "zzz" over the chickens asleep outside
+    _draw_sleep_zs(screen, game_map, offset_x, offset_y)
     # So do the markers over whoever has something for the player (quest_marker.py)
     for figurine in marked:
         head = figurine_screen_pos(figurine, game_map.camera)
@@ -323,6 +325,66 @@ def _draw_pet_hearts(screen: pygame.Surface, game_map: 'GameMap', offset_x: int,
         sway = math.sin(sheep.heart_age * 5.0) * 2.0 * camera.zoom
         screen.blit(heart, (round(screen_x + sway - heart.get_width() / 2 + offset_x),
                             round(screen_y - heart.get_height() + offset_y)))
+
+
+# A small pixel "z" rising from a chicken asleep outside the coop, then the next
+_Z_PATTERN = (
+    "XXXX",
+    "..X.",
+    ".X..",
+    "XXXX",
+)
+_Z_COLOR = (236, 238, 252)
+_Z_EVERY_S = 1.3          # a new z this often
+_Z_LIFE_S = 3.2           # each rises and fades out over this long
+_Z_RISE = 0.6             # tiles it rises
+_Z_DRIFT = 0.3            # tiles it drifts away from the face
+_Z_MAX_ALPHA = 170        # subtle
+_z_cache: Dict[int, pygame.Surface] = {}
+
+
+def _get_z_surface(pixel_size: int) -> pygame.Surface:
+    z = _z_cache.get(pixel_size)
+    if z is None:
+        z = pygame.Surface((len(_Z_PATTERN[0]) * pixel_size, len(_Z_PATTERN) * pixel_size), pygame.SRCALPHA)
+        for row, line in enumerate(_Z_PATTERN):
+            for col, char in enumerate(line):
+                if char == "X":
+                    z.fill(_Z_COLOR, (col * pixel_size, row * pixel_size, pixel_size, pixel_size))
+        _z_cache[pixel_size] = z
+    return z
+
+
+def _draw_sleep_zs(screen: pygame.Surface, game_map: 'GameMap', offset_x: int, offset_y: int) -> None:
+    """Small z's rising one after another from the head of each chicken asleep outside, drifting
+    away from its face, growing a little and fading out."""
+    from ...models.figurines.animals.chicken_look import FRAME_W, LEFT_ROOM
+    camera = game_map.camera
+    for chicken in getattr(game_map.tmx_map, "chickens", ()):
+        if chicken.state != "roost" or chicken.is_hidden:
+            continue
+        # Over the head, which is at the front of the frame (its left facing left)
+        face = (LEFT_ROOM + 5) / FRAME_W
+        side = -1 if chicken.direction == "left" else 1
+        head_x = chicken.x + chicken.sprite_width * (face if side < 0 else 1 - face)
+        head_y = chicken.y + chicken.sprite_height * 0.3
+        newest = chicken.asleep_s / _Z_EVERY_S
+        for k in range(int(_Z_LIFE_S / _Z_EVERY_S) + 1):
+            born = (int(newest) - k) * _Z_EVERY_S
+            age = chicken.asleep_s - born
+            if born < 0 or not 0 <= age < _Z_LIFE_S:
+                continue
+            t = age / _Z_LIFE_S
+            alpha = int(_Z_MAX_ALPHA * min(1.0, t / 0.15) * min(1.0, (1.0 - t) / 0.4))
+            pixel = max(1, round((0.7 + 0.6 * t) * camera.zoom))
+            z = _get_z_surface(pixel).copy()
+            z.set_alpha(alpha)
+            # Away from the face, up and back over the shoulder
+            world_x = head_x - side * _Z_DRIFT * chicken.tile_size * t
+            world_y = head_y - _Z_RISE * chicken.tile_size * t
+            screen_x, screen_y = camera.apply(world_x, world_y)
+            screen.blit(z, (round(screen_x - z.get_width() / 2 + offset_x),
+                            round(screen_y - z.get_height() + offset_y)))
 
 
 def _apply_lighting(

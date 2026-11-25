@@ -364,9 +364,30 @@ def test_one_without_a_place_settles_down_near_the_coop_and_stays_there_till_mor
     now = _run(chicken, dusk - datetime.timedelta(minutes=5), 120)
     assert chicken.state == "roost" and not chicken.is_hidden
     assert math.dist(chicken.feet, COOP.foot) <= ROOST_TILES * TILE + 1 and not COOP.blocks(*chicken.feet)
+    assert chicken.feet[1] > COOP.base_y             # in front of the coop, not hidden behind it
     feet = chicken.feet
-    _run(chicken, now, 60)
+    frames = set()
+    asleep = chicken.asleep_s
+    for _ in range(4):
+        now = _run(chicken, now, 15)
+        frames.add(id(chicken.source_sprite))
     assert chicken.feet == feet                      # asleep, it does not move
+    assert len(frames) == 2 and chicken.asleep_s > asleep    # it breathes, two frames in turn
+    assert any(chicken.source_sprite is frame for frame in chicken.poses[chicken.direction]["sleep"])
+
+
+def test_asleep_it_lies_on_the_ground_without_legs_its_eye_shut():
+    for head in HEADS:
+        out, breath = chicken_look.sleeping(head, "fan", "buff")
+        standing = chicken_look.standing(head, "fan", "buff")
+        legs = chicken_look.palette_of("buff")["F"]
+        eye = chicken_look.palette_of("buff")["E"]
+        colours = {tuple(out.get_at((x, y)))[:3] for x in range(FRAME_W) for y in range(FRAME_H)
+                   if out.get_at((x, y)).a}
+        assert tuple(legs) not in colours and tuple(eye) not in colours
+        bottom = lambda s: max(y for x in range(FRAME_W) for y in range(FRAME_H) if s.get_at((x, y)).a)
+        assert bottom(out) == FRAME_H - 1 == bottom(standing)     # lying on the ground the legs stood on
+        assert pygame.image.tobytes(out, "RGBA") != pygame.image.tobytes(breath, "RGBA")
 
 
 def test_after_a_jump_of_the_clock_it_is_where_it_would_be_by_then():

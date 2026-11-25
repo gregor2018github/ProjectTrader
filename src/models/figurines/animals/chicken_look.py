@@ -6,7 +6,8 @@ laid onto a FRAME_W x FRAME_H canvas at an offset, LEFT_ROOM in from its left
 edge, so a pecking head can reach down to the ground in front of the body. Later parts are painted over earlier ones; '.' is see-through. A walk
 frame is the same head and body with other legs and the head a pixel forward,
 a pecking frame has the whole chicken but its legs tipped forward, the beak to
-the ground.
+the ground, and asleep it lies on the ground without legs, its head sunk and
+its eye shut.
 
 Frames face left; the right-facing ones are mirrored. A chicken's look is a
 head, a tail and a colour (random_chicken, the colours by COLOUR_ODDS). The
@@ -568,6 +569,24 @@ def tipped(surface, degrees, pivot=PIVOT):
     return out
 
 
+# Asleep on the ground: no legs, the body and tail lowered onto the ground (SLEEP_DROP), the head sunk
+# into the shoulders (SLEEP_HEAD_DROP) with its eye shut, rising a pixel and settling again as it breathes
+SLEEP_DROP = 2
+SLEEP_HEAD_DROP = 3
+
+
+def asleep(part):
+    """A head with its eye shut: the eye's pixel a line of the feathers' shade."""
+    return Part([row.replace("E", "s") for row in part.rows], part.x, part.y, part.home)
+
+
+def sleeping(head=HEAD, tail=TAIL, colour=COLOUR, youth=0.0):
+    """Lying asleep, facing left: [breathed out, breathed in]."""
+    shut = asleep(HEADS[head])
+    return [compose([BODY.at(0, SLEEP_DROP), TAILS[tail].at(0, SLEEP_DROP), shut.at(1, head_drop)], colour, youth)
+            for head_drop in (SLEEP_HEAD_DROP, SLEEP_HEAD_DROP - 1)]
+
+
 def frames(head=HEAD, tail=TAIL, colour=COLOUR, youth=0.0):
     """Every frame of a chicken, facing left: {"stand": surface, "walk": [4 surfaces],
     "peck": [head down, head up, a step forward with it up]}."""
@@ -582,4 +601,5 @@ def frames(head=HEAD, tail=TAIL, colour=COLOUR, youth=0.0):
         # The eye is one pixel, which the feathers round it outvote when tipped: put it back
         frame.set_at(tipped_spot(eye_spot(head), degrees), _young(palette_of(colour)["E"], "E", youth))
         peck.append(frame)
-    return {"stand": standing(head, tail, colour, youth), "walk": walk, "peck": peck}
+    return {"stand": standing(head, tail, colour, youth), "walk": walk, "peck": peck,
+            "sleep": sleeping(head, tail, colour, youth)}
