@@ -300,6 +300,23 @@ class FramesView(View):
             return note, ERROR_COLOR
         return note, STATUS_COLORS[pose_review.PENDING]
 
+    def has_waiting(self, pose):
+        """Whether answers for a pose wait for review (its card's note is then a button)."""
+        return not self.npc.has(pose) and bool(self.store.pending(pose))
+
+    def pose_of(self, key):
+        """The pose of a card's key."""
+        if key == STANDING:
+            return standing_pose(self.direction)
+        return self.sheets[key].pose
+
+    def review_waiting(self, card):
+        """Open the oldest answer waiting for a card's frame, back here afterwards."""
+        self.select_frame(card.key)
+        waiting = sorted(self.store.pending(self.pose_of(card.key)), key=lambda e: e.created)
+        if waiting:
+            self.app.open_detail(waiting[0], self)
+
     def standing_card(self):
         """The card of the direction's standing sprite, or None for a diagonal.
 
@@ -318,8 +335,9 @@ class FramesView(View):
         note, color = self.frame_note(standing_pose(self.direction))
         if not note:
             note, color = 'not drawn', TEXT_DIM
-        return Card(STANDING, f'Standing  ({standing_pose(self.direction)})', thumb,
-                    note, note_color=color, size=FRAME_CARD_SIZE)
+        pose = standing_pose(self.direction)
+        return Card(STANDING, f'Standing  ({pose})', thumb, note, note_color=color,
+                    size=FRAME_CARD_SIZE, note_button=self.has_waiting(pose))
 
     @staticmethod
     def sheet_thumb(sheet, sprite):
@@ -335,7 +353,8 @@ class FramesView(View):
             sprite = load_frame(self.npc.sprite_path(sheet.pose))
             cards.append(Card(
                 index, f'Frame {sheet.frame}  ({sheet.pose})', self.sheet_thumb(sheet, sprite),
-                note, note_color=color, size=FRAME_CARD_SIZE))
+                note, note_color=color, size=FRAME_CARD_SIZE,
+                note_button=self.has_waiting(sheet.pose)))
         self.grid.cards = cards
         self.build_comparison()
 
@@ -905,7 +924,9 @@ class FramesView(View):
                 self.select_direction(direction)
                 return
         card = self.grid.card_at(pos)
-        if card:
+        if card and card.note_hit(pos):
+            self.review_waiting(card)
+        elif card:
             self.select_frame(card.key)
 
     def key(self, event):

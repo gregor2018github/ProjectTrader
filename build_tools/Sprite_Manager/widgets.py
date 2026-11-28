@@ -72,7 +72,7 @@ def checkerboard(size):
 
 class Card:
     def __init__(self, key, label, thumb, note='', note_color=None, extra=(),
-                 progress=None, size=CARD_SIZE):
+                 progress=None, size=CARD_SIZE, note_button=False):
         self.key = key
         self.label = label
         self.thumb = thumb
@@ -81,6 +81,12 @@ class Card:
         self.extra = list(extra)   # further (text, colour) lines under the note
         self.progress = progress   # 0..1, or several, drawn as bars along the card's foot
         self.rect = pygame.Rect((0, 0), size)
+        self.note_button = note_button   # the note is drawn as a button of its own
+        self.note_rect = None            # where that button was last drawn
+
+    def note_hit(self, pos):
+        """Whether a click at `pos` is on the card's note button."""
+        return bool(self.note_button and self.note_rect and self.note_rect.collidepoint(pos))
 
     def lines(self):
         """The (text, colour) lines under the label, empty ones dropped."""
@@ -218,10 +224,18 @@ def draw_card(screen, fonts, card, mouse, selected=False):
     width = card.rect.w - 12
     label = small.render(fit_text(small, card.label, width), True, TEXT)
     screen.blit(label, label.get_rect(midtop=(card.rect.centerx, y)))
-    for note, note_color in card.lines():
+    card.note_rect = None
+    for index, (note, note_color) in enumerate(card.lines()):
         y += 18
         text = small.render(fit_text(small, note, width), True, note_color)
-        screen.blit(text, text.get_rect(midtop=(card.rect.centerx, y)))
+        text_rect = text.get_rect(midtop=(card.rect.centerx, y))
+        if index == 0 and card.note_button and card.note:
+            button = text_rect.inflate(16, 4)
+            hovered = button.collidepoint(mouse)
+            pygame.draw.rect(screen, BUTTON_HOVER if hovered else BUTTON_BG, button, border_radius=5)
+            pygame.draw.rect(screen, note_color, button, width=1, border_radius=5)
+            card.note_rect = button
+        screen.blit(text, text_rect)
     if card.progress is None:
         return
     # One share, or several drawn as bars stacked in the order of the note lines
