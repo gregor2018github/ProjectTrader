@@ -984,6 +984,8 @@ class Game:
                         # The harbour cranes hoist their loads (models/crane_hoist.py)
                         self.game_map.tmx_map.update_hoists(delta_time, self.game_map.world_view(), self.state.date,
                                                             self.weather.wind, self.weather.storm, self.weather.rain)
+                        # The churchyard ghost, out on foggy nights (models/ghost.py)
+                        self.game_map.tmx_map.update_ghost(delta_time, self.state.date, self.weather.fog)
                         # Flip on the leash follows the player's trail (models/leash.py)
                         map_player = self.game_map.map_player
                         self.lost_sheep_map.step_leash(delta_time, map_player.feet,

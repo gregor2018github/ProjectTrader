@@ -16,6 +16,7 @@ from .crane_view import crane_entries
 from .afloat_view import afloat_pose
 from ...models.afloat import motion as afloat_motion
 from .quest_marker import draw_quest_marker
+from .ghost_view import ghost_entry, ghost_lights
 from ...config.colors import *
 from ...config.constants import SCREEN_WIDTH, SCREEN_HEIGHT, SIDEBAR_WIDTH
 from ..helper_modules.house_click_menu import (
@@ -139,6 +140,11 @@ def draw_map_view(
                                        roof_snow=roof_snow_level(weather.snow_cover) if weather else 0.0)
     # The harbour cranes' ropes, hooks, loads and barges (crane_view.py)
     render_queue.extend(crane_entries(game_map, offset_x, offset_y))
+    # The churchyard ghost on foggy nights, sorted in like a townsperson (ghost_view.py)
+    ghost = ghost_entry(getattr(game_map.tmx_map, "ghost", None), game_map.camera, offset_x, offset_y,
+                        game_map.tmx_map.tile_size)
+    if ghost is not None:
+        render_queue.append(ghost)
 
     # The chopping stump glows softly while today's wood is still to be chopped (not under the mouse);
     # until the old woodcutter has asked the player for a hand, he glows instead
@@ -215,8 +221,9 @@ def draw_map_view(
     # darkened further under cloud
     clouds = weather.clouds if weather else 0.0
     storm = weather.storm if weather else 0.0
+    # He lights himself where he is still seen after what stands in front of him, and the ground round him
     ambient = _apply_lighting(screen, map_content_rect, game_state.date, render_queue, clouds, storm,
-                              puddle_glows)
+                              list(puddle_glows) + ghost_lights(ghost, render_queue))
 
     # The fog over everything but the rain, lit by the light rather than darkened by the overlay
     if weather:

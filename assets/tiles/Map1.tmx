@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="300" height="300" tilewidth="32" tileheight="32" infinite="0" nextlayerid="89" nextobjectid="1709">
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="300" height="300" tilewidth="32" tileheight="32" infinite="0" nextlayerid="89" nextobjectid="1710">
  <tileset firstgid="1" name="grass" tilewidth="32" tileheight="32" spacing="2" margin="2" tilecount="8836" columns="94">
   <image source="grass.png" width="3200" height="3200"/>
  </tileset>
@@ -11008,6 +11008,7 @@
    </properties>
   </object>
   <object id="1641" name="Sheep_Fold" x="4400" y="5400" width="504" height="528"/>
+  <object id="1709" name="Ghost_Churchyard" x="5904" y="4448" width="320" height="256"/>
   <object id="1642" name="Flip_Island" x="380" y="7580" width="480" height="32"/>
   <object id="1643" name="Shepherdess_Fold" x="4448" y="5456">
    <polygon points="0,0 256,0 256,176 0,176"/>

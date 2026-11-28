@@ -16,6 +16,7 @@ from .house import House
 from .gate import Gate, feet_box
 from .crane_hoist import HOISTS, Hoist, working_hours, WORK_FROM, WORK_TO
 from .daylight import sun_hour
+from .ghost import Ghost
 from .gate_passing import GateKeeper
 from .gate_ways import GateWays
 from .harvest import Harvest, shock_thresholds
@@ -82,6 +83,9 @@ WATER_TILE_COLOR_TOLERANCE = 12
 # the player can trade from the bottom bar while in one, but only the goods of
 # the booths standing in it.
 MARKET_AREA_PREFIX = "Market_Area"
+
+# The rectangle on the "Movements" layer the churchyard ghost haunts (models/ghost.py)
+GHOST_ZONE = "Ghost_Churchyard"
 
 
 
@@ -203,6 +207,8 @@ class TMXMap:
         self.farm_chickens: List[Chicken] = []
         #: Where the chickens' feet may go: the "Chickens" rectangle on the Movements layer, if there is one
         self.chicken_zone: Optional[pygame.Rect] = None
+        #: The churchyard ghost (models/ghost.py), if the map has his "Ghost_Churchyard" rectangle
+        self.ghost: Optional[Ghost] = None
         #: Where the chickens sleep: the building with a Chicken_capacity (chicken_coop.py), if there is one
         self.chicken_coop: Optional[Coop] = None
         self.npcs: List[NPC] = []
@@ -1142,6 +1148,11 @@ class TMXMap:
             seen = view.colliderect(pygame.Rect(left, top, right - left, bottom - top))
             hoist.update(dt, seen, working, day, wind)
 
+    def update_ghost(self, dt: float, moment: datetime.datetime, fog: float) -> None:
+        """Move the churchyard ghost on (each frame the map runs): he comes and goes with the night and fog."""
+        if self.ghost is not None:
+            self.ghost.update(dt, sun_hour(moment), fog)
+
     def update_mills(self, dt: float) -> None:
         """Advance blade rotation for all mills (call once per frame when not paused)."""
         for mill in self.mills:
@@ -1199,6 +1210,12 @@ class TMXMap:
                     elif obj.name:
                         objects_by_name[obj.name] = obj
         self._movement_objects = objects_by_name
+        # The churchyard ghost, out on foggy nights (models/ghost.py), where its rectangle is drawn
+        zone = self.movement_rect(GHOST_ZONE)
+        # he keeps to where a person could stand and goes round the graves by the grid, built after this
+        self.ghost: Optional[Ghost] = Ghost(
+            (zone.x, zone.y, zone.w, zone.h), standable=self.is_standable,
+            route=lambda start, goal: self.nav.find_route(start, goal)) if zone else None
 
         stalls: Dict[str, List[Trader]] = {}
         for trader_class in self.TRADER_TYPES:
