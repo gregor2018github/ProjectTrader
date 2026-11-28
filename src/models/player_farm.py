@@ -20,7 +20,7 @@ touched by any of it.
 import datetime
 import math
 import random
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import pygame
 
@@ -187,6 +187,21 @@ class FarmPiece(House):
         return self.sort_y
 
 
+def tree_tiles(trees, land, tile: int) -> Set[Tuple[int, int]]:
+    """The tiles of the land for sale that trees' trunks (their collision boxes) stand on: nothing may be
+    built on them or fenced along them (``Farm.set_trees``)."""
+    tiles: Set[Tuple[int, int]] = set()
+    for tree in trees:
+        box = getattr(tree, "collision_rect", None)
+        if box is None or box.width <= 0 or box.height <= 0:
+            continue
+        for ty in range(box.top // tile, (box.bottom - 1) // tile + 1):
+            for tx in range(box.left // tile, (box.right - 1) // tile + 1):
+                if land.plot_of_tile((tx, ty)) is not None:
+                    tiles.add((tx, ty))
+    return tiles
+
+
 class FarmOnMap:
     """Keeps the map's houses and chickens in step with the farm."""
 
@@ -201,6 +216,7 @@ class FarmOnMap:
         self._pictures: Dict[str, Optional[pygame.Surface]] = {}
         self._grown_hour: Optional[datetime.datetime] = None
         tmx_map.farm_chickens = []
+        farm.set_trees(tree_tiles(getattr(tmx_map, "trees", ()), farm.land, self.tile))
         # The townsfolk's routes keep off every site of the land, whose fences go up while playing and which the grid,
         # made once at load, would not see: it is open grass with no door on it, so nobody needs to cross
         nav = getattr(tmx_map, "nav", None)
@@ -214,6 +230,7 @@ class FarmOnMap:
     def reset(self, farm: Farm, now: datetime.datetime) -> None:
         """A new farm (a save loaded): everything made afresh."""
         self.farm = farm
+        farm.set_trees(tree_tiles(getattr(self.tmx, "trees", ()), farm.land, self.tile))
         self._signature = self._chicken_signature = None
         self._gates_open = {}
         self.tmx.farm_chickens = []

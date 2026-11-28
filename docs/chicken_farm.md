@@ -32,7 +32,9 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   river south of the east road. The farm does not know the map's trees, water or roads, so a new
   site must be drawn on open grass; the config refuses one off the lattice, overlapping or touching
   another. In each site the first plot may be any of its own and later ones must border the land
-  owned there; the price grows with every plot owned, wherever. The sidebar's **Build** pictogram
+  owned there. A few trees stand on every site (four on the west land, two by the wood, three
+  across the river), so the plots are not all alike: the tiles under their trunks (`Farm.trees`,
+  from the map's trees by `FarmOnMap`, not saved) take no building and no fence along them; the price grows with every plot owned, wherever. The sidebar's **Build** pictogram
   (hammer and saw) opens the build mode from anywhere, its camera over the site the player owns land
   in nearest to them (`site_near_player`) (dragged to look round, `GameMap.camera_focus`, never so far that the land leaves the view: `keep_in_view` keeps `LAND_IN_VIEW_TILES` of it on screen; the red Close button at the bar's right end ends it): plots are clicked
   to choose them (again to drop one), each next to owned land or another chosen one

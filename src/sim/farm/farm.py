@@ -35,7 +35,7 @@ import datetime
 import math
 import random
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from ..calendar import SEASONS, game_date
 from .birds import HEN, ROOSTER, SEXES, Bird
@@ -103,6 +103,8 @@ class Farm:
         self.seed = seed
         self.land = Land(config.land)
         self.layout = Layout(config, self.land)
+        #: Tiles under the trunks of the trees standing on the land (``set_trees``; the map's, not saved)
+        self.trees: Set[Tile] = set()
         self.birds: Dict[int, Bird] = {}
         self.next_bird_id = 1
         self.crate: List[int] = []                     # birds the player carries, by id
@@ -234,6 +236,12 @@ class Farm:
     def cost(self, kind: str) -> Tuple[float, int]:
         definition = self.config.structure(kind)
         return definition.coin, definition.wood
+
+    def set_trees(self, tiles: Iterable[Tile]) -> None:
+        """The tiles trees' trunks stand on, which nothing may be built on or fenced along (the game reads
+        them off its map on making or loading the farm; a headless farm has none)."""
+        self.trees = set(tiles)
+        self.layout.trees = self.trees
 
     def why_not_build(self, kind: str, tile: Tile, way: str = "") -> Optional[str]:
         if kind not in self.config.structures:
@@ -788,6 +796,7 @@ class Farm:
         self.clock = _floor_hour(datetime.datetime.fromisoformat(data.get("clock") or now.isoformat()))
         self.land = Land.from_list(self.config.land, data.get("land"))
         self.layout = Layout(self.config, self.land)
+        self.layout.trees = self.trees
         self.layout.load(data.get("structures"))
         self.layout.next_id = max(self.layout.next_id, int(data.get("next_structure_id", 1)))
         rng = self._rng("load")

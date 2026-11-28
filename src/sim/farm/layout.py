@@ -186,6 +186,8 @@ class Layout:
         self.structures: Dict[int, Structure] = {}
         self.next_id = 1
         self._pens: Dict[bool, Optional[Pens]] = {True: None, False: None}
+        #: Tiles a tree's trunk stands on (the map's, set by the farm, never saved): nothing is built there
+        self.trees: Set[Tile] = set()
 
     # -- what is where ------------------------------------------------------------
 
@@ -243,6 +245,8 @@ class Layout:
         a, b = tiles_of_edge(edge)
         if not (self.land.owns_tile(a) or self.land.owns_tile(b)):
             return "You can only build on your own land."
+        if a in self.trees or b in self.trees:
+            return "A tree stands in the way."
         if edge in self.edges(built_only=False):
             return "There is a fence there already."
         occupied = self.occupied()
@@ -257,6 +261,8 @@ class Layout:
         tiles = probe.tiles(definition)
         if not all(self.land.owns_tile(t) for t in tiles):
             return "You can only build on your own land."
+        if any(t in self.trees for t in tiles):
+            return "A tree stands there."
         occupied = self.occupied()
         if any(t in occupied for t in tiles):
             return "Something stands there already."

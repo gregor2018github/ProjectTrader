@@ -165,3 +165,35 @@ def test_the_townsfolk_route_round_the_farm_land():
         inside = [grid.blocked[(y + dy) * grid.width + x + dx] for dy in range(height) for dx in range(width)]
         assert all(inside)
         assert not grid.blocked[(y - 1) * grid.width + x - 1]          # the site's edge, not beyond
+
+
+def test_the_maps_trees_on_the_land_are_handed_to_the_farm_and_again_after_loading():
+    from src.models.player_farm import tree_tiles
+    farm = Farm(make_config(), 1, START_DATE)            # land of 4 x 4 plots of 4 tiles from (0, 0)
+    on_land = SimpleNamespace(collision_rect=pygame.Rect(2 * 32 + 10, 5 * 32 + 16, 40, 16))   # tiles x 2..3, y 5
+    off_land = SimpleNamespace(collision_rect=pygame.Rect(40 * 32, 40 * 32, 20, 16))
+    assert tree_tiles([on_land, off_land], farm.land, 32) == {(2, 5), (3, 5)}
+    tmx = SimpleNamespace(tile_size=32, houses=[], farm_chickens=[], trees=[on_land, off_land])
+    on_map = FarmOnMap(farm, tmx)
+    assert farm.trees == {(2, 5), (3, 5)}
+    loaded = Farm.from_dict(farm.to_dict(), farm.config, 1, START_DATE)
+    on_map.reset(loaded, START_DATE)
+    assert loaded.trees == {(2, 5), (3, 5)} and loaded.layout.trees == loaded.trees
+
+
+@pytest.mark.slow
+def test_every_site_of_the_real_map_has_a_few_trees_on_it():
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    from src.models.map import TMXMap
+    from src.models.player_farm import tree_tiles
+    pygame.display.set_mode((1, 1))
+    tmx = TMXMap("assets/tiles/Map1.tmx")
+    land = Farm(load_config(), 1, START_DATE).land
+    counts = {s.key: 0 for s in land.sites}
+    for tree in tmx.trees:
+        tiles = tree_tiles([tree], land, tmx.tile_size)
+        if tiles:
+            counts[land.site_of(land.plot_of_tile(min(tiles))).key] += 1
+    # Some, not many: a tree for every 18 or so plots
+    assert counts == {"west": 4, "wood_edge": 2, "over_river": 3}

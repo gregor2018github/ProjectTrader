@@ -173,3 +173,29 @@ def test_the_game_sells_land_west_of_town_by_the_wood_and_across_the_river():
     assert land.grid_rect_tiles(land.site("wood_edge")) == (43, 126, 18, 12)
     assert land.grid_rect_tiles(land.site("over_river")) == (241, 120, 24, 21)
     assert all(s.name and s.about for s in land.sites)
+
+
+# -- trees on the land -------------------------------------------------------------------------
+
+
+def test_nothing_is_built_on_a_trees_trunk_nor_fenced_along_it(config):
+    farm = Farm(config, 1, START)
+    owner = Purse(10_000, {"Wood": 100})
+    farm.buy_plot((0, 0), owner)                         # tiles (0, 0) to (3, 3) in the tests' config
+    farm.set_trees({(2, 2)})
+    assert farm.why_not_build("coop_small", (1, 1)) == "A tree stands there."      # covers (1..2, 1..2)
+    assert farm.why_not_build("water_barrel", (0, 0)) is None                      # a tile clear of it
+    assert farm.why_not_build("fence", (2, 2), "h") == "A tree stands in the way."  # its top edge
+    assert farm.why_not_build("fence", (3, 2), "v") == "A tree stands in the way."  # its right edge
+    assert farm.why_not_build("fence", (0, 1), "h") is None
+    assert not farm.build("coop_small", (1, 1), owner, START).ok
+
+
+def test_the_trees_are_kept_when_a_save_is_loaded_and_never_saved(config):
+    farm = Farm(config, 1, START)
+    farm.set_trees({(2, 2)})
+    assert "tree" not in str(farm.to_dict()).lower()
+    loaded = Farm.from_dict(farm.to_dict(), config, 1, START)
+    assert loaded.trees == set()                          # the map hands them over again (FarmOnMap.reset)
+    loaded.set_trees({(2, 2)})
+    assert loaded.layout.trees == {(2, 2)}
