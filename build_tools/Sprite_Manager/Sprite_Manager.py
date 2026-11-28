@@ -1,7 +1,7 @@
 """Sprite Manager: make and look after the walk and run animations of the NPCs and the player,
 the plant and building sprites of the map, the growth stages of the crops on the fields, the
 frames of the animals, the goods' pictures for the menus, the tavern dishes' pictures, and the
-pieces the fences and walls are laid out of.
+pieces the fences and walls are laid out of, and the spirits' standing sprites.
 
 For every frame of a walk (or run) cycle the tool builds a 2x2 reference sheet from
 the base chibi (see sheets.py) and the prompt that goes with it. The image
@@ -21,8 +21,8 @@ switches to full screen.
 0. The start page shows every sprite at a glance (view_home.py): how many
    there are, the ones new and redone today, the answers waiting, and a big
    card each for the humans, the plants and the buildings, and under them the
-   crops, the animals, the goods, the food and the fences, with how far they are. Click one
-   (or 1 to 8) to go there; "Start page" or
+   crops, the animals, the goods, the food, the fences and the spirits, with how far they are. Click
+   one (or 1 to 9) to go there; "Start page" or
    Escape there comes back, and Escape on the start page closes the tool.
 1. Pick the NPC or the player, in their groups (traders, poor, commons,
    middling sort, nobility; see figures.py). Each card
@@ -275,6 +275,16 @@ accepting saves the piece with its Tiled properties in the status line.
 "Assemble" (A) makes a piece of another length from one drawn, without the
 model, by laying its post-to-post segments end to end.
 
+Spirits: "Spirits" on the start page (9) is the churchyard ghost (spirits.py, view_spirits.py), a
+figure that floats instead of walking: only a standing sprite for each of the four directions it
+heads in, assets/map_sprites/figurines/spirits/<key>/<key>_<direction>_static.png, which the game bobs
+up and down and draws see-through. All four are made in one go from a pre-drawing painted by code
+(ghost_sketch.py; D paints it again, E opens its folder to edit it by hand): a 2 x 4 sheet with a
+townsperson's four standing sprites on top for the style and scale and the pre-drawing in red frames
+under them, sent as the other sheets are. The screen shows the pre-drawing, the ghost floating as the
+game will show it (H moving or hanging still, T see-through, P sprites or pre-drawing), the sheet, and
+the answers, each cut into its four sprites; Enter accepts them into the game.
+
 The code, for whoever works on it next:
 
     Sprite_Manager.py  this file: the window, the main loop, shared state
@@ -352,6 +362,9 @@ The code, for whoever works on it next:
     view_fence_design.py  sketching a piece and picking what it is drawn from
     view_fence_answers.py  the answers for one piece, and accepting one
     new_fence_dialog.py  the dialog asking for a new style's name, look and material
+    spirits.py         the spirits: their four standing sprites, pre-drawing, 2 x 4 sheet, prompt, cutting answers
+    ghost_sketch.py    the churchyard ghost's pre-drawing, painted by code
+    view_spirits.py    the spirits area: the pre-drawing, the floating preview, the sheet and the answers
 """
 
 import io
@@ -392,6 +405,7 @@ from view_crop import CropView  # noqa: E402
 from view_crops import CropsView  # noqa: E402
 from view_fence import FenceView  # noqa: E402
 from view_fences import FencesView  # noqa: E402
+from view_spirits import SpiritsView  # noqa: E402
 from view_first import FirstSpriteView  # noqa: E402
 from view_frames import FramesView  # noqa: E402
 from view_goods import GoodsView  # noqa: E402
@@ -417,8 +431,9 @@ WINDOW_TITLE = "Merchant's Rise - Sprite Manager"
 DOMAINS = {d.key: d for d in (PLANTS, BUILDINGS)}
 SCREENS = (('humans', 'Humans'), ('plants', 'Plants'), ('buildings', 'Buildings'), ('crops', 'Crops'),
            ('animals', 'Animals'), ('menu', 'Goods'), ('food', 'Food'),
-           ('fences', 'Fences'))   # Tab goes round them; the start page shows them 4 a row
+           ('fences', 'Fences'), ('spirits', 'Spirits'))   # Tab goes round them, as the start page's cards
 FPS = 30
+SWITCH_BUTTON_W = 108       # the footer's buttons to the other areas: all nine fit a 1280 px window
 
 
 class SpriteManager:
@@ -751,7 +766,8 @@ class SpriteManager:
 
     @staticmethod
     def screens():
-        """(key, title) of humans, plants, buildings, crops, animals, the goods, the food and the fences."""
+        """(key, title) of humans, plants, buildings, crops, animals, the goods, the food, the fences and the
+        spirits."""
         return SCREENS
 
     @staticmethod
@@ -767,7 +783,7 @@ class SpriteManager:
         buttons = []
         for key, title in SCREENS:
             if key != current:
-                button = Button(title, w=130)
+                button = Button(title, w=SWITCH_BUTTON_W)
                 button.screen = key
                 buttons.append(button)
         return buttons
@@ -778,7 +794,7 @@ class SpriteManager:
 
     def switch_to(self, screen):
         """Show the start page, the humans, the plants, the buildings, the crops, the animals, the goods,
-        the food or the fences."""
+        the food, the fences or the spirits."""
         self.npc = self.store = self.frames = self.worker = None
         self.set_status('')
         if screen == 'home':
@@ -795,6 +811,8 @@ class SpriteManager:
             self.show(FoodView(self))
         elif screen == 'fences':
             self.show(FencesView(self))
+        elif screen == 'spirits':
+            self.show(SpiritsView(self))
         else:
             self.show(LibraryView(self, DOMAINS[screen]))
 
@@ -810,6 +828,8 @@ class SpriteManager:
             current = 'food'
         elif isinstance(self.view, FencesView):
             current = 'fences'
+        elif isinstance(self.view, SpiritsView):
+            current = 'spirits'
         else:
             current = 'animals' if isinstance(self.view, AnimalsView) else 'humans'
         self.switch_to(keys[(keys.index(current) + 1) % len(keys)])
