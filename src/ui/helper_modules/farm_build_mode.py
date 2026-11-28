@@ -1,15 +1,16 @@
 """Building on the player's farm: buying land, laying fences and gates, placing coops, troughs and water.
 
-Opened from the sidebar's Build pictogram (``choose_land``), the town hall's
-"Farm Land" or a farm building's "Build on Your Farm" (``open_build_mode``), it
+Opened from the sidebar's Build pictogram or a site chosen in the town hall's
+land office (``choose_land``, land_office.py), or a farm building's "Build on
+Your Farm" (``open_build_mode``), it
 lays a toolbar over the top of the Explore map and shows, under the pointer,
 what the chosen tool would do there:
 
 - **Land**: the plots of the land west of town, the player's outlined, those
   for sale tinted green with their price. From the sidebar a click chooses a
   plot (or drops it again), several may be chosen, each next to owned land or
-  another chosen one, and "Buy" (or Enter) buys them together; from the town
-  hall or the farm a click buys one at once. The first land bought waits for
+  another chosen one, and "Buy" (or Enter) buys them together; from the farm a
+  click buys one at once. The first land bought waits for
   the deed to be signed (``land_deed.py``);
 - **Fence**, **Gate**: the tile edge nearest the pointer, a click lays one there;
 - **Coops**, **Trough**, **Barrel**, **Well**: its footprint centred on the

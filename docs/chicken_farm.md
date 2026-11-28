@@ -29,7 +29,11 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   anywhere, its camera over the land (dragged to look round, `GameMap.camera_focus`): plots are clicked
   to choose them (again to drop one), each next to owned land or another chosen one
   (`Land.why_not_choose`), and **Buy** buys them together (`Farm.buy_plots`, all or none). The town
-  hall's **Farm Land** and a farm building's menu open the same mode buying a plot at a click. The
+  hall's **Farm Land** first opens the land office (`land_office.py`): a rough sketch of the country
+  (water, the town as one blob, the woods; nothing that would give away what is unexplored) with the
+  sites for sale marked on it and a card each; choosing a site opens the mode above over it. So far
+  there is one site, the land west of town (`land_sites`). A farm building's menu opens the mode
+  buying a plot at a click. The
   first land bought waits for a deed to be signed (`land_deed.py`, text in
   `assets/texts/contracts/land_deed.json`; torn up, nothing is bought). The first plot may be any;
   each later one must share a side with owned land and costs `first_price × price_growth^owned`.

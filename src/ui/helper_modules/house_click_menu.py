@@ -451,7 +451,7 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
         options.insert(0, "Donate Money")
 
     if isinstance(house, Town):
-        # The land west of town is bought from the town, and built on (farm_build_mode.py)
+        # The town sells land: its sketch of the sites (land_office.py), then the build mode over one
         options.insert(0, "Farm Land")
         options.insert(0, "General Statistics")
         options.insert(0, "Population Stats")
@@ -660,10 +660,9 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
             return
 
         if option_text == "Farm Land" and isinstance(house, Town):
-            from .farm_build_mode import open_build_mode
-            game_state.info_window = None
-            game_state.active_house_menu = None
-            open_build_mode(game_state)
+            # First the sketch of where the town sells land; a site chosen there opens the build mode (land_office.py)
+            from .land_office import open_land_office
+            open_land_office(game_state)
             return
 
         if option_text == "Population Stats" and isinstance(house, Town):
