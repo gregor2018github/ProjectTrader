@@ -60,8 +60,12 @@ def test_every_structure_is_a_house_on_the_map_and_blocks():
     farm, owner, tmx, on_map = _map_farm()
     on_map.sync(START_DATE)
     farm_houses = [h for h in tmx.houses if getattr(h, "farm_id", None) is not None]
-    assert len(farm_houses) == len(farm.layout.structures)
-    assert all(h.collision_rects for h in farm_houses)
+    # A fence or gate is drawn in pieces of up to two edges: every structure has its house, each edge its box
+    covered = [sid for h in farm_houses for sid in h.farm_ids]
+    assert sorted(covered) == sorted(farm.layout.structures)
+    assert all(on_map.houses[sid] is h for h in farm_houses for sid in h.farm_ids)
+    assert all(len(h.collision_rects) == len(h.farm_ids) for h in farm_houses)
+    assert len(farm_houses) < len(farm.layout.structures)
     assert any("being built" in h.display_name for h in farm_houses)
     later = START_DATE + datetime.timedelta(days=3)
     farm.update(later, owner)
@@ -197,3 +201,82 @@ def test_every_site_of_the_real_map_has_a_few_trees_on_it():
             counts[land.site_of(land.plot_of_tile(min(tiles))).key] += 1
     # Some, not many: a tree for every 18 or so plots
     assert counts == {"west": 4, "wood_edge": 2, "over_river": 3}
+
+
+# -- fences and gates drawn in pieces -------------------------------------------------------
+
+
+def _edge(sid, kind, x, y, way, built=True):
+    from src.sim.farm.layout import Structure
+    return Structure(sid, kind, (x, y), way, built=built)
+
+
+def test_a_run_is_drawn_in_two_tile_pieces_with_a_shorter_one_at_its_end():
+    from src.models.player_farm import edge_chunks
+    run = [_edge(i, "fence", i, 0, "h") for i in range(5)]                 # x 0..4 along y 0
+    down = [_edge(10 + i, "fence", 7, i, "v") for i in range(3)]           # x 7, y 0..2
+    chunks = edge_chunks(run + down)
+    assert [[s.id for s in c] for c in chunks] == [[0, 1], [2, 3], [4], [10, 11], [12]]
+
+
+def test_a_run_breaks_at_a_gate_a_gap_and_at_what_is_still_being_built():
+    from src.models.player_farm import edge_chunks
+    edges = [_edge(0, "fence", 0, 0, "h"), _edge(1, "gate", 1, 0, "h"), _edge(2, "gate", 2, 0, "h"),
+             _edge(3, "gate", 3, 0, "h"), _edge(4, "fence", 4, 0, "h"),
+             _edge(5, "fence", 6, 0, "h"),                                   # after a gap
+             _edge(6, "fence", 7, 0, "h", built=False), _edge(7, "fence", 8, 0, "h", built=False)]
+    assert [[s.id for s in c] for c in edge_chunks(edges)] == [[0], [1, 2], [3], [4], [5], [6, 7]]
+
+
+def _pen_on_map(gates):
+    """A fenced block of tiles (0, 0) to (8, 8) on the tests' land with the gate edges `gates`, all built."""
+    from src.sim.farm.config import GATE
+    config = make_config()
+    owner = Purse(10_000, {"Wood": 1_000})
+    farm = Farm(config, 1, START_DATE)
+    for plot in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        farm.buy_plot(plot, owner)
+    for x in range(8):
+        for y in (0, 8):
+            assert farm.build(GATE if (x, y, "h") in gates else "fence", (x, y), owner, START_DATE, "h").ok
+    for y in range(8):
+        for x in (0, 8):
+            assert farm.build(GATE if (x, y, "v") in gates else "fence", (x, y), owner, START_DATE, "v").ok
+    for s in farm.layout.structures.values():
+        s.built = True
+    farm.layout.changed()
+    tmx = SimpleNamespace(tile_size=32, houses=[], farm_chickens=[])
+    on_map = FarmOnMap(farm, tmx)
+    on_map.sync(START_DATE)
+    return farm, tmx, on_map
+
+
+def test_gates_side_by_side_are_one_double_gate_that_opens_into_the_pen():
+    from src.models.player_farm import FarmGate
+    gates = {(3, 0, "h"), (4, 0, "h"), (2, 8, "h"), (0, 3, "v"), (8, 5, "v"), (8, 6, "v")}
+    farm, tmx, on_map = _pen_on_map(gates)
+    shown = {tuple(sorted(farm.structure(i).edge for i in h.farm_ids)): h
+             for h in tmx.houses if isinstance(h, FarmGate)}
+    assert set(shown) == {((3, 0, "h"), (4, 0, "h")), ((2, 8, "h"),), ((0, 3, "v"),), ((8, 5, "v"), (8, 6, "v"))}
+    top, bottom = shown[((3, 0, "h"), (4, 0, "h"))], shown[((2, 8, "h"),)]
+    assert top.opens == "down" and bottom.opens == "up"          # each into the pen
+    assert len(top.collision_rects) == 2
+    top.toggle()
+    assert top.is_open and top.collision_rects == []
+    assert top.image is top.open_image and top.image.get_width() == 3 * 32
+    # Down the picture: the right side's leaf swings west into the pen, its picture the east one mirrored
+    left, right = shown[((0, 3, "v"),)], shown[((8, 5, "v"), (8, 6, "v"))]
+    assert left.x == 0 - 32 and right.x == 8 * 32 - (right.image.get_width() - 1 - 32)
+    # Open it sorts by its hinge post, shut by the foot of its last post
+    assert right.y_sort == 7 * 32 + 2
+    right.toggle()
+    assert right.y_sort == 5 * 32 + 2
+
+
+def test_every_painted_piece_and_gate_is_there():
+    import os
+    from src.models.player_farm_pictures import HOUSES, fence_picture, gate_picture
+    names = [fence_picture(w, n) for w in "hv" for n in (1, 2)]
+    names += [gate_picture("h", n, s) for n in (1, 2) for s in ("closed", "open_down", "open_up")]
+    names += [gate_picture("v", n, s) for n in (1, 2) for s in ("closed", "open")]
+    assert all(os.path.exists(os.path.join(HOUSES, name)) for name in names)

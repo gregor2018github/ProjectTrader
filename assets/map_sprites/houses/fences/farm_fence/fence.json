@@ -1,15 +1,17 @@
 {
  "title": "Farm fence",
  "material": "wood",
- "description": "the player's chicken farm fence, one tile at a time: the chicken pen's weak wooden fence look, painted by wood_fence_painter.py",
- "posts_every": 1,
+ "description": "the player's chicken farm fence: the chicken pen's weak wooden fence look, pieces of 1 and 2 tiles with a post at each end, and its gates, painted by farm_fence_painter.py",
+ "posts_every": 2,
  "height": 2,
  "lengths": {
-  "h": [1],
-  "v": [1]
+  "h": [1, 2],
+  "v": [1, 2]
  },
  "plan": [
-  ["h", 1, 0, 0],
-  ["v", 1, 0, 0]
+  ["h", 2, 0, 0],
+  ["h", 1, 2, 0],
+  ["v", 2, 0, 0],
+  ["v", 1, 0, 2]
  ]
 }

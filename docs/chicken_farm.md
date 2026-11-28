@@ -53,7 +53,7 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   and the merchant rank but not as a building, its own "Land" line under Property in the expenses,
   `Depot.land_history` in the property chart, and "Land plots bought" / "Spent on land" in the
   statistics; a save from before has its plots' records filled in on loading (`Depot.sync_land`).
-- **Building** (build mode, keys 1–0): fences and gates go on tile edges, one tile at a time, where
+- **Building** (build mode, keys 1–0): fences and gates go on tile edges, one tile at a time (drawn joined, see below), where
   either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
   the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and
   says why on its bar. Coops and troughs only go inside a pen; the barrel or well anywhere owned. Each
@@ -177,17 +177,24 @@ numbers would then want lowering again: hens laying less, or feed dearer.
 |---|---|---|
 | Water barrel | drawn by code | `player_farm_pictures.barrel_picture` |
 | Well | drawn by code | `well_picture` |
-| Farm gate, shut and open (across and down) | the fence piece in lighter wood / with its rails cut out | `gate_pictures` |
 | Anything being built | its picture faded with scaffold poles | `under_construction` |
-| One-tile fence piece down the picture | the painter's post plus a rail strip borrowed from `chicken_fence_v6` | `vertical_piece` |
 | Rooster | a hen drawn 10 % bigger | `FarmHenView.adult_size` |
 | Plot borders, pens, ghosts | lines and tints in the build mode only | `farm_build_mode.py` |
 | Hired herder on the map | not drawn: he works unseen | — |
 
 The coops use `House_56` (small), `House_58` (medium) and `House_57` (large), each scaled to its
 footprint; their hen ladders' points are estimated for `House_56` and `House_57`
-(`COOP_SPRITES`). The fence pieces are `assets/map_sprites/houses/fences/farm_fence/`
-(`wood_fence_painter.py farm_fence`, the chicken pen's look).
+(`COOP_SPRITES`). The fence and its gates are painted by code in the chicken pen's look
+(`build_tools/Sprite_Manager/farm_fence_painter.py --preview out.png` / `--write`): pieces of 1 and 2
+tiles across and down the picture with a post at each end (`fences/farm_fence/farm_fence_<h|v><n>.png`),
+and gates of 1 and 2 tiles between stouter, taller gateposts with an iron band
+(`gates/farm_gate_<h|v><n>_<state>.png`: across one leaf or two, shut and open towards the viewer or
+away at 65°; down the picture one leaf hinged on the top post, a band shut and swung east open, the
+game mirroring it to swing west). The game draws each straight run of edges in 2-tile pieces from its
+top or left end, the last one shorter (`edge_chunks`); a run breaks at a gate, a gap or what is still
+being built, and two gate edges side by side are one double gate. A gate opens into the pen beside it
+(`FarmOnMap._gate_opens`), sorted by its last post's foot shut and its hinge post's open
+(`FarmGate`).
 
 ## Known limitations
 

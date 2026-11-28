@@ -2,13 +2,13 @@
 
 What has a sprite uses it: the coops (``House_56`` small, ``House_58`` medium,
 ``House_57`` large, each scaled to its footprint), the troughs (``troughs/``,
-grain, water, bread, herbs, fish and meat), the fence (``fences/farm_fence/``, one tile a piece, painted
-by ``wood_fence_painter.py farm_fence``). What has none yet is drawn here and
-listed in ``docs/chicken_farm.md`` for the artist:
+grain, water, bread, herbs, fish and meat), the fence and its gates
+(``fences/farm_fence/farm_fence_<h|v><1|2>.png``, ``gates/farm_gate_<h|v><1|2>_<state>.png``: pieces of
+1 and 2 tiles with a post at each end, gates of 1 and 2 tiles between gateposts, painted by
+``build_tools/Sprite_Manager/farm_fence_painter.py``; ``fence_picture``, ``gate_picture``). What has none
+yet is drawn here and listed in ``docs/chicken_farm.md`` for the artist:
 
 - ``water_barrel`` and ``well`` (``barrel_picture``, ``well_picture``);
-- the farm gate, shut and open (``gate_pictures``: the fence piece in fresher
-  wood, and the same with its rails taken out);
 - a trough of a food with no picture of its own (``tinted_feed``: the grain
   picture tinted by ``FOOD_TINTS``; Bread, Herbs, Fish and Meat have theirs,
   painted by ``trough_painter.py``, so this is only a fallback);
@@ -22,19 +22,26 @@ from typing import Dict, Optional, Tuple
 import pygame
 
 HOUSES = os.path.join("assets", "map_sprites", "houses")
-FENCE_H = "fences/farm_fence/farm_fence_h1.png"
-FENCE_V = "fences/farm_fence/farm_fence_v1.png"
 TROUGH_EMPTY = "troughs/trough_empty.png"
-#: The chicken pen's long piece down the picture, whose rail is borrowed for the farm's one-tile piece
-#: (the painter's one-tile piece shows only its post): the strip of rail between two of its posts
-RAIL_SOURCE = "fences/chicken_fence/chicken_fence_v6.png"
-RAIL_STRIP = pygame.Rect(29, 56, 10, 24)
+#: The longest fence piece and gate painted, in tiles: a run is drawn in pieces of this, a shorter one at its end
+PIECE_TILES = (2, 1)
+#: Where the first post's foot stands in each kind of picture, px (x of its middle, y of its foot): a piece
+#: across (its left post) or down the picture (its top post), a gate across or down the picture
+FENCE_H_POST = (16, 48)
+FENCE_V_POST = (32, 48)
+GATE_H_POST = (16, 64)
+GATE_V_POST = (32, 64)
 
-#: Where a fence piece's first post stands in its picture, px: (x of its middle, y of its foot). A piece
-#: across has a post at each end, one tile apart; a piece down the picture shows only its top post (the
-#: rails run behind the posts), its bottom one being the next piece's
-FENCE_H_POST = (16, 49)
-FENCE_V_POST = (32, 56)
+
+def fence_picture(way: str, tiles: int) -> str:
+    """A fence piece's file in houses/: across ("h") or down the picture ("v"), 1 or 2 tiles long."""
+    return f"fences/farm_fence/farm_fence_{way}{tiles}.png"
+
+
+def gate_picture(way: str, tiles: int, state: str) -> str:
+    """A gate's file in houses/: across, state "closed", "open_down" or "open_up"; down the picture,
+    "closed" or "open" (swung east; mirrored for west)."""
+    return f"gates/farm_gate_{way}{tiles}_{state}.png"
 
 #: How much of a picture shows while it is being built
 CONSTRUCTION_ALPHA = 110
@@ -71,22 +78,6 @@ def load(file_name: str) -> Optional[pygame.Surface]:
     return image.convert_alpha() if pygame.display.get_surface() is not None else image
 
 
-def vertical_piece(post: pygame.Surface, rail_source: Optional[pygame.Surface], foot_y: int,
-                   tile: int) -> pygame.Surface:
-    """A one-tile piece down the picture: its post, and the rail running down from it to the next corner."""
-    piece = post.copy()
-    if rail_source is None:
-        return piece
-    strip = rail_source.subsurface(RAIL_STRIP)
-    rail = pygame.Surface((strip.get_width(), tile), pygame.SRCALPHA)
-    for y in range(0, tile, strip.get_height()):
-        rail.blit(strip, (0, y))
-    x = post.get_bounding_rect().centerx - strip.get_width() // 2
-    piece.blit(rail, (x, foot_y - 2))
-    piece.blit(post, (0, 0))
-    return piece
-
-
 def barrel_picture(tile: int) -> pygame.Surface:
     """A rain barrel standing on a tile: staves, two iron hoops, water at the top."""
     w, h = tile, int(tile * 1.4)
@@ -120,16 +111,6 @@ def well_picture(tile: int) -> pygame.Surface:
     pygame.draw.line(surface, (70, 50, 30), (w // 2, 12), (w // 2, ring.top - 10))
     pygame.draw.rect(surface, (110, 80, 50), (w // 2 - 4, ring.top - 12, 8, 7))
     return surface
-
-
-def gate_pictures(fence: pygame.Surface, gap: pygame.Rect) -> Tuple[pygame.Surface, pygame.Surface]:
-    """(shut, open) of a one-tile gate from a fence piece: shut in fresher wood, open with the rails in
-    `gap` (between its posts, picture pixels) taken out."""
-    shut = fence.copy()
-    shut.fill((40, 30, 10, 0), special_flags=pygame.BLEND_RGBA_ADD)
-    opened = fence.copy()
-    opened.fill((0, 0, 0, 0), gap)
-    return shut, opened
 
 
 def tinted_feed(picture: pygame.Surface, good: str) -> pygame.Surface:

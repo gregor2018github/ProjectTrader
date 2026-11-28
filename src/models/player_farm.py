@@ -33,11 +33,11 @@ from ..sim.farm.troughs import WATER
 from .chicken_coop import KEEP_CLEAR_PX, Coop
 from .chickens import ADULT_KG, CHICK_SIZE, HATCHLING_SHARE, ChickenLook, observation
 from .figurines.animals.chicken import Chicken
-from .gate import Gate
+from .gate import OPEN_DOWN_SORT, Gate
 from .house import House
 from .player_farm_pictures import (
-    COOP_SPRITES, FENCE_H, FENCE_H_POST, FENCE_V, FENCE_V_POST, RAIL_SOURCE, TROUGH_EMPTY, barrel_picture,
-    gate_pictures, load, tinted_feed, under_construction, vertical_piece, well_picture,
+    COOP_SPRITES, FENCE_H_POST, FENCE_V_POST, GATE_H_POST, GATE_V_POST, PIECE_TILES, TROUGH_EMPTY,
+    barrel_picture, fence_picture, gate_picture, load, tinted_feed, under_construction, well_picture,
 )
 from .trough import Trough
 
@@ -187,6 +187,55 @@ class FarmPiece(House):
         return self.sort_y
 
 
+class FarmGate(Gate):
+    """A gate of the farm, one or two edges wide: drawn in order by its foot line while shut, and open by
+    ``open_sort`` (a gate down the picture by its hinge post's foot, so whoever walks through the gap is
+    drawn over the leaf swung open beside it)."""
+
+    def __init__(self, *args, sort_y: float = 0.0, open_sort: Optional[float] = None, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.sort_y = sort_y
+        self.open_sort = sort_y if open_sort is None else open_sort
+
+    @property
+    def y_sort(self) -> float:
+        if not self.is_open:
+            return self.sort_y
+        return self.open_sort + (OPEN_DOWN_SORT if self.opens == "down" else 0)
+
+
+def edge_chunks(structures) -> List[List[Structure]]:
+    """The fences and gates as they are drawn: every straight run of edges of one kind, all built or all
+    being built, in pieces of the longest painted length (PIECE_TILES) from its top or left end, the last
+    one shorter where the run does not divide. Each chunk is a list of structures in order along the run."""
+    lines: Dict[Tuple[str, int], List[Structure]] = {}
+    for s in structures:
+        if s.is_edge:
+            x, y, way = s.edge
+            lines.setdefault((way, y if way == "h" else x), []).append(s)
+    chunks: List[List[Structure]] = []
+    for (way, _), edges in sorted(lines.items()):
+        along = (lambda s: s.tile[0]) if way == "h" else (lambda s: s.tile[1])
+        edges.sort(key=along)
+        run: List[Structure] = []
+        for s in edges + [None]:
+            if run and s is not None and along(s) == along(run[-1]) + 1 and s.kind == run[0].kind \
+                    and s.built == run[0].built:
+                run.append(s)
+                continue
+            while run:
+                size = next(n for n in PIECE_TILES if n <= len(run))
+                chunks.append(run[:size])
+                run = run[size:]
+            if s is not None:
+                run = [s]
+    return chunks
+
+
+def _mirrored(picture: Optional[pygame.Surface], flip: bool) -> Optional[pygame.Surface]:
+    return pygame.transform.flip(picture, True, False) if picture is not None and flip else picture
+
+
 def tree_tiles(trees, land, tile: int) -> Set[Tuple[int, int]]:
     """The tiles of the land for sale that trees' trunks (their collision boxes) stand on: nothing may be
     built on them or fenced along them (``Farm.set_trees``)."""
@@ -266,14 +315,20 @@ class FarmOnMap:
                 self._gates_open[sid] = house.is_open
         self.tmx.houses = [h for h in self.tmx.houses if getattr(h, "farm_id", None) is None]
         self.houses = {}
-        for structure in sorted(self.farm.layout.structures.values(), key=lambda s: s.id):
-            house = self._make(structure, now)
+        structures = sorted(self.farm.layout.structures.values(), key=lambda s: s.id)
+        # A fence or gate is drawn in pieces of up to two edges, one house standing for each edge it covers
+        groups = [[s] for s in structures if not s.is_edge] + edge_chunks(structures)
+        for group in groups:
+            first = group[0]
+            house = self._edge_chunk(group, now) if first.is_edge else self._make(first, now)
             if house is None:
                 continue
-            house.farm_id = structure.id
-            house.display_name = self.farm.config.structure(structure.kind).name + (
-                "" if structure.built else " (being built)")
-            self.houses[structure.id] = house
+            house.farm_id = first.id
+            house.farm_ids = [s.id for s in group]
+            house.display_name = self.farm.config.structure(first.kind).name + (
+                "" if first.built else " (being built)")
+            for s in group:
+                self.houses[s.id] = house
             self.tmx.houses.append(house)
         self._gates_open = {sid: v for sid, v in self._gates_open.items() if sid in self.houses}
         self._chicken_signature = None
@@ -284,8 +339,6 @@ class FarmOnMap:
         return self._pictures[key]
 
     def _make(self, structure: Structure, now: datetime.datetime) -> Optional[House]:
-        if structure.is_edge:
-            return self._edge(structure, now)
         kind = structure.kind
         definition = self.farm.config.structure(kind)
         width, height = definition.footprint
@@ -321,44 +374,73 @@ class FarmOnMap:
             house.scaled_image_cache = {}
         return house
 
-    def _edge(self, structure: Structure, now: datetime.datetime) -> Optional[House]:
-        x, y, way = structure.edge
+    def _gate_opens(self, edge) -> str:
+        """Which way a gate's leaves swing, into the pen: "down" or "up" across, "east" or "west" down the
+        picture (a gate with no pen either side swings down or east)."""
+        x, y, way = edge
+        pens = self.farm.layout.pens(built_only=False)
+        if way == "h":
+            return "up" if pens.pen_at((x, y)) is None and pens.pen_at((x, y - 1)) is not None else "down"
+        return "west" if pens.pen_at((x, y)) is None and pens.pen_at((x - 1, y)) is not None else "east"
+
+    def _edge_chunk(self, group: List[Structure], now: datetime.datetime) -> Optional[House]:
+        """A piece of fence or a gate, one or two edges long, from its painted picture."""
+        first = group[0]
+        x, y, way = first.edge
+        n = len(group)
         horizontal = way == "h"
-        file_name = FENCE_H if horizontal else FENCE_V
-        piece = self._picture(file_name, lambda: load(file_name) if horizontal else vertical_piece(
-            load(file_name), load(RAIL_SOURCE), FENCE_V_POST[1], self.tile))
-        if piece is None:
-            return None
-        post_x, foot_y = FENCE_H_POST if horizontal else FENCE_V_POST
-        corner_x, corner_y = x * self.tile, y * self.tile          # the edge's top or left end
-        left, top = corner_x - post_x, corner_y + 2 - foot_y
-        sort_y = corner_y + 2 if horizontal else corner_y + self.tile
-        bottom = top + piece.get_height()
-        name = f"fence_farm_{structure.id}"
-        if horizontal:
-            collision = pygame.Rect(corner_x, corner_y - 3, self.tile, 6)
-        else:
-            collision = pygame.Rect(corner_x - 3, y * self.tile, 6, self.tile)
-        if structure.kind == GATE and structure.built:
-            house = Gate(left, bottom, file_name, 1, 1, 1, 1, self.tile, name=f"Farm_gate_{structure.id}",
-                         house_class="Gate", sort_up_pixel=bottom - sort_y)
-            gap = (pygame.Rect(post_x + 4, 0, self.tile - 8, piece.get_height()) if horizontal
-                   else pygame.Rect(0, foot_y + 4, piece.get_width(), self.tile - 8))
-            shut, opened = self._picture(f"gate_{way}", lambda: gate_pictures(piece, gap))
-            house.closed_image, house.image = shut, shut
-            house.open_image = opened
+        tile = self.tile
+        corner_x, corner_y = x * tile, y * tile              # the top or left end of the piece
+        foot_y = corner_y + 2                                # posts stand just below their edge line
+        end_y = corner_y + (0 if horizontal else n * tile) + 2
+        collisions = [pygame.Rect(s.edge[0] * tile, s.edge[1] * tile - 3, tile, 6) if horizontal
+                      else pygame.Rect(s.edge[0] * tile - 3, s.edge[1] * tile, 6, tile) for s in group]
+        if first.kind == GATE and first.built:
+            opens = self._gate_opens(first.edge)
+            west = opens == "west"
+            if horizontal:
+                shut_name = gate_picture(way, n, "closed")
+                open_name = gate_picture(way, n, "open_down" if opens == "down" else "open_up")
+            else:
+                shut_name, open_name = gate_picture(way, n, "closed"), gate_picture(way, n, "open")
+            shut = self._picture(f"{shut_name}|{west}", lambda: _mirrored(load(shut_name), west))
+            opened = self._picture(f"{open_name}|{west}", lambda: _mirrored(load(open_name), west))
+            if shut is None or opened is None:
+                return None
+            post_x, post_y = GATE_H_POST if horizontal else GATE_V_POST
+            if west:
+                post_x = shut.get_width() - 1 - post_x
+            left, top = corner_x - post_x, foot_y - post_y
+            bottom = top + shut.get_height()
+            house = FarmGate(left, bottom, shut_name, 1, 1, 1, 1, tile, name=f"Farm_gate_{first.id}",
+                             house_class="Gate", opens="down" if opens == "down" else "up",
+                             sort_y=end_y, open_sort=foot_y)
+            house.x, house.y = left, bottom
+            house.closed_image, house.image, house.open_image = shut, shut, opened
+            house.source_image = house._closed_source = house._open_source = None
             house._closed_cache, house._open_cache = {}, {}
             house.scaled_image_cache = house._closed_cache
-            house.collision_rect = collision
-            house.collision_rects = [collision]
-            house._blocking = [collision]
-            house.set_open(self._gates_open.get(structure.id, False))
+            house.collision_rect = collisions[0].unionall(collisions[1:])
+            house.collision_rects = list(collisions)
+            house._blocking = list(collisions)
+            house.set_open(any(self._gates_open.get(s.id, False) for s in group))
             return house
-        house = FarmPiece(left, bottom, file_name, 1, 1, 1, 1, self.tile, name=name, sort_y=sort_y)
-        house.collision_rect = collision
-        house.collision_rects = [collision]
-        if not structure.built and house.image is not None:
-            house.image = under_construction(house.image, structure.progress(now))
+        # A fence (or a gate still being built, shown as its fence going up)
+        file_name = fence_picture(way, n)
+        piece = self._picture(file_name, lambda: load(file_name))
+        if piece is None:
+            return None
+        post_x, post_y = FENCE_H_POST if horizontal else FENCE_V_POST
+        left, top = corner_x - post_x, foot_y - post_y
+        bottom = top + piece.get_height()
+        house = FarmPiece(left, bottom, file_name, 1, 1, 1, 1, tile, name=f"fence_farm_{first.id}",
+                          sort_y=end_y)
+        house.collision_rect = collisions[0].unionall(collisions[1:])
+        house.collision_rects = list(collisions)
+        if not first.built:
+            progress = min(s.progress(now) for s in group)
+            house.image = under_construction(piece, progress)
+            house.source_image = None
             house.scaled_image_cache = {}
         return house
 
