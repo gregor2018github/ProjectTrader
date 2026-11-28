@@ -6,7 +6,7 @@ not seen: the water (the bay and the rivers) as a wash with its shore inked,
 the town as one hatched blob with no building in it, the woods as a faint
 wash, and only the words "The Town", "The River" and "The Bay". On it are
 the sites the town sells land on (``land_sites``: the land west of town, the
-meadow by the wood below it and the land across the river), numbered, with the plots the player owns there gilded, and the
+meadow south of town and the land across the river), numbered, with the plots the player owns there gilded, and the
 player's place as a red dot. On the right is a card per site: how many plots
 are for sale, what the next costs, how many are the player's. Choosing a site,
 on the sketch or its card's button, closes the sheet and opens the build mode
@@ -117,7 +117,7 @@ class LandSite:
 
 
 def land_sites(game) -> List[LandSite]:
-    """The sites with land for sale, numbered in the farm data file's order (land west of town, by the wood,
+    """The sites with land for sale, numbered in the farm data file's order (land west of town, south of town,
     across the river)."""
     farm = getattr(game, "farm", None)
     if farm is None:

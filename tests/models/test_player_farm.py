@@ -200,7 +200,7 @@ def test_every_site_of_the_real_map_has_a_few_trees_on_it():
         if tiles:
             counts[land.site_of(land.plot_of_tile(min(tiles))).key] += 1
     # Some, not many: a tree for every 18 or so plots
-    assert counts == {"west": 4, "wood_edge": 2, "over_river": 3}
+    assert counts == {"west": 4, "south": 4, "over_river": 3}
 
 
 # -- fences and gates drawn in pieces -------------------------------------------------------

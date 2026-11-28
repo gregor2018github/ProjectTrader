@@ -169,8 +169,8 @@ def test_sites_must_lie_on_the_lattice_apart_and_be_named_once(site, words):
 def test_the_game_sells_land_west_of_town_by_the_wood_and_across_the_river():
     from src.sim.farm.config import load_config
     land = Land(load_config().land)
-    assert [s.key for s in land.sites] == ["west", "wood_edge", "over_river"]
-    assert land.grid_rect_tiles(land.site("wood_edge")) == (43, 126, 18, 12)
+    assert [s.key for s in land.sites] == ["west", "south", "over_river"]
+    assert land.grid_rect_tiles(land.site("south")) == (100, 216, 42, 21)
     assert land.grid_rect_tiles(land.site("over_river")) == (241, 120, 24, 21)
     assert all(s.name and s.about for s in land.sites)
 

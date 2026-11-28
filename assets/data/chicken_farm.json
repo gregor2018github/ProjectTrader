@@ -13,8 +13,8 @@
     "first_price": 4,
     "price_growth": 1.1,
     "more_sites": [
-      {"key": "wood_edge", "name": "Meadow by the Wood", "origin_tile": [43, 126], "columns": 6, "rows": 4,
-       "about": "Grass at the wood's edge, below the land west of town."},
+      {"key": "south", "name": "Meadow South of Town", "origin_tile": [100, 216], "columns": 14, "rows": 7,
+       "about": "Wide grass below the town, between the south road and the birch wood."},
       {"key": "over_river", "name": "Land Across the River", "origin_tile": [241, 120], "columns": 8, "rows": 7,
        "about": "Open pasture over the river, south of the east road."}
     ]

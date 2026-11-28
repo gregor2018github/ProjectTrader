@@ -3,8 +3,8 @@
 The land is a lattice of plots, each ``plot_tiles`` square, from ``origin_tile``
 (map tiles); a plot is its (column, row) on it. The town sells it in sites
 (``LandConfig.sites``), rectangles of plots apart from one another: the land
-west of town (plots (0, 0) to (columns - 1, rows - 1)), the meadow by the wood
-below it and the land across the river. The player owns none at first. In
+west of town (plots (0, 0) to (columns - 1, rows - 1)), the meadow south
+of town and the land across the river. The player owns none at first. In
 each site the first plot may be any of its own; every later one there must
 touch the land owned in that site along a side (not only a corner). Each plot
 costs more than the last, wherever it lies: ``first_price * price_growth **

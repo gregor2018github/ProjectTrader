@@ -26,13 +26,13 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
 - **Land.** Plots of 3 × 3 tiles on one lattice from tile (40, 96), sold in three sites
   (`LandConfig.sites`, the data file's first site and its `more_sites`): **Land West of Town**,
   8 × 9 plots from (40, 96) on the empty grass west of the market (no trees, buildings, water or
-  doors on it or within two tiles; the market is about 40 tiles east); **Meadow by the Wood**,
-  6 × 4 plots from (43, 126), below it with a plot's width of grass between, kept clear of the lone
-  trees and the wood's edge; and **Land Across the River**, 8 × 7 plots from (241, 120), east of the
+  doors on it or within two tiles; the market is about 40 tiles east); **Meadow South of Town**,
+  14 × 7 plots from (100, 216), the wide grass below the town between the south road and the
+  birch wood; and **Land Across the River**, 8 × 7 plots from (241, 120), east of the
   river south of the east road. The farm does not know the map's trees, water or roads, so a new
   site must be drawn on open grass; the config refuses one off the lattice, overlapping or touching
   another. In each site the first plot may be any of its own and later ones must border the land
-  owned there. A few trees stand on every site (four on the west land, two by the wood, three
+  owned there. A few trees stand on every site (four on the west land, four on the south meadow, three
   across the river), so the plots are not all alike: the tiles under their trunks (`Farm.trees`,
   from the map's trees by `FarmOnMap`, not saved) take no building and no fence along them; the price grows with every plot owned, wherever. The sidebar's **Build** pictogram
   (hammer and saw) opens the build mode from anywhere, its camera over the site the player owns land
