@@ -57,7 +57,8 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
   the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and
   says why on its bar. Coops and troughs only go inside a pen; the barrel or well anywhere owned. Each
-  costs coin plus Wood from the stock and stands after its build time, drawn faded in scaffolding
+  costs at least a coin (the config refuses less) plus Wood from the stock, and the large coop and the
+  well, built partly of masonry, Stone too (`StructureDef.stone`, `materials()`), and stands after its build time, drawn faded in scaffolding
   until then. Something being built can be called off for a full refund; nothing can be built where
   the player stands, and no fence can come down while it would let chickens out.
 - **Chickens.** The farmer sells hens and roosters into a crate (6 at most). Standing in their own
@@ -116,9 +117,9 @@ else is priced against that:
 | What | Price | Why |
 |---|---|---|
 | Plot (3 × 3 tiles) | 4, ×1.1 each | a 4-plot farm about 19 coins |
-| Fence / gate | 1 Wood / 1 coin + 2 Wood | a 6 × 6 pen about 26 Wood |
-| Coop small / medium / large | 2+3W / 5+7W / 9+12W; 8 / 25 / 50 places | about 0.5 coin a place |
-| Trough, barrel, well | 1+1W, 1+2W, 8+4W | the well never runs dry; the barrel holds 6 buckets and refills with rain and 4 a day |
+| Fence / gate | 1 coin + 1 Wood / 1 coin + 2 Wood | a 6 × 6 pen about 26 Wood |
+| Coop small / medium / large | 2+3W / 5+7W / 9+12W+6 Stone; 8 / 25 / 50 places | about 0.5 coin a place |
+| Trough, barrel, well | 1+1W, 1+2W, 8+4W+8 Stone | the well never runs dry; the barrel holds 6 buckets and refills with rain and 4 a day |
 | Hen / rooster | 1 / 1.5 | under a year's eggs |
 | Herder | 0.3 a day | pays from about 20 hens |
 | Wheat / Flour / Bread | 100 / 110 / 130 hen-days a unit | Bread is the cheapest per day, but lays 85 % |

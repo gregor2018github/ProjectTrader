@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 import pygame
 
 from ...sim.farm.config import EDGE_KINDS
+from ...sim.farm.farm import describe_materials
 from ...sim.farm.land import Plot
 from ...sim.farm.layout import Edge
 from .land_deed import describe_plots, needs_deed, open_land_deed
@@ -548,10 +549,11 @@ class FarmBuildMode:
             return f"Buy this plot for {farm.land.price():.0f} coins."
         if what == DEMOLISH:
             return "Take this down (something still being built is paid back)."
-        coin, wood = farm.cost(what)
+        coin, materials = farm.cost(what)
         definition = farm.config.structure(what)
         extra = f", room for {definition.capacity} chickens" if definition.capacity else ""
-        return f"{definition.name}: {coin:g} coin + {wood} Wood, {definition.build_hours:g} hours to build{extra}."
+        price = " + ".join([f"{coin:g} coin"] + ([describe_materials(materials)] if materials else []))
+        return f"{definition.name}: {price}, {definition.build_hours:g} hours to build{extra}."
 
     def _draw_bar(self, screen, view, game) -> None:
         font = game.small_font if hasattr(game, "small_font") else game.font
@@ -582,7 +584,7 @@ class FarmBuildMode:
         status = self.message or "Escape or right-click to stop building; drag the map to look around."
         if problems:
             status += "   |   " + problems[0]
-        status += f"   |   Coins {game.depot.money:.0f}, Wood {game.farm_owner.holds('Wood')}"
+        status += f"   |   Coins {game.depot.money:.0f}, Wood {game.farm_owner.holds('Wood')}, Stone {game.farm_owner.holds('Stone')}"
         width = status_right - (bar.x + 8) - 8
         while status and font.size(status)[0] > width:
             status = status[:-2].rstrip() + "…"

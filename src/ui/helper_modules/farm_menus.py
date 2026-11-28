@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from ...sim.farm.birds import HEN, ROOSTER
 from ...sim.farm.config import COOPS, TROUGH, WATER_BARREL, WATER_SOURCES
+from ...sim.farm.farm import describe_materials
 from ..transaction_feedback import on_goods_received, on_money_received, on_money_spent
 
 if TYPE_CHECKING:
@@ -55,8 +56,8 @@ def _foods_held(game) -> List[str]:
 
 
 def _cost_words(game, kind: str) -> str:
-    coin, wood = game.farm.cost(kind)
-    parts = ([f"{coin:g} coin"] if coin else []) + ([f"{wood} Wood"] if wood else [])
+    coin, materials = game.farm.cost(kind)
+    parts = ([f"{coin:g} coin"] if coin else []) + ([describe_materials(materials)] if materials else [])
     return " + ".join(parts) or "free"
 
 

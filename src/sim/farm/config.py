@@ -72,6 +72,11 @@ class StructureDef:
     buckets: int = 0                        # a barrel's water, in buckets (a well's is endless)
     refill_per_day: float = 0.0             # buckets a barrel gets back a day
     rain_fill_per_hour: float = 0.0         # ...and buckets an hour at full rain
+    stone: int = 0                          # Stone it takes besides its wood (the big coop's and the well's masonry)
+
+    def materials(self) -> Dict[str, int]:
+        """The goods it is built of, by name, leaving out any it needs none of."""
+        return {good: amount for good, amount in (("Wood", self.wood), ("Stone", self.stone)) if amount}
 
     @property
     def is_coop(self) -> bool:
@@ -298,7 +303,10 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
             int(_positive(_need(raw, "wood", where), where + ".wood", True)),
             _positive(_need(raw, "build_hours", where), where + ".build_hours"),
             footprint, int(raw.get("capacity", 0)), int(raw.get("buckets", 0)),
-            float(raw.get("refill_per_day", 0.0)), float(raw.get("rain_fill_per_hour", 0.0)))
+            float(raw.get("refill_per_day", 0.0)), float(raw.get("rain_fill_per_hour", 0.0)),
+            int(_positive(raw.get("stone", 0), where + ".stone", True)))
+        if structures[kind].coin < 1:
+            raise FarmConfigError(f"{where}.coin: nothing is built for less than 1 coin")
     for kind in (FENCE, GATE, TROUGH, WATER_BARREL, WELL, *COOPS):
         if kind not in structures:
             raise FarmConfigError(f"structures: missing {kind!r}")

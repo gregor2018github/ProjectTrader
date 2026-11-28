@@ -28,7 +28,7 @@ def display():
 
 def built_farm():
     """Two plots side by side (8 x 4 tiles from tile 0, 0), a pen fenced round the first with a coop in it."""
-    owner = Purse(10_000, {"Wood": 500, "Wheat": 50})
+    owner = Purse(10_000, {"Wood": 500, "Stone": 100, "Wheat": 50})
     farm = Farm(make_config(), 1, START_DATE)
     for plot in ((0, 0), (1, 0)):
         assert farm.buy_plot(plot, owner).ok

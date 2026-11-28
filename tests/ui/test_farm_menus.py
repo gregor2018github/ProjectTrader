@@ -22,7 +22,7 @@ def display():
 
 def _game():
     config = make_config()
-    owner = Purse(1_000, {"Wood": 200, "Wheat": 5})
+    owner = Purse(1_000, {"Wood": 200, "Stone": 50, "Wheat": 5})
     farm = Farm(config, 1, START_DATE)
     for plot in ((0, 0), (1, 0)):
         farm.buy_plot(plot, owner)

@@ -124,6 +124,9 @@ def build_farm(farm: Farm, owner: MarketOwner, strategy: Strategy, now: datetime
     wood = 4 * size + 2 + sum(config.structure(k).wood for k in (strategy.coop, "water_barrel")) \
         + strategy.troughs * config.structure("trough").wood
     owner.buy("Wood", wood)
+    stone = config.structure(strategy.coop).stone + config.structure("water_barrel").stone
+    if stone:
+        owner.buy("Stone", stone)
     for i in range(size):
         assert farm.build("gate" if i == 1 else "fence", (x0 + i, y0), owner, now, "h").ok
         assert farm.build("fence", (x0 + i, y0 + size), owner, now, "h").ok

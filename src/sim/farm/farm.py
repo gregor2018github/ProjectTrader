@@ -51,7 +51,6 @@ from .troughs import WATER, TroughContents, diet_of, share_out, units_to_fill
 FARM_VERSION = 1
 HOUR = datetime.timedelta(hours=1)
 EGGS_GOOD = "Eggs"
-WOOD_GOOD = "Wood"
 
 #: The books' categories (what the owner's ledger is told too)
 LAND = "Farm Land"
@@ -68,6 +67,11 @@ STAT_KEYS = ("eggs_laid", "eggs_collected", "eggs_spoiled", "eggs_lost", "eggs_r
 
 def _plots(count: int) -> str:
     return "plot" if count == 1 else f"{count} plots"
+
+
+def describe_materials(materials: Dict[str, int]) -> str:
+    """"3 Wood + 6 Stone": what a structure is built of, for the player."""
+    return " + ".join(f"{amount} {good}" for good, amount in materials.items())
 
 
 @dataclass
@@ -233,9 +237,10 @@ class Farm:
 
     # -- building ----------------------------------------------------------------------
 
-    def cost(self, kind: str) -> Tuple[float, int]:
+    def cost(self, kind: str) -> Tuple[float, Dict[str, int]]:
+        """What a structure costs: coin, and the goods it is built of (Wood, and Stone for masonry)."""
         definition = self.config.structure(kind)
-        return definition.coin, definition.wood
+        return definition.coin, definition.materials()
 
     def set_trees(self, tiles: Iterable[Tile]) -> None:
         """The tiles trees' trunks stand on, which nothing may be built on or fenced along (the game reads
@@ -257,16 +262,19 @@ class Farm:
         why = self.why_not_build(kind, tile, way)
         if why:
             return Outcome(False, why)
-        coin, wood = self.cost(kind)
+        coin, materials = self.cost(kind)
         name = self.config.structure(kind).name
         if owner.money + 1e-9 < coin:
             return Outcome(False, f"A {name} costs {coin:.0f} coins; you have {owner.money:.0f}.")
-        if owner.holds(WOOD_GOOD) < wood:
-            return Outcome(False, f"A {name} takes {wood} Wood; you hold {owner.holds(WOOD_GOOD)}. Buy some at the market.")
-        if wood and not owner.take_goods({WOOD_GOOD: wood}):
-            return Outcome(False, f"A {name} takes {wood} Wood.")
+        for good, amount in materials.items():
+            if owner.holds(good) < amount:
+                return Outcome(False, f"A {name} takes {amount} {good}; you hold {owner.holds(good)}. "
+                                      "Buy some at the market.")
+        if materials and not owner.take_goods(materials):
+            return Outcome(False, f"A {name} takes {describe_materials(materials)}.")
         if not self._pay(owner, coin, BUILDING):
-            owner.receive_goods(WOOD_GOOD, wood)
+            for good, amount in materials.items():
+                owner.receive_goods(good, amount)
             return Outcome(False, f"A {name} costs {coin:.0f} coins.")
         structure = self.layout.add(kind, tile, way if kind in EDGE_KINDS else "", now)
         hours = self.config.structure(kind).build_hours
@@ -292,12 +300,13 @@ class Farm:
         self.troughs.pop(structure_id, None)
         self.barrels.pop(structure_id, None)
         if not structure.built:
-            coin, wood = self.cost(structure.kind)
-            if wood:
-                owner.receive_goods(WOOD_GOOD, wood)
+            coin, materials = self.cost(structure.kind)
+            for good, amount in materials.items():
+                owner.receive_goods(good, amount)
             if coin:
                 self._earn(owner, coin, BUILDING)
-            return Outcome(True, f"The {name} was called off; its coin and wood are back.")
+            back = " and ".join(["its coin"] + [good.lower() for good in materials])
+            return Outcome(True, f"The {name} was called off; {back} are back.")
         return Outcome(True, f"The {name} was taken down.")
 
     def structure(self, structure_id: int) -> Optional[Structure]:

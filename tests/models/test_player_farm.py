@@ -44,7 +44,7 @@ def test_the_depot_pays_for_the_farm_and_stocks_its_eggs(depot):
 
 def _map_farm():
     config = make_config()
-    owner = Purse(10_000, {"Wood": 500, "Wheat": 50})
+    owner = Purse(10_000, {"Wood": 500, "Stone": 100, "Wheat": 50})
     farm = Farm(config, 1, START_DATE)
     for plot in ((0, 0), (1, 0), (0, 1), (1, 1)):
         farm.buy_plot(plot, owner)

@@ -36,7 +36,7 @@ def config():
 
 @pytest.fixture
 def owner():
-    return Purse(10_000, {"Wood": 1_000, "Wheat": 500, "Herbs": 50, "Meat": 50, "Bread": 50})
+    return Purse(10_000, {"Wood": 1_000, "Stone": 200, "Wheat": 500, "Herbs": 50, "Meat": 50, "Bread": 50})
 
 
 def fence_rect(farm, owner, x0, y0, width, height, gate=(1, 0), now=START):
