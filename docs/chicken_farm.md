@@ -26,7 +26,7 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
 - **Land.** A grid of 8 × 9 plots of 3 × 3 tiles, its top-left tile (40, 96), on the empty grass
   west of the market (no trees, buildings, water or doors on it or within two tiles; the market is
   about 40 tiles east). The sidebar's **Build** pictogram (hammer and saw) opens the build mode from
-  anywhere, its camera over the land (dragged to look round, `GameMap.camera_focus`): plots are clicked
+  anywhere, its camera over the land (dragged to look round, `GameMap.camera_focus`, never so far that the land leaves the view: `keep_in_view` keeps `LAND_IN_VIEW_TILES` of it on screen; the red Close button at the bar's right end ends it): plots are clicked
   to choose them (again to drop one), each next to owned land or another chosen one
   (`Land.why_not_choose`), and **Buy** buys them together (`Farm.buy_plots`, all or none). The town
   hall's **Farm Land** first opens the land office (`land_office.py`): a rough sketch of the country

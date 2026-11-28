@@ -154,3 +154,45 @@ def test_closing_puts_the_camera_back_over_the_player(monkeypatch):
     state.farm_build = FarmBuildMode(choose_land=True)
     farm_build_mode.close_build_mode(state)
     assert state.farm_build is None and game_map.camera_focus is None
+
+
+def test_keep_in_view_leaves_some_of_the_land_on_screen_whichever_way_it_is_pushed():
+    land, half, margin = (0, 0, 512, 512), (400, 300), 128
+    assert farm_build_mode.keep_in_view((300, 200), half, land, margin) == (300, 200)      # in view: left alone
+    assert farm_build_mode.keep_in_view((5000, 5000), half, land, margin) == (784, 684)    # 128 px still showing
+    assert farm_build_mode.keep_in_view((-2000, -2000), half, land, margin) == (-272, -172)
+    # Land smaller than the margin: all of it stays in view
+    assert farm_build_mode.keep_in_view((5000, 0), half, (0, 0, 64, 64), margin) == (400, 0)
+    assert farm_build_mode.LAND_IN_VIEW_TILES == 4
+
+
+def test_dragging_cannot_fly_the_camera_away_from_the_land():
+    state = _state()                                    # the test land: 16 x 16 tiles from (0, 0)
+    mode = FarmBuildMode(choose_land=True)
+    camera = SimpleNamespace(x=0.0, y=0.0, zoom=1.0, screen_width=800, screen_height=600)
+    game_map = SimpleNamespace(camera=camera, tmx_map=SimpleNamespace(tile_size=32), camera_focus=(256.0, 256.0),
+                               follow_camera=lambda: None)
+    mode._game_map, mode._view, mode._game = game_map, pygame.Rect(0, 0, 800, 600), state.game
+    mode.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(400, 300)), state)
+    for _ in range(50):
+        mode.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(100, 100), rel=(-300, -300),
+                                             buttons=(1, 0, 0)), state)
+    assert game_map.camera_focus == (512 - 128 + 400, 512 - 128 + 300)
+
+
+def test_the_red_close_button_at_the_bars_end_closes_the_mode():
+    state = _state()
+    state.game.small_font = state.game.font
+    state.game.game_map = SimpleNamespace(camera_focus=None, follow_camera=lambda: None)
+    mode = FarmBuildMode(choose_land=True)
+    state.farm_build = mode
+    view = pygame.Rect(0, 0, 1810, 900)
+    mode._view = view
+    mode._draw_bar(state.screen, view, state.game)
+    close = next(rect for rect, action in mode._actions if action == farm_build_mode.CLOSE)
+    assert close.right == view.right - 6 and close.top < farm_build_mode.BAR_HEIGHT
+    assert all(rect.right < close.left for rect, _ in mode._buttons)       # the tools keep clear of it
+    assert state.screen.get_at(close.move(3, 3).topleft)[:3] in (farm_build_mode.CLOSE_FILL,
+                                                                 farm_build_mode.CLOSE_HOVER)
+    mode.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=close.center), state)
+    assert state.farm_build is None

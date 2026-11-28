@@ -19,10 +19,12 @@ what the chosen tool would do there:
 
 Every pen laid out is outlined, gold when it is a pen and red with the gap
 marked when it is not (a gap, or no gate), and why is written on the bar.
-Keys: 1 to 0 choose a tool, Enter buys the chosen plots, Escape (or a
-right-click) closes it. Dragging the map pans its own camera
-(``GameMap.camera_focus``), so the land can be looked over from anywhere; the
-sidebar's mode starts it over the land. The rules are the farm's
+Keys: 1 to 0 choose a tool, Enter buys the chosen plots, Escape, a
+right-click or the red Close button at the bar's right end closes it.
+Dragging the map pans its own camera (``GameMap.camera_focus``), but never so
+far that the land leaves the view: at least ``LAND_IN_VIEW_TILES`` of it stay
+on screen (``keep_in_view``, also after a zoom); the sidebar's mode starts it
+over the land. The rules are the farm's
 (src/sim/farm/); this only turns pointer positions into tiles and edges and
 draws.
 """
@@ -53,6 +55,13 @@ BUTTON_GAP = 4
 DRAG_PX = 6
 BUY = "buy"
 CLEAR = "clear"
+CLOSE = "close"
+#: How much of the land, in tiles each way, must stay in view while the map is panned
+LAND_IN_VIEW_TILES = 4
+#: The Close button at the right end of the tool row
+CLOSE_WIDTH = 92
+CLOSE_FILL = (170, 40, 32)
+CLOSE_HOVER = (205, 55, 42)
 #: How near an edge the pointer must be, in tiles, for Take Down to pick the fence rather than a building
 EDGE_PICK_TILES = 0.25
 #: The player's feet box (width, height) in world px, kept clear of what is built (as MapPlayer moves)
@@ -121,6 +130,22 @@ class FarmBuildMode:
         self._press: Optional[Tuple[int, int]] = None
         self._dragging = False
         self._hovered_chosen = False
+        self._game = None
+
+    def keep_land_in_view(self, game, game_map) -> None:
+        """Pull the build mode's camera back so some of the land is in view."""
+        if game_map.camera_focus is None or getattr(game, "farm", None) is None:
+            return
+        camera = game_map.camera
+        tile = game_map.tmx_map.tile_size
+        scale = round(tile * camera.zoom) / tile
+        half = (camera.screen_width / 2 / scale, camera.screen_height / 2 / scale)
+        x, y, w, h = game.farm.land.grid_rect_tiles()
+        land = (x * tile, y * tile, w * tile, h * tile)
+        focus = keep_in_view(game_map.camera_focus, half, land, LAND_IN_VIEW_TILES * tile)
+        if focus != game_map.camera_focus:
+            game_map.camera_focus = focus
+            game_map.follow_camera()
 
     def look_at_land(self, game, game_map) -> None:
         """Turn the map's camera to the land for sale."""
@@ -230,6 +255,8 @@ class FarmBuildMode:
                     self.buy_chosen(game_state)
                 elif action == CLEAR:
                     self.chosen.clear()
+                elif action == CLOSE:
+                    self.close(game_state)
                 return True
         if self._world(event.pos) is None:
             return False
@@ -258,6 +285,7 @@ class FarmBuildMode:
                                      camera.y + camera.screen_height / 2 / scale)
         fx, fy = game_map.camera_focus
         game_map.camera_focus = (fx - event.rel[0] / scale, fy - event.rel[1] / scale)
+        self.keep_land_in_view(getattr(self, "_game", None), game_map)
         game_map.follow_camera()
         return True
 
@@ -372,7 +400,8 @@ class FarmBuildMode:
 
     def draw(self, screen: pygame.Surface, view: pygame.Rect, game_map, game_state: 'GameState') -> None:
         self._view, self._game_map = view, game_map
-        game = game_state.game
+        game = self._game = game_state.game
+        self.keep_land_in_view(game, game_map)        # a zoom may have widened or narrowed the view
         tile = game_map.tmx_map.tile_size
         zoom_tile = round(tile * game_map.camera.zoom)
         overlay = pygame.Surface(view.size, pygame.SRCALPHA)
@@ -481,8 +510,9 @@ class FarmBuildMode:
         surface.fill(BAR_BG)
         screen.blit(surface, bar.topleft)
         self._buttons = []
+        close_rect = self._draw_close_button(screen, bar, font)
         x = bar.x + 6
-        width = (bar.width - 12 - BUTTON_GAP * (len(TOOLS) - 1)) // len(TOOLS)
+        width = (close_rect.left - BUTTON_GAP - x - BUTTON_GAP * (len(TOOLS) - 1)) // len(TOOLS)
         for index, (tool, label) in enumerate(TOOLS):
             rect = pygame.Rect(x, bar.y + 5, width, 24)
             pygame.draw.rect(screen, BUTTON_ON if tool == self.tool else BUTTON_OFF, rect, border_radius=4)
@@ -494,7 +524,7 @@ class FarmBuildMode:
             x += width + BUTTON_GAP
         farm = game.farm
         status_right = bar.right - 8
-        self._actions = []
+        self._actions = [(close_rect, CLOSE)]
         if self.choose_land:
             status_right = self._draw_buy_buttons(screen, bar, game, font)
         pens = farm.layout.pens(built_only=False)
@@ -530,5 +560,35 @@ class FarmBuildMode:
         screen.blit(buy, buy.get_rect(center=buy_rect.center))
         pygame.draw.rect(screen, BUTTON_OFF if self.chosen else BUTTON_DIM, clear_rect, border_radius=4)
         screen.blit(clear, clear.get_rect(center=clear_rect.center))
-        self._actions = [(buy_rect, BUY), (clear_rect, CLEAR)]
+        self._actions += [(buy_rect, BUY), (clear_rect, CLEAR)]
         return buy_rect.left
+
+    def _draw_close_button(self, screen, bar: pygame.Rect, font) -> pygame.Rect:
+        """The red Close button at the right end of the tool row."""
+        rect = pygame.Rect(0, bar.y + 5, CLOSE_WIDTH, 24)
+        rect.right = bar.right - 6
+        hovered = rect.collidepoint(pygame.mouse.get_pos())
+        pygame.draw.rect(screen, CLOSE_HOVER if hovered else CLOSE_FILL, rect, border_radius=4)
+        pygame.draw.rect(screen, (90, 20, 16), rect, 1, border_radius=4)
+        label = font.render("Close", True, (255, 240, 225))
+        cross = 5
+        width = label.get_width() + 2 * cross + 8
+        left = rect.centerx - width // 2
+        cx, cy = left + cross, rect.centery
+        for a, b in (((cx - cross, cy - cross), (cx + cross, cy + cross)),
+                     ((cx - cross, cy + cross), (cx + cross, cy - cross))):
+            pygame.draw.line(screen, (255, 240, 225), a, b, 2)
+        screen.blit(label, label.get_rect(midleft=(left + 2 * cross + 8, cy)))
+        return rect
+
+
+def keep_in_view(focus: Tuple[float, float], half: Tuple[float, float],
+                 land: Tuple[float, float, float, float], margin: float) -> Tuple[float, float]:
+    """The view's centre moved as little as needed so that ``margin`` of the land (x, y, w, h), or all
+    of it if it is smaller, stays inside a view ``half`` (half width, half height) about it; world px."""
+    out = []
+    for centre, h, start, size in ((focus[0], half[0], land[0], land[2]), (focus[1], half[1], land[1], land[3])):
+        keep = min(margin, size, h)
+        low, high = start + keep - h, start + size - keep + h
+        out.append(min(max(centre, low), high))
+    return out[0], out[1]
