@@ -125,3 +125,25 @@ def test_the_sketch_names_only_the_town_the_river_and_the_bay():
     assert sketch.town.get_at(words["The Town"])
     assert words["The Bay"] == (100, 16)
     assert not sketch.town.overlap(sketch.water, (0, 0))
+
+
+def _state_with_sites():
+    state = _state()
+    config = make_config(**{"land.more_sites": [
+        {"key": "south", "name": "South", "about": "Down south.", "origin_tile": [0, 24], "columns": 2, "rows": 2}]})
+    state.game.farm = Farm(config, 1, START_DATE)
+    return state
+
+
+def test_every_site_gets_a_card_and_choosing_one_opens_the_land_mode_kept_to_it():
+    state = _state_with_sites()
+    state.game.farm.buy_plot((0, 6), state.game.farm_owner)
+    open_land_office(state)
+    window = state.info_window
+    assert [s.key for s in window.sites] == ["west", "south"]
+    south = window.sites[1]
+    assert south.plots_total() == 4 and south.plots_owned() == 1 and window.sites[0].plots_owned() == 0
+    assert south.rect_tiles() == (0, 24, 8, 8)
+    window.handle_click(window.button_rect("south").center)
+    assert state.farm_build is not None and state.farm_build.site == "south"
+    assert state.farm_build.site_rect_tiles(state.game) == (0, 24, 8, 8)

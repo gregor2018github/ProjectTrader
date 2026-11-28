@@ -5,12 +5,12 @@ sketch of the whole map, so general that it gives nothing away the player has
 not seen: the water (the bay and the rivers) as a wash with its shore inked,
 the town as one hatched blob with no building in it, the woods as a faint
 wash, and only the words "The Town", "The River" and "The Bay". On it are
-the sites the town sells land on (``land_sites``; so far one, the land west of
-town), numbered, with the plots the player owns there gilded, and the
+the sites the town sells land on (``land_sites``: the land west of town, the
+meadow by the wood below it and the land across the river), numbered, with the plots the player owns there gilded, and the
 player's place as a red dot. On the right is a card per site: how many plots
 are for sale, what the next costs, how many are the player's. Choosing a site,
 on the sketch or its card's button, closes the sheet and opens the build mode
-over it (``farm_build_mode.open_build_mode(choose_land=True)``), where the
+over it (``farm_build_mode.open_build_mode(choose_land=True, site=...)``), where the
 plots are chosen and bought together. Escape, "Close" or a click off the sheet
 puts it away.
 
@@ -48,7 +48,8 @@ TEXT_SIZE = 20
 LABEL_SIZE = 22
 BUTTON_SIZE = 19
 BUTTON_H = 38
-CARD_H = 224
+CARD_H = 172
+CARD_GAP = 12
 SHADOW = (0, 0, 0, 90)
 
 #: How many tiles across one cell of the sketch is worked out at: the larger, the rougher the shapes
@@ -98,29 +99,31 @@ def _font(name: str, size: int) -> pygame.font.Font:
 
 @dataclass
 class LandSite:
-    """A stretch of land the town sells in plots."""
+    """A stretch of land the town sells in plots (one of the farm's ``LandConfig.sites``)."""
     key: str
     name: str
     about: str
     land: object                 # sim.farm.land.Land
+    config: object               # sim.farm.config.SiteConfig
 
     def rect_tiles(self) -> Tuple[int, int, int, int]:
-        return self.land.grid_rect_tiles()
+        return self.land.grid_rect_tiles(self.config)
 
     def plots_total(self) -> int:
-        return sum(1 for _ in self.land.plots())
+        return self.config.columns * self.config.rows
 
     def plots_owned(self) -> int:
-        return len(self.land.owned)
+        return len(self.land.owned_in(self.config))
 
 
 def land_sites(game) -> List[LandSite]:
-    """The sites with land for sale, in the order they are numbered. So far only the farm's land west of town."""
+    """The sites with land for sale, numbered in the farm data file's order (land west of town, by the wood,
+    across the river)."""
     farm = getattr(game, "farm", None)
     if farm is None:
         return []
-    return [LandSite("west", "Land West of Town", "Open meadow by the road west of the market: room for a farm.",
-                     farm.land)]
+    land = farm.land
+    return [LandSite(site.key, site.name or "Farm Land", site.about, land, site) for site in land.sites]
 
 
 def open_land_office(game_state: 'GameState') -> None:
@@ -360,7 +363,7 @@ class LandOfficeWindow:
 
     def card_rect(self, index: int) -> pygame.Rect:
         left = self.sketch_rect.right + 36
-        return pygame.Rect(left, SKETCH_TOP + 44 + index * (CARD_H + 16), SHEET_SIZE[0] - PAD - left, CARD_H)
+        return pygame.Rect(left, SKETCH_TOP + 44 + index * (CARD_H + CARD_GAP), SHEET_SIZE[0] - PAD - left, CARD_H)
 
     def button_rect(self, key: str) -> Optional[pygame.Rect]:
         """A button (a site's key, or "close") on the screen, as last drawn (for the tests)."""
@@ -410,7 +413,7 @@ class LandOfficeWindow:
         from .farm_build_mode import open_build_mode
         self.game_state.info_window = None
         self.game_state.active_house_menu = None
-        open_build_mode(self.game_state, choose_land=True)
+        open_build_mode(self.game_state, choose_land=True, site=site.key)
 
     # -- drawing ------------------------------------------------------------------------------
 
@@ -449,7 +452,7 @@ class LandOfficeWindow:
         for site in self.sites:
             rect = self.site_rect(site)
             overlay.fill(SITE_HOVER_FILL if site.key == hovered else SITE_FILL, rect)
-            for plot in site.land.owned:
+            for plot in site.land.owned_in(site.config):
                 x, y, w, h = site.land.plot_rect_tiles(plot)
                 overlay.fill(OWNED_FILL, pygame.Rect(self.sketch_rect.x + round(x * k),
                                                      self.sketch_rect.y + round(y * k),
@@ -496,15 +499,17 @@ class LandOfficeWindow:
         total, owned = site.plots_total(), site.plots_owned()
         for_sale = total - owned
         lines = _wrap(site.about, self.text_font, card.width - 36) + [
-                 f"{for_sale} of {total} plots for sale" + (f", {owned} yours" if owned else ""),
-                 f"The next plot costs {land.price():.0f} coins" if for_sale else "All of it is yours"]
-        y = card.y + 52
-        for i, text in enumerate(lines):
-            colour = RUBRIC if i == len(lines) - 1 and for_sale else INK
-            page.blit(self.text_font.render(text, True, colour), (card.x + 18, y))
-            y += self.text_font.get_linesize() + 2
-        button = pygame.Rect(0, 0, 210, BUTTON_H)
-        button.bottomright = (card.right - 14, card.bottom - 12)
+                 f"{for_sale} of {total} plots for sale" + (f", {owned} yours" if owned else "")]
+        y = card.y + 48
+        for text in lines:
+            page.blit(self.text_font.render(text, True, INK), (card.x + 18, y))
+            y += self.text_font.get_linesize()
+        button = pygame.Rect(0, 0, 170, BUTTON_H)
+        button.bottomright = (card.right - 14, card.bottom - 10)
+        # The price on the button's row, left of it
+        price = f"Next plot: {land.price():.0f} coins" if for_sale else "All of it is yours"
+        words = self.text_font.render(price, True, RUBRIC if for_sale else INK)
+        page.blit(words, words.get_rect(midleft=(card.x + 18, button.centery)))
         draw_button(page, button, "View the plots", self.button_font, button.collidepoint(mouse), True)
         self._hot.append((button, site.key))
 

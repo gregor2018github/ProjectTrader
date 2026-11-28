@@ -6,7 +6,7 @@ Your Farm" (``open_build_mode``), it
 lays a toolbar over the top of the Explore map and shows, under the pointer,
 what the chosen tool would do there:
 
-- **Land**: the plots of the land west of town, the player's outlined, those
+- **Land**: the plots of every site of land, the player's outlined, those
   for sale tinted green with their price. From the sidebar a click chooses a
   plot (or drops it again), several may be chosen, each next to owned land or
   another chosen one, and "Buy" (or Enter) buys them together; from the farm a
@@ -92,11 +92,14 @@ BUTTON_DIM = (70, 62, 55)
 BUY_ON = (70, 120, 50)
 
 
-def open_build_mode(game_state: 'GameState', choose_land: bool = False) -> None:
+def open_build_mode(game_state: 'GameState', choose_land: bool = False, site: Optional[str] = None) -> None:
     """Start building on the farm, the map shown.
 
-    ``choose_land`` (the sidebar's Build): the map takes the whole width, its
-    camera goes to the land, and plots are chosen first and bought together.
+    ``choose_land`` (the sidebar's Build, a site in the land office): the map takes
+    the whole width, its camera goes to the land, and plots are chosen first and
+    bought together. ``site`` is the key of the site the camera keeps to; without
+    one, the site the player owns land in nearest to them, or else the nearest
+    (``site_near_player``).
     """
     if choose_land:
         if game_state.left_side_mode != "map":
@@ -108,9 +111,30 @@ def open_build_mode(game_state: 'GameState', choose_land: bool = False) -> None:
     mode = FarmBuildMode(choose_land=choose_land)
     game_state.farm_build = mode
     game_map = getattr(game_state.game, "game_map", None)
+    mode.site = site or site_near_player(game_state.game)
     if choose_land and game_map is not None:
         mode.look_at_land(game_state.game, game_map)
     _explain(game_state, LAND_HELP if choose_land else BUILD_HELP)
+
+
+def site_near_player(game) -> Optional[str]:
+    """The key of the site the player owns land in nearest to them, or else of the nearest site."""
+    farm = getattr(game, "farm", None)
+    if farm is None:
+        return None
+    land = farm.land
+    player = getattr(getattr(game, "game_map", None), "map_player", None)
+    tile = getattr(getattr(getattr(game, "game_map", None), "tmx_map", None), "tile_size", 32)
+    fx, fy = player.feet if player is not None else (0.0, 0.0)
+
+    def distance(site) -> float:
+        x, y, w, h = land.grid_rect_tiles(site)
+        dx = max(x * tile - fx, 0.0, fx - (x + w) * tile)
+        dy = max(y * tile - fy, 0.0, fy - (y + h) * tile)
+        return dx * dx + dy * dy
+
+    owning = [s for s in land.sites if land.owned_in(s)]
+    return min(owning or land.sites, key=distance).key
 
 
 def _explain(game_state: 'GameState', text: str) -> None:
@@ -137,6 +161,8 @@ class FarmBuildMode:
         self.message = ""
         #: Plots are chosen and bought together (the sidebar's mode), else bought one click at a time
         self.choose_land = choose_land
+        #: The key of the site the camera keeps to (None: the first)
+        self.site: Optional[str] = None
         #: The plots chosen to buy, in the order chosen
         self.chosen: List[Plot] = []
         self._view: Optional[pygame.Rect] = None
@@ -149,15 +175,20 @@ class FarmBuildMode:
         self._hovered_chosen = False
         self._game = None
 
+    def site_rect_tiles(self, game) -> Tuple[int, int, int, int]:
+        """(x, y, width, height) in tiles of the site the mode keeps to."""
+        land = game.farm.land
+        return land.grid_rect_tiles(land.site(self.site) if self.site else None)
+
     def keep_land_in_view(self, game, game_map) -> None:
-        """Pull the build mode's camera back so some of the land is in view."""
+        """Pull the build mode's camera back so some of the site is in view."""
         if game_map.camera_focus is None or getattr(game, "farm", None) is None:
             return
         camera = game_map.camera
         tile = game_map.tmx_map.tile_size
         scale = round(tile * camera.zoom) / tile
         half = (camera.screen_width / 2 / scale, camera.screen_height / 2 / scale)
-        x, y, w, h = game.farm.land.grid_rect_tiles()
+        x, y, w, h = self.site_rect_tiles(game)
         land = (x * tile, y * tile, w * tile, h * tile)
         focus = keep_in_view(game_map.camera_focus, half, land, LAND_IN_VIEW_TILES * tile)
         if focus != game_map.camera_focus:
@@ -165,10 +196,10 @@ class FarmBuildMode:
             game_map.follow_camera()
 
     def look_at_land(self, game, game_map) -> None:
-        """Turn the map's camera to the land for sale."""
+        """Turn the map's camera to the site's land."""
         self._game_map = game_map
         tile = game_map.tmx_map.tile_size
-        x, y, w, h = game.farm.land.grid_rect_tiles()
+        x, y, w, h = self.site_rect_tiles(game)
         game_map.camera_focus = ((x + w / 2) * tile, (y + h / 2) * tile)
         game_map.follow_camera()
 

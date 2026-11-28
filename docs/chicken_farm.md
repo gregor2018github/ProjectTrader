@@ -23,16 +23,24 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
 
 ## How it plays
 
-- **Land.** A grid of 8 × 9 plots of 3 × 3 tiles, its top-left tile (40, 96), on the empty grass
-  west of the market (no trees, buildings, water or doors on it or within two tiles; the market is
-  about 40 tiles east). The sidebar's **Build** pictogram (hammer and saw) opens the build mode from
-  anywhere, its camera over the land (dragged to look round, `GameMap.camera_focus`, never so far that the land leaves the view: `keep_in_view` keeps `LAND_IN_VIEW_TILES` of it on screen; the red Close button at the bar's right end ends it): plots are clicked
+- **Land.** Plots of 3 × 3 tiles on one lattice from tile (40, 96), sold in three sites
+  (`LandConfig.sites`, the data file's first site and its `more_sites`): **Land West of Town**,
+  8 × 9 plots from (40, 96) on the empty grass west of the market (no trees, buildings, water or
+  doors on it or within two tiles; the market is about 40 tiles east); **Meadow by the Wood**,
+  6 × 4 plots from (43, 126), below it with a plot's width of grass between, kept clear of the lone
+  trees and the wood's edge; and **Land Across the River**, 8 × 7 plots from (241, 120), east of the
+  river south of the east road. The farm does not know the map's trees, water or roads, so a new
+  site must be drawn on open grass; the config refuses one off the lattice, overlapping or touching
+  another. In each site the first plot may be any of its own and later ones must border the land
+  owned there; the price grows with every plot owned, wherever. The sidebar's **Build** pictogram
+  (hammer and saw) opens the build mode from anywhere, its camera over the site the player owns land
+  in nearest to them (`site_near_player`) (dragged to look round, `GameMap.camera_focus`, never so far that the land leaves the view: `keep_in_view` keeps `LAND_IN_VIEW_TILES` of it on screen; the red Close button at the bar's right end ends it): plots are clicked
   to choose them (again to drop one), each next to owned land or another chosen one
   (`Land.why_not_choose`), and **Buy** buys them together (`Farm.buy_plots`, all or none). The town
   hall's **Farm Land** first opens the land office (`land_office.py`): a rough sketch of the country
   (water, the town as one blob, the woods; nothing that would give away what is unexplored) with the
-  sites for sale marked on it and a card each; choosing a site opens the mode above over it. So far
-  there is one site, the land west of town (`land_sites`). A farm building's menu opens the mode
+  sites for sale marked on it and a card each; choosing a site opens the mode above over it. Each
+  site has its card (`land_sites`), and the mode keeps its camera to the site chosen. A farm building's menu opens the mode
   buying a plot at a click. The
   first land bought waits for a deed to be signed (`land_deed.py`, text in
   `assets/texts/contracts/land_deed.json`; torn up, nothing is bought). The first plot may be any;

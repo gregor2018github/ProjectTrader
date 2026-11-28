@@ -6,7 +6,7 @@ refuses a file that is missing something or makes no sense. No pygame.
 """
 import json
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from ..calendar import SEASONS
@@ -30,13 +30,33 @@ class FarmConfigError(ValueError):
 
 
 @dataclass(frozen=True)
+class SiteConfig:
+    """One stretch of land for sale: ``columns`` x ``rows`` plots whose top-left plot is (``column``, ``row``)
+    on the land's lattice of plots (the first site's top-left plot being (0, 0))."""
+    key: str
+    name: str
+    about: str
+    column: int
+    row: int
+    columns: int
+    rows: int
+
+    def holds(self, plot: Tuple[int, int]) -> bool:
+        return (self.column <= plot[0] < self.column + self.columns
+                and self.row <= plot[1] < self.row + self.rows)
+
+
+@dataclass(frozen=True)
 class LandConfig:
+    """The land for sale. ``origin_tile``, ``columns`` and ``rows`` are the first site's; every site's plots
+    lie on the one lattice of ``plot_tiles`` squares from ``origin_tile``, so a plot is a (column, row) on it."""
     origin_tile: Tuple[int, int]
     plot_tiles: int
     columns: int
     rows: int
     first_price: float
     price_growth: float
+    sites: Tuple[SiteConfig, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -226,6 +246,32 @@ def _seasonal(data: Any, where: str) -> Dict[str, float]:
     return {season: _positive(data[season], f"{where}.{season}", zero=True) for season in SEASONS}
 
 
+def _land_sites(land: Mapping[str, Any], cfg: LandConfig) -> Tuple[SiteConfig, ...]:
+    """The first site (the land's own fields) and ``more_sites``, each on the first one's lattice."""
+    sites = [SiteConfig(str(land.get("key", "west")), str(land.get("name", "Land West of Town")),
+                        str(land.get("about", "")), 0, 0, cfg.columns, cfg.rows)]
+    for i, raw in enumerate(land.get("more_sites", ()) or ()):
+        where = f"land.more_sites[{i}]"
+        ox, oy = (int(v) for v in _need(raw, "origin_tile", where))
+        dx, dy = ox - cfg.origin_tile[0], oy - cfg.origin_tile[1]
+        if dx % cfg.plot_tiles or dy % cfg.plot_tiles:
+            raise FarmConfigError(f"{where}.origin_tile: must lie on the plots' lattice, a whole number of "
+                                  f"{cfg.plot_tiles} tiles from land.origin_tile")
+        site = SiteConfig(str(_need(raw, "key", where)), str(_need(raw, "name", where)), str(raw.get("about", "")),
+                          dx // cfg.plot_tiles, dy // cfg.plot_tiles,
+                          int(_positive(_need(raw, "columns", where), where + ".columns")),
+                          int(_positive(_need(raw, "rows", where), where + ".rows")))
+        for other in sites:
+            if other.key == site.key:
+                raise FarmConfigError(f"{where}.key: {site.key!r} is taken")
+            # Not even touching: a plot's neighbours must be its own site's (land.py's border rule)
+            if (site.column <= other.column + other.columns and other.column <= site.column + site.columns
+                    and site.row <= other.row + other.rows and other.row <= site.row + site.rows):
+                raise FarmConfigError(f"{where}: overlaps or touches the site {other.key!r}; leave a plot between")
+        sites.append(site)
+    return tuple(sites)
+
+
 def parse_config(data: Mapping[str, Any]) -> FarmConfig:
     """The farm's numbers from the data file's contents.
 
@@ -241,6 +287,7 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
                           _positive(_need(land, "price_growth", "land"), "land.price_growth"))
     if land_cfg.price_growth < 1:
         raise FarmConfigError("land.price_growth: each plot must cost at least as much as the last")
+    land_cfg = replace(land_cfg, sites=_land_sites(land, land_cfg))
 
     structures: Dict[str, StructureDef] = {}
     for kind, raw in _need(data, "structures", "farm").items():

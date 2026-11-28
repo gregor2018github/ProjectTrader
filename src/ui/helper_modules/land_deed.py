@@ -52,15 +52,17 @@ def deed_text(count: int, price: float) -> Tuple[List[str], str]:
 
 
 def draw_plat(land, new: Iterable[Tuple[int, int]], width: int = PLAT_WIDTH) -> pygame.Surface:
-    """A surveyor's plat of the land's grid: plots owned hatched, ``new`` ones red, the rest empty."""
-    columns, rows = land.config.columns, land.config.rows
+    """A surveyor's plat of the site the ``new`` plots lie in: plots owned hatched, ``new`` ones red, the rest empty."""
+    new = set(new)
+    site = next((land.site_of(p) for p in new if land.site_of(p) is not None), None) or land.sites[0]
+    columns, rows = site.columns, site.rows
     cell = max(4, width // columns)
     surface = pygame.Surface((cell * columns + 1, cell * rows + 1), pygame.SRCALPHA)
     surface.fill((*PLAT_PAPER, 255))
-    new = set(new)
-    for row in range(rows):
-        for col in range(columns):
-            rect = pygame.Rect(col * cell, row * cell, cell + 1, cell + 1)
+    for r in range(rows):
+        for c in range(columns):
+            rect = pygame.Rect(c * cell, r * cell, cell + 1, cell + 1)
+            col, row = site.column + c, site.row + r
             if (col, row) in new:
                 surface.fill(PLAT_NEW, rect.inflate(-2, -2))
             elif (col, row) in land.owned:

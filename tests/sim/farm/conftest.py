@@ -18,7 +18,7 @@ def make_config(**changes):
     """The data file's numbers with the land moved to (0, 0) and `changes` ("section.key": value) applied."""
     data = copy.deepcopy(raw_config())
     data["land"].update({"origin_tile": list(ORIGIN), "plot_tiles": 4, "columns": 4, "rows": 4,
-                         "first_price": 10, "price_growth": 1.5})
+                         "first_price": 10, "price_growth": 1.5, "more_sites": []})
     for path, value in changes.items():
         section, key = path.split(".", 1)
         node = data[section]

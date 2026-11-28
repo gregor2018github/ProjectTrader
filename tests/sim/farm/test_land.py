@@ -90,3 +90,86 @@ def test_buying_several_plots_is_all_or_nothing(config):
     assert done.ok and "2 plots" in done.message
     assert farm.land.owned == {(0, 0), (1, 0)} and owner.money == 75
     assert not farm.buy_plots([], owner).ok
+
+
+# -- several sites ---------------------------------------------------------------------------
+
+#: A second site in the tests' config (plots of 4 tiles): 2 x 2 plots from tile (0, 24), so plots (0, 6) to (1, 7)
+SECOND = {"key": "south", "name": "South", "origin_tile": [0, 24], "columns": 2, "rows": 2}
+
+
+def _two_sites(**more):
+    from .conftest import make_config
+    return make_config(**{"land.more_sites": [SECOND], **more})
+
+
+def test_each_site_starts_anywhere_in_it_and_grows_by_borders_within_it():
+    land = Land(_two_sites().land, {(1, 1)})
+    assert [s.key for s in land.sites] == ["west", "south"]
+    assert land.site_of((0, 6)).key == "south" and land.site_of((0, 4)) is None
+    assert land.why_not_buy((1, 7)) is None                # the first plot down south may be any of its own
+    assert "not for sale" in land.why_not_buy((0, 4))      # the gap between the sites
+    land.add((1, 7))
+    assert land.why_not_buy((0, 7)) is None
+    assert "border" in land.why_not_buy((0, 6))            # only a corner touches
+    assert "border" in land.why_not_buy((3, 3))            # the west site still grows from its own land
+    assert land.owned_in(land.site("south")) == {(1, 7)}
+
+
+def test_tiles_plots_and_rects_of_a_second_site():
+    land = Land(_two_sites().land)
+    assert land.plot_of_tile((5, 29)) == (1, 7)
+    assert land.plot_of_tile((5, 17)) is None              # between the sites
+    assert land.grid_rect_tiles(land.site("south")) == (0, 24, 8, 8)
+    assert land.grid_rect_tiles() == (0, 0, 16, 16)        # the first site's without one
+    assert len(list(land.plots())) == 16 + 4
+    assert list(land.plots(land.site("south"))) == [(0, 6), (1, 6), (0, 7), (1, 7)]
+
+
+def test_prices_grow_with_every_plot_owned_wherever_it_lies():
+    land = Land(_two_sites().land, {(0, 0)})
+    assert land.price() == 15
+    land.add((0, 6))
+    assert land.price() == 22.5
+
+
+def test_plots_chosen_in_two_sites_are_bought_in_one_order_each_chain_starting_in_its_own_site():
+    land = Land(_two_sites().land, {(0, 0)})
+    assert land.why_not_choose((1, 6), [(1, 0)]) is None    # a fresh site: any of its plots
+    assert "border" in land.why_not_choose((0, 7), [(1, 6)])
+    order = land.buying_order([(1, 0), (1, 6), (1, 7), (2, 2)])
+    assert set(order) == {(1, 0), (1, 6), (1, 7)}          # (2, 2) joins nothing
+    assert order.index((1, 6)) < order.index((1, 7))
+    farm = Farm(_two_sites(), 1, START)
+    owner = Purse(1_000)
+    assert farm.buy_plots([(0, 6), (1, 6), (0, 0)], owner).ok
+    assert farm.land.owned == {(0, 6), (1, 6), (0, 0)}
+
+
+def test_a_save_keeps_the_plots_of_every_site_and_drops_any_off_them():
+    config = _two_sites().land
+    land = Land.from_list(config, [[0, 0], [1, 7], [0, 4], [9, 9], "x"])
+    assert land.owned == {(0, 0), (1, 7)}
+    assert Land.from_list(config, land.to_list()).owned == land.owned
+
+
+@pytest.mark.parametrize("site, words", [
+    ({**SECOND, "origin_tile": [2, 24]}, "lattice"),                     # not a whole plot from the first
+    ({**SECOND, "origin_tile": [0, 16]}, "touches"),                     # right under the first, no gap
+    ({**SECOND, "origin_tile": [4, 4]}, "overlaps"),
+    ({**SECOND, "key": "west"}, "taken"),
+])
+def test_sites_must_lie_on_the_lattice_apart_and_be_named_once(site, words):
+    from src.sim.farm.config import FarmConfigError
+    from .conftest import make_config
+    with pytest.raises(FarmConfigError, match=words):
+        make_config(**{"land.more_sites": [site]})
+
+
+def test_the_game_sells_land_west_of_town_by_the_wood_and_across_the_river():
+    from src.sim.farm.config import load_config
+    land = Land(load_config().land)
+    assert [s.key for s in land.sites] == ["west", "wood_edge", "over_river"]
+    assert land.grid_rect_tiles(land.site("wood_edge")) == (43, 126, 18, 12)
+    assert land.grid_rect_tiles(land.site("over_river")) == (241, 120, 24, 21)
+    assert all(s.name and s.about for s in land.sites)

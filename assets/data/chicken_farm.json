@@ -2,12 +2,22 @@
   "_comment": "The player's chicken farm (src/sim/farm/). Times are game hours and days (a day 24 hours, a year 28 days); money in coins. docs/chicken_farm.md explains the numbers.",
 
   "land": {
+    "_comment": "The first site's top-left tile, size and words; more_sites lie on the same lattice of plot_tiles squares (each origin_tile a whole number of plots from this one) and must be open grass: the farm does not know the map's trees, water or roads, and the townsfolk's routes keep off every site.",
+    "key": "west",
+    "name": "Land West of Town",
+    "about": "Open meadow by the road west of the market: room for a farm.",
     "origin_tile": [40, 96],
     "plot_tiles": 3,
     "columns": 8,
     "rows": 9,
     "first_price": 4,
-    "price_growth": 1.1
+    "price_growth": 1.1,
+    "more_sites": [
+      {"key": "wood_edge", "name": "Meadow by the Wood", "origin_tile": [43, 126], "columns": 6, "rows": 4,
+       "about": "Grass at the wood's edge, below the land west of town."},
+      {"key": "over_river", "name": "Land Across the River", "origin_tile": [241, 120], "columns": 8, "rows": 7,
+       "about": "Open pasture over the river, south of the east road."}
+    ]
   },
 
   "structures": {

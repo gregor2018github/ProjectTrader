@@ -142,14 +142,17 @@ def test_a_farm_bird_observed_tells_its_health_and_traits():
 
 
 def test_the_townsfolk_route_round_the_farm_land():
-    """Fences go up while playing and the NavGrid is made once, so no route may cross the land at all."""
+    """Fences go up while playing and the NavGrid is made once, so no route may cross any site of the land."""
     from src.models.navigation import NavGrid
     farm = Farm(load_config(), 1, START_DATE)
-    x, y, width, height = farm.land.grid_rect_tiles()
+    rects = [farm.land.grid_rect_tiles(site) for site in farm.land.sites]
+    assert len(rects) == 3
 
     class Grid(NavGrid):
         def __init__(self):
-            self.width, self.height, self.tile_size = x + width + 10, y + height + 10, 32
+            self.width = max(x + w for x, _, w, _ in rects) + 10
+            self.height = max(y + h for _, y, _, h in rects) + 10
+            self.tile_size = 32
             self.blocked = bytearray(self.width * self.height)
 
         def _clamped_cell(self, wx, wy):
@@ -158,6 +161,7 @@ def test_the_townsfolk_route_round_the_farm_land():
     grid = Grid()
     tmx = SimpleNamespace(tile_size=32, houses=[], farm_chickens=[], nav=grid)
     FarmOnMap(farm, tmx)
-    inside = [grid.blocked[(y + dy) * grid.width + x + dx] for dy in range(height) for dx in range(width)]
-    assert all(inside)
-    assert not grid.blocked[(y - 1) * grid.width + x - 1]          # the land's edge, not beyond
+    for x, y, width, height in rects:
+        inside = [grid.blocked[(y + dy) * grid.width + x + dx] for dy in range(height) for dx in range(width)]
+        assert all(inside)
+        assert not grid.blocked[(y - 1) * grid.width + x - 1]          # the site's edge, not beyond

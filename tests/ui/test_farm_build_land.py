@@ -224,3 +224,42 @@ def test_a_click_off_the_land_does_nothing_and_says_nothing():
     mode.tool = farm_build_mode.PLOT
     mode.apply(state, (10 * 32.0, 10 * 32.0))            # on the land but not next to it: still told why
     assert state.warnings and "border" in state.warnings[-1]
+
+
+def _with_second_site(state):
+    from src.sim.farm.farm import Farm
+    config = make_config(**{"land.more_sites": [
+        {"key": "south", "name": "South", "origin_tile": [0, 24], "columns": 2, "rows": 2}]})
+    state.game.farm = Farm(config, 1, START_DATE)
+    return state
+
+
+def test_the_camera_keeps_to_the_site_the_mode_was_opened_for():
+    state = _with_second_site(_state())
+    mode = FarmBuildMode(choose_land=True)
+    mode.site = "south"                                  # plots of 4 tiles: tiles (0, 24) to (7, 31)
+    camera = SimpleNamespace(x=0.0, y=0.0, zoom=1.0, screen_width=800, screen_height=600)
+    game_map = SimpleNamespace(camera=camera, tmx_map=SimpleNamespace(tile_size=32), camera_focus=(0.0, 0.0),
+                               follow_camera=lambda: None)
+    mode.keep_land_in_view(state.game, game_map)
+    # The view's bottom edge may not rise above the site's top plus 4 tiles: 24 * 32 + 128 - 300
+    assert game_map.camera_focus == (0.0, 24 * 32 + 128 - 300)
+
+
+def test_without_a_site_the_mode_keeps_to_the_nearest_one_the_player_owns_land_in():
+    state = _with_second_site(_state())
+    game = state.game
+    player = SimpleNamespace(feet=(0.0, 0.0))            # standing on the west site
+    game.game_map = SimpleNamespace(map_player=player, tmx_map=SimpleNamespace(tile_size=32))
+    assert farm_build_mode.site_near_player(game) == "west"
+    game.farm.buy_plot((1, 7), game.farm_owner)
+    assert farm_build_mode.site_near_player(game) == "south"     # the only one with land of theirs
+    game.farm.buy_plot((0, 0), game.farm_owner)
+    assert farm_build_mode.site_near_player(game) == "west"      # both: the nearer
+
+
+def test_the_plat_shows_the_site_the_new_plots_lie_in():
+    state = _with_second_site(_state())
+    land = state.game.farm.land
+    plat = draw_plat(land, [(1, 7)], width=40)
+    assert plat.get_size() == (2 * 20 + 1, 2 * 20 + 1)   # the 2 x 2 site, not the 4 x 4 one

@@ -201,12 +201,13 @@ class FarmOnMap:
         self._pictures: Dict[str, Optional[pygame.Surface]] = {}
         self._grown_hour: Optional[datetime.datetime] = None
         tmx_map.farm_chickens = []
-        # The townsfolk's routes keep off the land, whose fences go up while playing and which the grid,
+        # The townsfolk's routes keep off every site of the land, whose fences go up while playing and which the grid,
         # made once at load, would not see: it is open grass with no door on it, so nobody needs to cross
         nav = getattr(tmx_map, "nav", None)
         if nav is not None:
-            x, y, width, height = farm.land.grid_rect_tiles()
-            nav.block_area(pygame.Rect(x * self.tile, y * self.tile, width * self.tile, height * self.tile))
+            for site in farm.land.sites:
+                x, y, width, height = farm.land.grid_rect_tiles(site)
+                nav.block_area(pygame.Rect(x * self.tile, y * self.tile, width * self.tile, height * self.tile))
 
     # -- whose and where -----------------------------------------------------------------
 
