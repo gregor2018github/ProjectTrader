@@ -782,10 +782,35 @@ class Depot:
             self._remove_stock(name, quantity)
         return True
 
-    def _remove_stock(self, name: str, quantity: int) -> None:
-        """Take goods out of the slots and the stock, the oldest purchases first, with nothing booked."""
-        self._take_goods(name, quantity)
-        self.good_stock[name] -= quantity
+    def carried(self, good_name: str) -> int:
+        """Units of a good the player carries in the pack."""
+        return sum(slot["qty"] for slot in self.pack_slots if slot["good"] == good_name)
+
+    def use_carried(self, needed: Dict[str, int]) -> bool:
+        """Use goods up out of the pack alone (Wood and Stone hammered into a building on the farm),
+        booked as nothing, like ``use_goods``.
+
+        Returns:
+            True if they were taken, False (and nothing taken) if the pack lacks any of them.
+        """
+        if any(self.carried(name) < quantity for name, quantity in needed.items()):
+            return False
+        for name, quantity in needed.items():
+            remaining = quantity
+            for slot in sorted((s for s in self.pack_slots if s["good"] == name), key=lambda s: s["qty"]):
+                take = min(remaining, slot["qty"])
+                slot["qty"] -= take
+                remaining -= take
+                if slot["qty"] <= 0:
+                    slot["good"], slot["qty"] = None, 0
+                if remaining <= 0:
+                    break
+            self.good_stock[name] -= quantity
+            self._forget_purchases(name, quantity)
+        return True
+
+    def _forget_purchases(self, name: str, quantity: int) -> None:
+        """Take units off a good's purchase history, the oldest first."""
         remaining = quantity
         entries = self.purchase_history.get(name, [])
         while remaining > 0 and entries:
@@ -797,6 +822,12 @@ class Depot:
                 oldest["quantity"] -= remaining
                 oldest["total_cost"] = oldest["price"] * oldest["quantity"]
                 remaining = 0
+
+    def _remove_stock(self, name: str, quantity: int) -> None:
+        """Take goods out of the slots and the stock, the oldest purchases first, with nothing booked."""
+        self._take_goods(name, quantity)
+        self.good_stock[name] -= quantity
+        self._forget_purchases(name, quantity)
 
     def book_labor_income(self, amount: float, category: str) -> None:
         """Book income earned directly from a minigame (e.g. woodhacking).

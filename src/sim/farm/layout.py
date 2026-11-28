@@ -15,12 +15,17 @@ A **pen** is a region of owned tiles closed all round by fences and gates (no
 way out to land that is not the player's) with at least one gate in its
 boundary. ``find_pens`` floods the owned tiles from each one, never crossing
 an edge; a region that reaches a tile not owned has a gap, one without a gate
-in its boundary has no gate. Placing uses every edge laid (built or still
-being built); the chickens only count edges standing.
+in its boundary has no gate. Placing uses every edge laid (built or only
+planned); the chickens only count edges standing.
+
+Nothing builds itself: a structure is laid out as a plan for nothing
+(``Layout.add``) and goes up only as the player works on it with the building
+hammer (``Farm.hammer``), which pays its coin at the first stroke and uses its
+materials a unit at a time as the work goes on (``Structure.worked``,
+``Structure.used``).
 
 No pygame.
 """
-import datetime
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
@@ -49,14 +54,15 @@ def tiles_of_edge(edge: Edge) -> Tuple[Tile, Tile]:
 
 @dataclass
 class Structure:
-    """One thing built (or being built) on the farm."""
+    """One thing built (or planned and being built) on the farm."""
     id: int
     kind: str
     tile: Tile                         # a building's top-left tile; an edge's (x, y)
     way: str = ""                      # "h" or "v" for a fence or gate
-    started: Optional[datetime.datetime] = None
-    ready: Optional[datetime.datetime] = None
     built: bool = False
+    worked: float = 0.0                # hours of hammering done on it
+    paid: bool = False                 # its coin paid (at the first stroke)
+    used: Dict[str, int] = field(default_factory=dict)   # the materials used up on it so far
 
     @property
     def edge(self) -> Optional[Edge]:
@@ -74,25 +80,30 @@ class Structure:
         x0, y0 = self.tile
         return [(x, y) for y in range(y0, y0 + height) for x in range(x0, x0 + width)]
 
-    def progress(self, now: datetime.datetime) -> float:
+    @property
+    def started(self) -> bool:
+        """Whether any work has been done on it (a plan not started is only a preview)."""
+        return self.built or self.paid or self.worked > 0
+
+    def progress(self, definition: StructureDef) -> float:
         """How far it is built, 0 to 1."""
-        if self.built or self.started is None or self.ready is None:
+        if self.built or definition.build_hours <= 0:
             return 1.0
-        total = (self.ready - self.started).total_seconds()
-        return 1.0 if total <= 0 else min(1.0, max(0.0, (now - self.started).total_seconds() / total))
+        return min(1.0, max(0.0, self.worked / definition.build_hours))
 
     def to_dict(self) -> Dict:
-        return {"id": self.id, "kind": self.kind, "tile": list(self.tile), "way": self.way,
-                "started": self.started.isoformat() if self.started else None,
-                "ready": self.ready.isoformat() if self.ready else None, "built": self.built}
+        return {"id": self.id, "kind": self.kind, "tile": list(self.tile), "way": self.way, "built": self.built,
+                "worked": self.worked, "paid": self.paid, "used": dict(self.used)}
 
     @classmethod
     def from_dict(cls, data: Dict) -> "Structure":
-        def moment(key: str) -> Optional[datetime.datetime]:
-            value = data.get(key)
-            return datetime.datetime.fromisoformat(value) if value else None
+        built = bool(data.get("built", False))
+        # A save from before the hammer had things go up by themselves, paid for in full: they stand now
+        if "worked" not in data and data.get("started"):
+            built = True
         return cls(int(data["id"]), str(data["kind"]), (int(data["tile"][0]), int(data["tile"][1])),
-                   str(data.get("way", "")), moment("started"), moment("ready"), bool(data.get("built", False)))
+                   str(data.get("way", "")), built, float(data.get("worked", 0.0)), bool(data.get("paid", False)),
+                   {str(k): int(v) for k, v in (data.get("used") or {}).items()})
 
 
 @dataclass(frozen=True)
@@ -282,11 +293,9 @@ class Layout:
                 return "Coops and troughs must stand inside a pen."
         return None
 
-    def add(self, kind: str, tile: Tile, way: str, now: datetime.datetime) -> Structure:
-        """Lay out a new structure, to be ready after its build time (no checks: see the why_not_*)."""
-        definition = self.config.structure(kind)
-        structure = Structure(self.next_id, kind, tile, way, now,
-                              now + datetime.timedelta(hours=definition.build_hours))
+    def add(self, kind: str, tile: Tile, way: str) -> Structure:
+        """Lay out a new structure as a plan, to be hammered up (no checks: see the why_not_*)."""
+        structure = Structure(self.next_id, kind, tile, way)
         self.structures[structure.id] = structure
         self.next_id += 1
         self.changed()
@@ -297,16 +306,6 @@ class Layout:
         if structure is not None:
             self.changed()
         return structure
-
-    def finish(self, now: datetime.datetime) -> List[Structure]:
-        """Mark everything whose time has come as built; what was finished."""
-        done = [s for s in self.structures.values()
-                if not s.built and s.ready is not None and s.ready <= now]
-        for structure in done:
-            structure.built = True
-        if done:
-            self.changed()
-        return sorted(done, key=lambda s: (s.ready, s.id))
 
     def pens_without(self, structure_id: int) -> Pens:
         """The pens of the edges standing if this structure were gone."""

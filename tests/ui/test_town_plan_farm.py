@@ -85,5 +85,8 @@ def test_hovering_names_what_is_there():
     assert FarmPlan.at(farm, (3.5 * TILE, 1.5 * TILE), SCALE, TILE, LATER)[0] == "Your Pen"
     assert FarmPlan.at(farm, (6.5 * TILE, 2.5 * TILE), SCALE, TILE, LATER) == ("Your Farm Land", "2 plots")
     assert FarmPlan.at(farm, (12.5 * TILE, 2.5 * TILE), SCALE, TILE, LATER) is None
-    assert farm.build("trough", (1, 3), owner, LATER).ok
+    assert farm.plan("trough", (1, 3)).ok
+    assert "Planned" in FarmPlan.at(farm, (1.5 * TILE, 3.5 * TILE), SCALE, TILE, LATER)[1]
+    trough = max(farm.layout.structures.values(), key=lambda s: s.id)
+    farm.hammer(trough.id, owner, 1, LATER)
     assert "Being built" in FarmPlan.at(farm, (1.5 * TILE, 3.5 * TILE), SCALE, TILE, LATER)[1]

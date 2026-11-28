@@ -56,11 +56,27 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
 - **Building** (build mode, keys 1–0): fences and gates go on tile edges, one tile at a time (drawn joined, see below), where
   either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
   the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and
-  says why on its bar. Coops and troughs only go inside a pen; the barrel or well anywhere owned. Each
-  costs at least a coin (the config refuses less) plus Wood from the stock, and the large coop and the
-  well, built partly of masonry, Stone too (`StructureDef.stone`, `materials()`), and stands after its build time, drawn faded in scaffolding
-  until then. Something being built can be called off for a full refund; nothing can be built where
-  the player stands, and no fence can come down while it would let chickens out.
+  says why on its bar. Coops and troughs only go inside a pen; the barrel or well anywhere owned.
+  What the build mode places is only a **plan**, for nothing (`Farm.plan`), shown on the map as a faint
+  cool preview that blocks nobody. Nothing builds itself: the player raises a plan with the **building
+  hammer** (`src/ui/helper_modules/building_hammer.py`), a tool in their inventory (`Player.tools`,
+  saved; every player has it): a click on it there takes it in hand (`GameState.tool`, not saved) and
+  the pointer becomes the hammer (painted by `build_tools/Sprite_Manager/hammer_painter.py`,
+  `assets/pictures/tool_building_hammer.png`; `cursor.py`'s "hammer", and "hammer_strike" swung down
+  on each blow). Standing within `REACH_TILES` (2) of a plan, not in its way, the player holds the left
+  button on it: each `HAMMER_SECONDS_PER_HOUR` (0.5 s) held is an hour of its work (`Farm.hammer`),
+  a blow and a `hammer_wood_*` sound every `STROKE_SECONDS`, a bar over it showing how far it is
+  (hovering one says what it still takes). Its coin, at least one (the config refuses less), is paid
+  out of the purse at the first blow; its Wood, and for the large coop and the well, built partly of
+  masonry, Stone too (`StructureDef.stone`, `materials()`), is used a unit at a time as the work reaches
+  each unit's share (the first at the first blow), out of what the player **carries** (`HandsOwner`,
+  `Depot.carried`, `use_carried`), so with ten hands a big building takes more than one trip from the
+  storage; out of it, the work waits where it is (`Structure.worked`, `paid`, `used`, saved). Letting
+  go, walking off or Escape / a right-click (puts the hammer away) stop it. Taking down a plan drops
+  it; something half built is called off and gives back its coin and what went into it; nothing can be
+  built where the player stands, and no fence can come down while it would let chickens out. A save
+  from before the hammer has whatever was still going up standing. `Farm.build` plans and hammers at
+  once, for the headless runner and the tests.
 - **Chickens.** The farmer sells hens and roosters into a crate (6 at most). Standing in their own
   pen, the player lets them out from their own figure's menu; anywhere else it is refused. A
   chicken's menu offers **Pick Up** (not a hen sitting on eggs); the farmer buys carried birds back.
@@ -125,7 +141,8 @@ else is priced against that:
 | Wheat / Flour / Bread | 100 / 110 / 130 hen-days a unit | Bread is the cheapest per day, but lays 85 % |
 | Herbs / Fish / Meat | 30 / 40 / 50 hen-days; lay ×1 / 1.2 / 1.25 | Herbs heal; Fish and Meat lay more but cost far more than the eggs bring |
 
-Build times: fence 2 h, gate 4 h, trough 6 h, barrel 8 h, coops 24 / 36 / 48 h, well 40 h.
+Hours of work: fence 2 h, gate 4 h, trough 6 h, barrel 8 h, coops 24 / 36 / 48 h, well 40 h, so with
+the hammer held a fence takes a second, a large coop 24 seconds.
 
 ### What the runner shows
 

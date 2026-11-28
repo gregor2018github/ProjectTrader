@@ -172,7 +172,9 @@ class FarmPlan:
             if not hit:
                 continue
             if not structure.built:
-                return definition.name, f"Being built, {round(structure.progress(now) * 100)} % done"
+                if not structure.started:
+                    return definition.name, "Planned: build it with your hammer"
+                return definition.name, f"Being built, {round(structure.progress(definition) * 100)} % done"
             if definition.is_coop:
                 return definition.name, f"Room for {definition.capacity} birds at night"
             return definition.name, "Your farm"

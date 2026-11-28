@@ -1,4 +1,4 @@
-"""The farm's save block: everything comes back, constructions in progress and eggs with their timers too."""
+"""The farm's save block: everything comes back, constructions half hammered up and eggs with their timers too."""
 import datetime
 import json
 
@@ -19,7 +19,9 @@ def _busy_farm(owner):
     farm.update(farm.clock + 4 * DAY, owner)
     farm.buy_bird("hen", owner, farm.clock)                 # one in the crate
     farm.buy_plot((2, 0), owner)
-    farm.build("fence", (9, 1), owner, farm.clock, "v")     # still being built
+    planned = farm.plan("gate", (9, 1), "v").ok                         # half hammered up
+    farm.hammer(max(farm.layout.structures), owner, 1.5, farm.clock)
+    assert planned
     farm.basket.laid.append(farm.clock)
     farm.buckets = 1
     return config, farm
@@ -31,9 +33,17 @@ def test_a_saved_farm_comes_back_the_same(owner):
     loaded = Farm.from_dict(data, config, farm.seed, farm.clock)
     assert loaded.to_dict() == farm.to_dict()
     unfinished = [s for s in loaded.layout.structures.values() if not s.built]
-    assert unfinished and unfinished[0].ready > loaded.clock
+    assert unfinished and unfinished[0].worked == 1.5 and unfinished[0].paid and unfinished[0].used == {"Wood": 1}
     assert any(e.brooded and e.father_genome is not None for e in loaded.eggs)
     assert loaded.herder is not None and loaded.crate
+
+
+def test_a_save_from_before_the_hammer_has_its_constructions_standing():
+    from src.sim.farm.layout import Structure
+    old = {"id": 3, "kind": "fence", "tile": [1, 2], "way": "h", "started": "1500-01-01T08:00:00",
+           "ready": "1500-01-01T10:00:00", "built": False}
+    structure = Structure.from_dict(old)
+    assert structure.built and structure.tile == (1, 2)
 
 
 def test_a_loaded_farm_plays_on_as_the_saved_one_would(owner):

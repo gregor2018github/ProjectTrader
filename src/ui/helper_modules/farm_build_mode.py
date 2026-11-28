@@ -12,10 +12,14 @@ what the chosen tool would do there:
   another chosen one, and "Buy" (or Enter) buys them together; from the farm a
   click buys one at once. The first land bought waits for
   the deed to be signed (``land_deed.py``);
-- **Fence**, **Gate**: the tile edge nearest the pointer, a click lays one there;
+- **Fence**, **Gate**: the tile edge nearest the pointer, a click plans one there;
 - **Coops**, **Trough**, **Barrel**, **Well**: its footprint centred on the
   pointer, green where it may stand and red (with why not) where not;
-- **Take down**: the fence or building under the pointer.
+- **Take down**: the fence or building under the pointer (a plan is dropped).
+
+What is placed is only a plan, for nothing, shown as a faint preview: the
+player raises it with the building hammer (building_hammer.py), paying its coin
+and carrying its Wood and Stone to it.
 
 Every pen laid out is outlined, gold when it is a pen and red with the gap
 marked when it is not (a gap, or no gate), and why is written on the bar.
@@ -34,7 +38,6 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 import pygame
 
 from ...sim.farm.config import EDGE_KINDS
-from ...sim.farm.farm import describe_materials
 from ...sim.farm.land import Plot
 from ...sim.farm.layout import Edge
 from .land_deed import describe_plots, needs_deed, open_land_deed
@@ -62,6 +65,8 @@ LAND_HELP = ("**Choosing Land**\n"
              "Drag the map to look around. The red Close button or Escape ends it.")
 BUILD_HELP = ("**Building on Your Farm**\n"
               "Choose a tool on the bar above the map (keys 1 to 0), then click where it should go.\n"
+              "What you place is a plan, for nothing. To raise it, take the building hammer out of your\n"
+              "inventory (I), carry its Wood and Stone, stand by it and hold the left button on it.\n"
               "Drag the map to look around. The red Close button or Escape ends it.")
 BUY = "buy"
 CLEAR = "clear"
@@ -417,9 +422,9 @@ class FarmBuildMode:
         if what == DEMOLISH:
             outcome = farm.demolish(where.id, owner)
         elif what in EDGE_KINDS:
-            outcome = farm.build(what, where[:2], owner, now, where[2])
+            outcome = farm.plan(what, where[:2], where[2])
         else:
-            outcome = farm.build(what, where, owner, now)
+            outcome = farm.plan(what, where)
         game_state.show_warning(outcome.message)
         if owner.money < money:
             on_money_spent(game_state, money - owner.money)
@@ -548,12 +553,11 @@ class FarmBuildMode:
                 return f"Choose this plot ({farm.land.price(len(farm.land.owned) + count):.0f} coins)."
             return f"Buy this plot for {farm.land.price():.0f} coins."
         if what == DEMOLISH:
-            return "Take this down (something still being built is paid back)."
-        coin, materials = farm.cost(what)
+            return "Take this down (a plan is dropped, something half built paid back)."
         definition = farm.config.structure(what)
         extra = f", room for {definition.capacity} chickens" if definition.capacity else ""
-        price = " + ".join([f"{coin:g} coin"] + ([describe_materials(materials)] if materials else []))
-        return f"{definition.name}: {price}, {definition.build_hours:g} hours to build{extra}."
+        return (f"Plan a {definition.name}: building it takes {farm.describe_cost(what)} "
+                f"and {definition.build_hours:g} hours of work{extra}.")
 
     def _draw_bar(self, screen, view, game) -> None:
         font = game.small_font if hasattr(game, "small_font") else game.font
@@ -584,7 +588,9 @@ class FarmBuildMode:
         status = self.message or "Escape or right-click to stop building; drag the map to look around."
         if problems:
             status += "   |   " + problems[0]
-        status += f"   |   Coins {game.depot.money:.0f}, Wood {game.farm_owner.holds('Wood')}, Stone {game.farm_owner.holds('Stone')}"
+        depot = game.depot
+        status += (f"   |   Coins {depot.money:.0f}, in hand Wood {depot.carried('Wood')}, "
+                   f"Stone {depot.carried('Stone')}")
         width = status_right - (bar.x + 8) - 8
         while status and font.size(status)[0] > width:
             status = status[:-2].rstrip() + "…"

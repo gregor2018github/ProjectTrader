@@ -45,6 +45,9 @@ def gate_picture(way: str, tiles: int, state: str) -> str:
 
 #: How much of a picture shows while it is being built
 CONSTRUCTION_ALPHA = 110
+#: A plan not started yet: how much of its picture shows, and the cool tint it is shown in
+PLAN_ALPHA = 120
+PLAN_TINT = (200, 225, 255)
 SCAFFOLD = (122, 88, 52)
 SCAFFOLD_DARK = (78, 54, 30)
 
@@ -127,6 +130,13 @@ def tinted_feed(picture: pygame.Surface, good: str) -> pygame.Surface:
                                   copy.get_height() - copy.get_height() // 2 - 2)),
               (0, copy.get_height() // 2 + 2))
     return copy
+
+
+def planned(picture: pygame.Surface) -> pygame.Surface:
+    """A structure only planned: its picture as a faint, cool see-through preview, no scaffold yet."""
+    surface = picture.copy()
+    surface.fill((*PLAN_TINT, PLAN_ALPHA), special_flags=pygame.BLEND_RGBA_MULT)
+    return surface
 
 
 def under_construction(picture: pygame.Surface, progress: float) -> pygame.Surface:

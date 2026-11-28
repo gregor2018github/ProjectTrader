@@ -25,6 +25,8 @@ class Player:
         self.meal = None
         # Rooms booked at the inns: the tavern's Tiled name to when the room is up (models/inn_rooms.py)
         self.rooms = {}
+        # The tools the player owns, shown in their inventory: the building hammer (ui/helper_modules/building_hammer.py)
+        self.tools = ["building_hammer"]
         self.daily_cost_of_living: float = cost_of_living
         self.position: Tuple[int, int] = (START_X_POSITION, START_Y_POSITION)  # Starting position from constants
         self.in_market_area: bool = False

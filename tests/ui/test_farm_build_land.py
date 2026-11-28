@@ -26,7 +26,7 @@ def _state(money=1_000, plots=()):
     for plot in plots:
         farm.buy_plot(plot, owner)
     game = SimpleNamespace(farm=farm, farm_owner=owner, farm_map=SimpleNamespace(sync=lambda now: None),
-                           depot=SimpleNamespace(money=owner.money), sounds={},
+                           depot=SimpleNamespace(money=owner.money, carried=lambda good: 0), sounds={},
                            font=pygame.font.SysFont("arial", 12), coin_popups=[])
     state = SimpleNamespace(game=game, date=START_DATE, warnings=[], time_level=3, previous_time_level=3,
                             contract_acquisition=None, screen=pygame.Surface((1920, 1080)),

@@ -1,4 +1,5 @@
-"""Building: fences and gates on tile edges, what makes a pen, where buildings may go, costs and time."""
+"""Building: fences and gates on tile edges, what makes a pen, where buildings may go, plans hammered up
+blow by blow, their coin and materials."""
 import datetime
 
 import pytest
@@ -32,8 +33,6 @@ def test_edges_lie_between_two_tiles():
 def test_a_closed_fence_with_a_gate_is_a_pen(config, owner):
     farm = _farm_with_land(config, owner)
     fence_rect(farm, owner, 1, 0, 4, 3)
-    assert farm.layout.pens(built_only=True).pens() == []          # not standing yet
-    _built(farm, owner)
     pens = farm.layout.pens().pens()
     assert len(pens) == 1 and len(pens[0].tiles) == 12
     assert farm.pen_at((2, 1)) is pens[0] and farm.pen_at((6, 1)) is None
@@ -104,20 +103,74 @@ def test_no_fence_runs_through_a_building(config, owner):
     assert "through a building" in farm.build("fence", (1, 2), owner, START, "h").message
 
 
-def test_building_costs_coin_and_wood_and_takes_time(config):
+def _plan(farm, kind, tile, way=""):
+    assert farm.plan(kind, tile, way).ok
+    return max(farm.layout.structures.values(), key=lambda s: s.id)
+
+
+def test_a_plan_costs_nothing_and_never_builds_itself(config):
     farm = Farm(config, 1, START)
     owner = Purse(1_000, {"Wood": 100})
     farm.buy_plot((0, 0), owner)
     fence_rect(farm, owner, 0, 0, 4, 4)
     money, wood = owner.money, owner.goods["Wood"]
-    assert farm.build("coop_small", (1, 1), owner, START).ok
-    coop = config.structure("coop_small")
-    assert owner.money == money - coop.coin and owner.goods["Wood"] == wood - coop.wood
-    built = next(s for s in farm.layout.structures.values() if s.kind == "coop_small")
-    farm.update(START + datetime.timedelta(hours=coop.build_hours - 1), owner)
-    assert not built.built and 0.9 < built.progress(farm.clock) < 1.0
-    farm.update(START + datetime.timedelta(hours=coop.build_hours), owner)
-    assert built.built
+    coop = _plan(farm, "coop_small", (1, 1))
+    assert (owner.money, owner.goods["Wood"]) == (money, wood)
+    assert not coop.started and not coop.paid and coop.progress(config.structure("coop_small")) == 0
+    farm.update(START + datetime.timedelta(days=10), owner)
+    assert not coop.built and coop.worked == 0
+    assert farm.why_not_build("coop_small", (1, 1)) is not None      # a plan takes its place like a building
+
+
+def test_hammering_pays_the_coin_at_the_first_blow_and_builds_by_the_hours_worked(config):
+    farm = Farm(config, 1, START)
+    owner = Purse(1_000, {"Wood": 100})
+    farm.buy_plot((0, 0), owner)
+    fence_rect(farm, owner, 0, 0, 4, 4)
+    definition = config.structure("coop_small")
+    coop = _plan(farm, "coop_small", (1, 1))
+    money, wood = owner.money, owner.goods["Wood"]
+    outcome = farm.hammer(coop.id, owner, 0.5, START)
+    assert outcome.ok and outcome.message == "" and coop.paid and coop.worked == 0.5
+    assert owner.money == money - definition.coin and owner.goods["Wood"] == wood - 1   # the first unit at once
+    farm.hammer(coop.id, owner, definition.build_hours - 1.5, START)
+    assert not coop.built and 0.9 < coop.progress(definition) < 1.0
+    assert owner.money == money - definition.coin                   # the coin only once
+    done = farm.hammer(coop.id, owner, 5, START)
+    assert done.ok and coop.built and "built" in done.message
+    assert owner.goods["Wood"] == wood - definition.wood and coop.used == {"Wood": definition.wood}
+    assert "built already" in farm.hammer(coop.id, owner, 1, START).message
+
+
+def test_materials_are_used_a_unit_at_a_time_and_the_work_waits_for_more(config):
+    farm = Farm(config, 1, START)
+    owner = Purse(1_000, {"Wood": 100, "Stone": 100})
+    for plot in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        farm.buy_plot(plot, owner)
+    fence_rect(farm, owner, 0, 0, 8, 8)
+    definition = config.structure("coop_large")                       # 12 Wood, 6 Stone
+    hands = Purse(1_000, {"Wood": 3, "Stone": 6})
+    coop = _plan(farm, "coop_large", (1, 1))
+    outcome = farm.hammer(coop.id, hands, definition.build_hours, START)
+    # Three Wood carry the work a quarter of the way, and it waits there
+    assert outcome.ok and "no more Wood" in outcome.message and "9 more" in outcome.message
+    assert coop.worked == definition.build_hours * 3 / 12 and coop.used == {"Wood": 3, "Stone": 2}
+    assert hands.goods == {"Wood": 0, "Stone": 4}
+    refused = farm.why_not_hammer(coop.id, hands)
+    assert "Wood in your hands" in refused and "9 more" in refused
+    hands.goods["Wood"] = 9
+    assert farm.hammer(coop.id, hands, definition.build_hours, START).ok and coop.built
+    assert hands.goods == {"Wood": 0, "Stone": 0} and coop.used == {"Wood": 12, "Stone": 6}
+
+
+def test_without_the_coin_in_cash_no_blow_is_struck_and_nothing_taken(config):
+    farm = Farm(config, 1, START)
+    farm.land.add((0, 0))
+    gate = _plan(farm, "gate", (1, 0), "h")
+    poor = Purse(0.5, {"Wood": 5})
+    refused = farm.hammer(gate.id, poor, 10, START)
+    assert not refused.ok and "coin in cash" in refused.message
+    assert poor.money == 0.5 and poor.goods == {"Wood": 5} and gate.worked == 0 and not gate.paid
 
 
 def test_coop_capacities_and_build_times_by_size(config):
@@ -140,15 +193,24 @@ def test_without_wood_or_coin_nothing_is_built_or_taken(config):
     assert poor.goods["Wood"] == 50 and not farm2.layout.structures
 
 
-def test_calling_off_a_building_pays_it_back_but_a_built_one_is_just_gone(config, owner):
+def test_calling_off_a_building_pays_back_what_went_into_it_but_a_built_one_is_just_gone(config, owner):
     farm = _farm_with_land(config, owner)
     fence_rect(farm, owner, 0, 0, 5, 4)
-    farm.build("coop_small", (1, 1), owner, START)
-    coop = next(s for s in farm.layout.structures.values() if s.kind == "coop_small")
+    plan = _plan(farm, "coop_small", (1, 1))
+    dropped = farm.demolish(plan.id, owner)
+    assert dropped.ok and "plan" in dropped.message                 # nothing went into it: nothing back
+    coop = _plan(farm, "coop_small", (1, 1))
     money, wood = owner.money, owner.goods["Wood"]
-    assert farm.demolish(coop.id, owner).ok
-    assert owner.money == money + config.structure("coop_small").coin
-    assert owner.goods["Wood"] == wood + config.structure("coop_small").wood
+    farm.hammer(coop.id, owner, 1, START)
+    assert owner.money < money and owner.goods["Wood"] < wood
+    called_off = farm.demolish(coop.id, owner)
+    assert called_off.ok and "coin and wood are back" in called_off.message
+    assert (owner.money, owner.goods["Wood"]) == (money, wood)
+    farm.build("coop_small", (1, 1), owner, START)
+    money, wood = owner.money, owner.goods["Wood"]
+    built = next(s for s in farm.layout.structures.values() if s.kind == "coop_small")
+    assert "taken down" in farm.demolish(built.id, owner).message
+    assert (owner.money, owner.goods["Wood"]) == (money, wood)
 
 
 def test_everything_costs_at_least_a_coin_and_the_config_refuses_less(config):
@@ -183,8 +245,9 @@ def test_calling_off_the_well_gives_its_stone_back(config):
     farm = Farm(config, 1, START)
     owner = Purse(1_000, {"Wood": 100, "Stone": 8})
     farm.buy_plot((0, 0), owner)
-    farm.build("well", (1, 1), owner, START)
-    well = next(s for s in farm.layout.structures.values() if s.kind == "well")
+    well = _plan(farm, "well", (1, 1))
+    farm.hammer(well.id, owner, config.structure("well").build_hours / 2, START)
+    assert owner.goods == {"Wood": 98, "Stone": 4}
     called_off = farm.demolish(well.id, owner)
     assert called_off.ok and "stone" in called_off.message
     assert owner.goods == {"Wood": 100, "Stone": 8}

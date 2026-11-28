@@ -266,6 +266,10 @@ def draw_map_view(
     farm_build = getattr(game_state, "farm_build", None)
     if farm_build is not None:
         farm_build.draw(screen, map_content_rect, game_map, game_state)
+    # The building hammer in hand: how far the plan worked on or pointed at is (building_hammer.py)
+    hammer = getattr(game_state.game, "building_hammer", None)
+    if hammer is not None:
+        hammer.draw(screen, map_content_rect, game_map, game_state)
 
     # The address the player is looking for, folded at the top, while they look
     note = getattr(game_state.game, "address_note", None)

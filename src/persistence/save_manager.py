@@ -171,6 +171,7 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
             "tiredness": player.tiredness,
             "meal": player.meal.to_save() if getattr(player, "meal", None) is not None else None,
             "rooms": inn_rooms.to_save(player),
+            "tools": list(getattr(player, "tools", [])),
             "daily_cost_of_living": player.daily_cost_of_living,
             "position": list(player.position),
             "in_market_area": player.in_market_area,
@@ -582,6 +583,7 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     player.tiredness = float(p.get("tiredness", 0.0))   # a save from before tiredness: rested
     player.meal = MealEffect.from_save(p.get("meal"))    # a save from before meals' effects: none
     player.rooms = inn_rooms.from_save(p.get("rooms"))   # a save from before the inns' rooms: none booked
+    player.tools = list(p.get("tools", ["building_hammer"]))   # a save from before the tools: the hammer
     player.daily_cost_of_living = p["daily_cost_of_living"]
     player.position = tuple(p["position"])
     player.in_market_area = p["in_market_area"]

@@ -139,6 +139,8 @@ class GameState:
         self.info_window: Optional['InfoWindow'] = None  # For modal dialogs like quit confirmation
         #: Building on the player's chicken farm, while it is open (ui/helper_modules/farm_build_mode.py)
         self.farm_build: Optional[Any] = None
+        #: The tool the player has in hand (the building hammer, ui/helper_modules/building_hammer.py), or None; not saved
+        self.tool: Optional[str] = None
         self.dialogue: Optional[Any] = None  # A story dialogue with a portrait (ui/helper_modules/dialogue.py), e.g. the intro's
         self.warning: Optional[WarningMessage] = None      # For warning messages
         self.cursor_visible: bool = True

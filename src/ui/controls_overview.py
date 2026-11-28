@@ -82,6 +82,9 @@ RIGHT_COLUMN: List[Section] = [
         ([["I"]], "What you carry, open / close"),
         ([["Left click"]], "Warehouse: carry goods and back"),
         ([["Right click"]], "Move one unit of it"),
+        ([["Left click"]], "A tool: take it in hand / put it away"),
+        ([["Hold left"]], "Hammer in hand, by a plan: build it"),
+        ([["Right click"], ["Esc"]], "Put the hammer away"),
     ]),
 ]
 

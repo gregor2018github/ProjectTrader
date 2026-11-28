@@ -66,18 +66,49 @@ def test_every_structure_is_a_house_on_the_map_and_blocks():
     assert all(on_map.houses[sid] is h for h in farm_houses for sid in h.farm_ids)
     assert all(len(h.collision_rects) == len(h.farm_ids) for h in farm_houses)
     assert len(farm_houses) < len(farm.layout.structures)
-    assert any("being built" in h.display_name for h in farm_houses)
     later = START_DATE + datetime.timedelta(days=3)
     farm.update(later, owner)
     on_map.sync(later)
     assert len([h for h in tmx.houses if isinstance(h, Gate)]) == 1
     assert len([h for h in tmx.houses if isinstance(h, Trough)]) == 1
-    assert not any("being built" in h.display_name for h in tmx.houses)
+    assert not any("being built" in h.display_name or "planned" in h.display_name for h in tmx.houses)
     # Taken down, it leaves the map
     barrel = farm.layout.of_kind("water_barrel")[0]
     farm.demolish(barrel.id, owner)
     on_map.sync(later)
     assert barrel.id not in {getattr(h, "farm_id", None) for h in tmx.houses}
+
+
+def test_a_plan_shows_as_a_preview_then_going_up_and_blocks_only_once_built():
+    farm, owner, tmx, on_map = _map_farm()
+    assert farm.plan("trough", (2, 5)).ok
+    trough = max(farm.layout.structures.values(), key=lambda s: s.id)
+    on_map.sync(START_DATE)
+    house = on_map.houses[trough.id]
+    assert "(planned)" in house.display_name and house.collision_rects == []
+    farm.hammer(trough.id, owner, 1, START_DATE)
+    on_map.sync(START_DATE)
+    house = on_map.houses[trough.id]
+    assert "(being built)" in house.display_name and house.collision_rects == []
+    farm.hammer(trough.id, owner, 10, START_DATE)
+    on_map.sync(START_DATE)
+    house = on_map.houses[trough.id]
+    assert "(" not in house.display_name and house.collision_rects
+
+
+def test_the_hammer_takes_materials_only_out_of_the_hands(depot):
+    from src.models.player_farm import HandsOwner
+    game = SimpleNamespace(depot=depot, state=SimpleNamespace(date=START_DATE))
+    hands = HandsOwner(game)
+    depot.receive_goods("Wood", 3, START_DATE)        # into the pack first: 3 carried
+    for slot in depot.starting_slots:                 # and 4 more in the storage, not carried
+        if slot["good"] is None:
+            slot["good"], slot["qty"] = "Wood", 4
+            depot.good_stock["Wood"] += 4
+            break
+    assert hands.holds("Wood") == 3 and DepotOwner(game).holds("Wood") == 7
+    assert not hands.take_goods({"Wood": 4})
+    assert hands.take_goods({"Wood": 2}) and depot.carried("Wood") == 1 and depot.good_stock["Wood"] == 5
 
 
 def test_a_gate_stays_open_when_the_map_is_rebuilt():

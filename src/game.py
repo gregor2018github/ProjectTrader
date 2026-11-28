@@ -11,6 +11,7 @@ from .ui.general_layout.layout import draw_layout, draw_right_bar
 from .models.institutions.market import Market
 from .ui.layout_modules.chart_view import draw_chart
 from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
+from .ui.helper_modules.building_hammer import BuildingHammer
 from .ui.layout_modules.depot_view_chart import draw_depot_chart
 from .ui.layout_modules.ledger_style import draw_depot_sheet
 from .ui.layout_modules.town_plan import TownPlan
@@ -231,6 +232,8 @@ class Game:
         self.farm: Farm = Farm(load_farm_config(), self.sim.seed, self.state.date)
         self.farm_owner: DepotOwner = DepotOwner(self)
         self.farm_map: FarmOnMap = FarmOnMap(self.farm, self.game_map.tmx_map)
+        #: The building hammer at work on the farm's plans (ui/helper_modules/building_hammer.py)
+        self.building_hammer = BuildingHammer()
         self.farm_map.sync(self.state.date)
 
         # Queue of notices (license expiry, rank changes) to be shown as info dialogs one at a time
@@ -1195,6 +1198,9 @@ class Game:
                     else:
                         self.state.contract_acquisition.draw()
 
+                # The building hammer works on a plan while its button is held (building_hammer.py)
+                self.building_hammer.update(delta_time, self.state)
+
                 # Draw minigame overlay if active (e.g. woodhacking)
                 if self.state.minigame:
                     self.state.minigame.update(delta_time)
@@ -1247,7 +1253,7 @@ class Game:
                 if self.state.contract_acquisition:
                     cursor.use(self.state.contract_acquisition.cursor_pointer())
                 else:
-                    cursor.use("hand")
+                    cursor.use(self.building_hammer.pointer(self.state) or "hand")
 
                 pygame.display.update()
         except KeyboardInterrupt:

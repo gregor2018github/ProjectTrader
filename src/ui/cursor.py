@@ -7,6 +7,7 @@ a system cursor made from the game's own images instead, sized to the scaled
 frame so it looks as it would drawn into it. Call ``use()`` with the pointer
 wanted every frame; it only changes anything when that differs.
 """
+import math
 import os
 from typing import Optional
 
@@ -15,13 +16,21 @@ import pygame
 from src.config.constants import PICTURES_PATH, SCREEN_WIDTH, SCREEN_HEIGHT, SIDEBAR_WIDTH
 
 # Each pointer: its image, its height in the game's 1760x1064 pixels, and where
-# its tip is, as a fraction of its size
+# its tip is, as a fraction of its size; optionally turned by so many degrees
+# (counter-clockwise, about the image's middle)
+_HAMMER = os.path.join(PICTURES_PATH, "tool_building_hammer.png")
+#: Where the building hammer's striking face is in its picture (build_tools/Sprite_Manager/hammer_painter.py)
+_HAMMER_FACE = (0.84, 0.57)
 _POINTERS = {
     "hand": (os.path.join(PICTURES_PATH, "cursor_1.png"), 41, (0.0, 0.0)),
     "quill": (os.path.join(PICTURES_PATH, "contracts", "cursor_quill.png"), 80, (0.0, 1.0)),
+    # The building hammer in hand, and swung down on a stroke (its face stays on the point struck)
+    "hammer": (_HAMMER, 46, _HAMMER_FACE),
+    "hammer_strike": (_HAMMER, 46, _HAMMER_FACE, -28),
 }
 
 _images: dict[str, Optional[pygame.Surface]] = {}
+_heights: dict[str, int] = {}   # each pointer's image's height before its turn
 _shown: object = ()  # (pointer, scale) last set; () before the first
 
 
@@ -35,14 +44,37 @@ def _image(pointer: str) -> Optional[pygame.Surface]:
     if pointer not in _images:
         try:
             _images[pointer] = pygame.image.load(_POINTERS[pointer][0]).convert_alpha()
+            _heights[pointer] = _images[pointer].get_height()
+            if len(_POINTERS[pointer]) > 3:
+                _images[pointer] = pygame.transform.rotate(_images[pointer], _POINTERS[pointer][3])
         except (pygame.error, FileNotFoundError) as e:
             print(f"Failed to load cursor '{pointer}': {e}")
             _images[pointer] = None
     return _images[pointer]
 
 
+def _tip(pointer: str):
+    """Where a pointer's tip is, as a fraction of its image's size, after its turn."""
+    entry = _POINTERS[pointer]
+    tip_x, tip_y = entry[2]
+    if len(entry) < 4:
+        return tip_x, tip_y
+    try:
+        w, h = pygame.image.load(entry[0]).get_size()
+    except (pygame.error, FileNotFoundError):
+        return tip_x, tip_y
+    angle = math.radians(entry[3])
+    dx, dy = (tip_x - 0.5) * w, (tip_y - 0.5) * h
+    # pygame turns counter-clockwise on the screen (y down)
+    rx = dx * math.cos(angle) + dy * math.sin(angle)
+    ry = -dx * math.sin(angle) + dy * math.cos(angle)
+    cos, sin = abs(math.cos(angle)), abs(math.sin(angle))
+    new_w, new_h = w * cos + h * sin, w * sin + h * cos
+    return (rx + new_w / 2) / new_w, (ry + new_h / 2) / new_h
+
+
 def use(pointer: Optional[str]) -> None:
-    """Show *pointer* ("hand" or "quill"), or no pointer at all for None."""
+    """Show *pointer* ("hand", "quill", "hammer" or "hammer_strike"), or no pointer at all for None."""
     global _shown
     if pointer is None:
         if _shown is not None:
@@ -60,8 +92,10 @@ def use(pointer: Optional[str]) -> None:
         if image is None:
             pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
         else:
-            _, height, (tip_x, tip_y) = _POINTERS[pointer]
+            (tip_x, tip_y) = _tip(pointer)
             w, h = image.get_size()
+            # A turned picture is taller than it was: the height is the unturned one's
+            height = _POINTERS[pointer][1] * h / _heights.get(pointer, h)
             size = (max(1, round(w * height / h * scale)), max(1, round(height * scale)))
             image = pygame.transform.smoothscale(image, size)
             hotspot = (min(int(tip_x * size[0]), size[0] - 1), min(int(tip_y * size[1]), size[1] - 1))

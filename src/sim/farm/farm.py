@@ -10,7 +10,11 @@ books by category (``books``) beside them.
 
 Each game hour (``_hour``), in this order:
 
-1. what was being built and is ready now stands (pens are worked out anew);
+1. (nothing builds itself: a structure is planned for nothing, ``plan``, and goes
+   up only while the player hammers at it, ``hammer``, which pays its coin at
+   the first stroke and uses its materials, out of what the owner given holds,
+   a unit at a time as the work goes on; ``build`` does both at once, for the
+   headless runner and the tests);
 2. every bird in a pen gets hungrier and thirstier, then eats and drinks from
    its pen's troughs (troughs.py: shared out evenly, the food's effects mixed
    in by rations); a bird carried in the crate gets hungrier and thirstier
@@ -257,8 +261,111 @@ class Farm:
             return self.layout.why_not_edge((tile[0], tile[1], way))
         return self.layout.why_not_building(kind, tile)
 
+    def plan(self, kind: str, tile: Tile, way: str = "") -> Outcome:
+        """Lay something out as a plan, for nothing: it goes up as it is hammered (``hammer``)."""
+        why = self.why_not_build(kind, tile, way)
+        if why:
+            return Outcome(False, why)
+        self.layout.add(kind, tile, way if kind in EDGE_KINDS else "")
+        name = self.config.structure(kind).name
+        return Outcome(True, f"{name} planned. Take your building hammer to it: "
+                             f"{self.describe_cost(kind)}, {_describe_hours(self.config.structure(kind).build_hours)} of work.")
+
+    def describe_cost(self, kind: str) -> str:
+        """"9 coin + 12 Wood + 6 Stone"."""
+        coin, materials = self.cost(kind)
+        return " + ".join([f"{coin:g} coin"] + ([describe_materials(materials)] if materials else []))
+
+    def still_needed(self, structure_id: int) -> Dict[str, int]:
+        """The materials a structure still takes before it stands."""
+        structure = self.layout.structures.get(structure_id)
+        if structure is None or structure.built:
+            return {}
+        materials = self.config.structure(structure.kind).materials()
+        return {good: n - structure.used.get(good, 0) for good, n in materials.items()
+                if n - structure.used.get(good, 0) > 0}
+
+    def why_not_hammer(self, structure_id: int, owner: Owner) -> Optional[str]:
+        """Why no work can be done on a structure now (nothing to build, no coin, no material at hand)."""
+        structure = self.layout.structures.get(structure_id)
+        if structure is None:
+            return "There is nothing there to build."
+        if structure.built:
+            return "That is built already."
+        definition = self.config.structure(structure.kind)
+        if not structure.paid and owner.money + 1e-9 < definition.coin:
+            return (f"Building the {definition.name} costs {definition.coin:g} coin in cash; "
+                    f"you have {owner.money:.0f}.")
+        if self._work_allowed(structure, owner) <= structure.worked + 1e-9:
+            good, left = next(iter(self._short_of(structure, owner).items()))
+            return (f"You need {good} in your hands to go on: the {definition.name} takes "
+                    f"{left} more. Carry it from your storage.")
+        return None
+
+    def _work_allowed(self, structure: Structure, owner: Owner) -> float:
+        """How far, in hours of work, the materials used and those the owner holds let the work go: each
+        unit of a material is used as the work reaches its share (the first at the first stroke)."""
+        definition = self.config.structure(structure.kind)
+        total = definition.build_hours
+        allowed = total
+        for good, n in definition.materials().items():
+            have = structure.used.get(good, 0) + max(0, owner.holds(good))
+            if have < n:
+                allowed = min(allowed, total * have / n)
+        return allowed
+
+    def _short_of(self, structure: Structure, owner: Owner) -> Dict[str, int]:
+        """The materials the work waits for (none held and the next unit due): how many more it takes."""
+        definition = self.config.structure(structure.kind)
+        total = definition.build_hours
+        short = {}
+        for good, n in definition.materials().items():
+            used = structure.used.get(good, 0)
+            if used < n and owner.holds(good) <= 0 and total * used / n <= structure.worked + 1e-9:
+                short[good] = n - used
+        return short
+
+    def hammer(self, structure_id: int, owner: Owner, hours: float, now: datetime.datetime) -> Outcome:
+        """Work `hours` on a planned structure with the hammer, as far as the coin and materials allow: its coin
+        is paid at the first stroke, its materials used a unit at a time as the work reaches each one's
+        share. Built once its build hours are worked; an outcome with no words while it is only going on."""
+        why = self.why_not_hammer(structure_id, owner)
+        if why:
+            return Outcome(False, why)
+        structure = self.layout.structures[structure_id]
+        definition = self.config.structure(structure.kind)
+        total = definition.build_hours
+        target = min(total, structure.worked + max(0.0, hours), self._work_allowed(structure, owner))
+        if not structure.paid:
+            if not self._pay(owner, definition.coin, BUILDING):
+                return Outcome(False, f"Building the {definition.name} costs {definition.coin:g} coin.")
+            structure.paid = True
+        take = {}
+        for good, n in definition.materials().items():
+            due = min(n, math.ceil(target / total * n - 1e-9)) if total > 0 else n
+            if due > structure.used.get(good, 0):
+                take[good] = due - structure.used.get(good, 0)
+        if take and not owner.take_goods(take):
+            return Outcome(False, f"The {definition.name} takes {describe_materials(take)} now.")
+        for good, units in take.items():
+            structure.used[good] = structure.used.get(good, 0) + units
+        structure.worked = target
+        if structure.worked >= total - 1e-9:
+            structure.worked = total
+            structure.built = True
+            self.layout.changed()
+            self._finished(structure, now)
+            return Outcome(True, f"The {definition.name} is built.")
+        short = self._short_of(structure, owner)
+        if short:
+            good, left = next(iter(short.items()))
+            return Outcome(True, f"You have no more {good} in your hands: the {definition.name} "
+                                 f"takes {left} more.")
+        return Outcome(True)
+
     def build(self, kind: str, tile: Tile, owner: Owner, now: datetime.datetime, way: str = "") -> Outcome:
-        """Pay for something and lay it out; it stands once its build time has passed."""
+        """Plan something and hammer it up at once, as a crew would (the headless runner and the tests):
+        nothing is planned or taken unless the coin and every material are there."""
         why = self.why_not_build(kind, tile, way)
         if why:
             return Outcome(False, why)
@@ -270,15 +377,22 @@ class Farm:
             if owner.holds(good) < amount:
                 return Outcome(False, f"A {name} takes {amount} {good}; you hold {owner.holds(good)}. "
                                       "Buy some at the market.")
-        if materials and not owner.take_goods(materials):
-            return Outcome(False, f"A {name} takes {describe_materials(materials)}.")
-        if not self._pay(owner, coin, BUILDING):
-            for good, amount in materials.items():
-                owner.receive_goods(good, amount)
-            return Outcome(False, f"A {name} costs {coin:.0f} coins.")
-        structure = self.layout.add(kind, tile, way if kind in EDGE_KINDS else "", now)
-        hours = self.config.structure(kind).build_hours
-        return Outcome(True, f"{name} going up: ready in {_describe_hours(hours)}.")
+        structure = self.layout.add(kind, tile, way if kind in EDGE_KINDS else "")
+        outcome = self.hammer(structure.id, owner, self.config.structure(kind).build_hours, now)
+        if not structure.built:
+            self.layout.remove(structure.id)
+            return Outcome(False, outcome.message or f"The {name} could not be built.")
+        return Outcome(True, f"{name} built.")
+
+    def _finished(self, structure: Structure, t: datetime.datetime) -> None:
+        """A structure has just been built: a barrel starts full, a trough empty, and the news is told."""
+        name = self.config.structure(structure.kind).name
+        if structure.kind == WATER_BARREL:
+            self.barrels[structure.id] = float(self.config.structure(WATER_BARREL).buckets)
+        if structure.kind == TROUGH:
+            self.troughs.setdefault(structure.id, TroughContents())
+        if not structure.is_edge:
+            self._event(t, "built", f"Your {name} is built.")
 
     def why_not_demolish(self, structure_id: int) -> Optional[str]:
         structure = self.layout.structures.get(structure_id)
@@ -300,13 +414,17 @@ class Farm:
         self.troughs.pop(structure_id, None)
         self.barrels.pop(structure_id, None)
         if not structure.built:
-            coin, materials = self.cost(structure.kind)
-            for good, amount in materials.items():
-                owner.receive_goods(good, amount)
+            for good, amount in structure.used.items():
+                if amount:
+                    owner.receive_goods(good, amount)
+            coin = self.config.structure(structure.kind).coin if structure.paid else 0
             if coin:
                 self._earn(owner, coin, BUILDING)
-            back = " and ".join(["its coin"] + [good.lower() for good in materials])
-            return Outcome(True, f"The {name} was called off; {back} are back.")
+            back = (["its coin"] if coin else []) + [good.lower() for good, n in structure.used.items() if n]
+            if not back:
+                return Outcome(True, f"The plan for the {name} was dropped.")
+            return Outcome(True, f"The {name} was called off; {' and '.join(back)} "
+                                 f"{'is' if len(back) == 1 else 'are'} back.")
         return Outcome(True, f"The {name} was taken down.")
 
     def structure(self, structure_id: int) -> Optional[Structure]:
@@ -542,14 +660,6 @@ class Farm:
         self.clock = _floor_hour(now)
 
     def _hour(self, t: datetime.datetime, owner: Owner) -> None:
-        for structure in self.layout.finish(t):
-            name = self.config.structure(structure.kind).name
-            if structure.kind == WATER_BARREL:
-                self.barrels[structure.id] = float(self.config.structure(WATER_BARREL).buckets)
-            if structure.kind == TROUGH:
-                self.troughs.setdefault(structure.id, TroughContents())
-            if not structure.is_edge:
-                self._event(t, "built", f"Your {name} is built.")
         season = _season(t)
         pens = self.layout.pens()
         by_pen: Dict[Optional[Tile], List[Bird]] = {}

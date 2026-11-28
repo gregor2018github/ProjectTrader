@@ -37,7 +37,7 @@ from .gate import OPEN_DOWN_SORT, Gate
 from .house import House
 from .player_farm_pictures import (
     COOP_SPRITES, FENCE_H_POST, FENCE_V_POST, GATE_H_POST, GATE_V_POST, PIECE_TILES, TROUGH_EMPTY,
-    barrel_picture, fence_picture, gate_picture, load, tinted_feed, under_construction, well_picture,
+    barrel_picture, fence_picture, gate_picture, load, planned, tinted_feed, under_construction, well_picture,
 )
 from .trough import Trough
 
@@ -81,6 +81,17 @@ class DepotOwner:
 
     def receive_goods(self, good: str, units: int) -> bool:
         return self.game.depot.receive_goods(good, units, self.game.state.date)
+
+
+class HandsOwner(DepotOwner):
+    """The farm's owner as the building hammer sees them: cash, and only the goods in their hands (a
+    building's Wood and Stone must be carried to it); what comes back goes into the stock as ever."""
+
+    def holds(self, good: str) -> int:
+        return self.game.depot.carried(good)
+
+    def take_goods(self, goods: Dict[str, int]) -> bool:
+        return self.game.depot.use_carried(goods)
 
 
 class FarmHenView:
@@ -301,13 +312,27 @@ class FarmOnMap:
     def sync(self, now: datetime.datetime) -> None:
         """Rebuild what changed: the structures (and their construction pictures), troughs, chickens."""
         layout = self.farm.layout
-        signature = tuple((s.id, s.built, int(s.progress(now) * CONSTRUCTION_STEPS) if not s.built else -1)
-                          for s in sorted(layout.structures.values(), key=lambda s: s.id))
+        signature = tuple((s.id, s.built, self._step(s)) for s in sorted(layout.structures.values(), key=lambda s: s.id))
         if signature != self._signature:
             self._signature = signature
             self._rebuild(now)
         self.show_troughs()
         self._sync_chickens(now)
+
+    def _step(self, structure: Structure) -> int:
+        """How far a structure shows as built: -1 standing, -2 only planned, else its step of CONSTRUCTION_STEPS."""
+        if structure.built:
+            return -1
+        if not structure.started:
+            return -2
+        return int(structure.progress(self.farm.config.structure(structure.kind)) * CONSTRUCTION_STEPS)
+
+    def _building(self, picture: pygame.Surface, group: List[Structure]) -> pygame.Surface:
+        """The picture of what is not standing yet: a preview while only planned, else going up."""
+        if not any(s.started for s in group):
+            return planned(picture)
+        step = min(max(self._step(s), 0) for s in group) / CONSTRUCTION_STEPS
+        return under_construction(picture, step)
 
     def _rebuild(self, now: datetime.datetime) -> None:
         for sid, house in self.houses.items():
@@ -326,7 +351,12 @@ class FarmOnMap:
             house.farm_id = first.id
             house.farm_ids = [s.id for s in group]
             house.display_name = self.farm.config.structure(first.kind).name + (
-                "" if first.built else " (being built)")
+                "" if first.built else " (being built)" if first.started else " (planned)")
+            if not first.built:
+                # Only what stands blocks the way: the player walks up to a plan, and is never shut in by one
+                house.collision_rects = []
+                if hasattr(house, "_blocking"):
+                    house._blocking = []
             for s in group:
                 self.houses[s.id] = house
             self.tmx.houses.append(house)
@@ -368,8 +398,7 @@ class FarmOnMap:
         house.collision_rect = collision
         house.collision_rects = [collision]
         if not structure.built and house.image is not None:
-            step = int(structure.progress(now) * CONSTRUCTION_STEPS) / CONSTRUCTION_STEPS
-            house.image = under_construction(house.image, step)
+            house.image = self._building(house.image, [structure])
             house.source_image = None
             house.scaled_image_cache = {}
         return house
@@ -438,8 +467,7 @@ class FarmOnMap:
         house.collision_rect = collisions[0].unionall(collisions[1:])
         house.collision_rects = list(collisions)
         if not first.built:
-            progress = min(s.progress(now) for s in group)
-            house.image = under_construction(piece, progress)
+            house.image = self._building(piece, group)
             house.source_image = None
             house.scaled_image_cache = {}
         return house
@@ -449,6 +477,9 @@ class FarmOnMap:
         for sid, house in self.houses.items():
             if not isinstance(house, Trough):
                 continue
+            structure = self.farm.structure(sid)
+            if structure is None or not structure.built:
+                continue                     # a plan keeps its preview picture and name
             contents = self.farm.troughs.get(sid)
             if contents is None or contents.empty:
                 house.show("trough_empty", False)
