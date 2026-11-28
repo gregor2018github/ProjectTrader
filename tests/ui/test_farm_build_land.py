@@ -196,3 +196,31 @@ def test_the_red_close_button_at_the_bars_end_closes_the_mode():
                                                                  farm_build_mode.CLOSE_HOVER)
     mode.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=close.center), state)
     assert state.farm_build is None
+
+
+@pytest.mark.parametrize("choose_land, heading", [(True, "Choosing Land"), (False, "Building on Your Farm")])
+def test_the_mode_opens_with_its_explanation_in_a_box_that_waits_for_ok(choose_land, heading):
+    from src.ui.helper_modules.info_window import InfoWindow
+    state = _state()
+    state.font = state.game.font
+    state.info_window = None
+    farm_build_mode.open_build_mode(state, choose_land=choose_land)
+    box = state.info_window
+    assert isinstance(box, InfoWindow) and box.options == ["OK"] and heading in box.message
+    assert state.warnings == []                          # nothing fading away instead
+    # While it is up, the mode takes nothing (event_handler only routes to the mode without an info window)
+    assert isinstance(state.farm_build, FarmBuildMode)
+
+
+def test_a_click_off_the_land_does_nothing_and_says_nothing():
+    state = _state(plots=[(0, 0)])
+    mode = FarmBuildMode(choose_land=True)
+    mode._game_map = SimpleNamespace(tmx_map=SimpleNamespace(tile_size=32))
+    mode.apply(state, (5000.0, 5000.0))                  # far off the 16 x 16 tiles of land
+    assert state.warnings == [] and mode.chosen == []
+    mode.tool = farm_build_mode.DEMOLISH
+    mode.apply(state, (5000.0, 5000.0))                  # nothing to take down there either
+    assert state.warnings == []
+    mode.tool = farm_build_mode.PLOT
+    mode.apply(state, (10 * 32.0, 10 * 32.0))            # on the land but not next to it: still told why
+    assert state.warnings and "border" in state.warnings[-1]

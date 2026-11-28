@@ -53,6 +53,15 @@ BAR_HEIGHT = 58
 BUTTON_GAP = 4
 #: How far, in screen px, a press must move to pan the map rather than click
 DRAG_PX = 6
+#: The boxes explaining the mode as it opens, until OK
+LAND_HELP = ("**Choosing Land**\n"
+             "Click the plots you want to buy. Each must border your land or another plot you chose;\n"
+             "click a chosen plot again to drop it.\n"
+             "Then press Buy (or Enter) to buy them together.\n"
+             "Drag the map to look around. The red Close button or Escape ends it.")
+BUILD_HELP = ("**Building on Your Farm**\n"
+              "Choose a tool on the bar above the map (keys 1 to 0), then click where it should go.\n"
+              "Drag the map to look around. The red Close button or Escape ends it.")
 BUY = "buy"
 CLEAR = "clear"
 CLOSE = "close"
@@ -101,9 +110,17 @@ def open_build_mode(game_state: 'GameState', choose_land: bool = False) -> None:
     game_map = getattr(game_state.game, "game_map", None)
     if choose_land and game_map is not None:
         mode.look_at_land(game_state.game, game_map)
-        game_state.show_warning("Click the plots you want, then Buy. Drag the map to look around; Escape to stop.")
-    else:
-        game_state.show_warning("Building on your farm: choose a tool above the map; Escape to stop.")
+    _explain(game_state, LAND_HELP if choose_land else BUILD_HELP)
+
+
+def _explain(game_state: 'GameState', text: str) -> None:
+    """How the mode works, in a box that stays until OK (the mode takes no input meanwhile)."""
+    from .info_window import InfoWindow
+    screen = getattr(game_state, "screen", None)
+    font = getattr(game_state, "font", None)
+    if screen is None or font is None:
+        return
+    game_state.info_window = InfoWindow(screen, text, ["OK"], font, getattr(game_state, "game", None))
 
 
 def close_build_mode(game_state: 'GameState') -> None:
@@ -348,6 +365,8 @@ class FarmBuildMode:
         game = game_state.game
         farm, owner, now = game.farm, game.farm_owner, game_state.date
         what, where, why = self._target(game, world)
+        if where is None:
+            return                  # off the land, or nothing to take down there: a click does nothing
         if why:
             game_state.show_warning(why)
             return
