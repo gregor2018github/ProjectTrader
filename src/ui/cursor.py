@@ -19,7 +19,7 @@ from src.config.constants import PICTURES_PATH, SCREEN_WIDTH, SCREEN_HEIGHT, SID
 # its tip is, as a fraction of its size; optionally turned by so many degrees
 # (counter-clockwise, about the image's middle)
 _HAMMER = os.path.join(PICTURES_PATH, "tool_building_hammer.png")
-#: Where the building hammer's striking face is in its picture (build_tools/Sprite_Manager/hammer_painter.py)
+#: Where the building mallet's striking end is in its picture (build_tools/Sprite_Manager/hammer_painter.py)
 _HAMMER_FACE = (0.84, 0.57)
 _POINTERS = {
     "hand": (os.path.join(PICTURES_PATH, "cursor_1.png"), 41, (0.0, 0.0)),

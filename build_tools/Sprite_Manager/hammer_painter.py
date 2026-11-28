@@ -2,11 +2,12 @@
 
 Pixel art like the goods' icons (``assets/pictures/<good>_icon.png``): drawn on
 a ``GRID`` square, one pixel at a time, then blown up ``SCALE`` times without
-smoothing, with a dark outline round it. It lies across the picture, its oak
-handle from the bottom left up to the iron head at the top right: a leather
-wrapped grip at the butt, iron straps (langets) riveted down the handle under
-the head, a wedge showing on its top, a flared striking face pointing down to
-the right and a split claw curling back on the other side. Every pixel is
+smoothing, with a dark outline round it. It is a carpenter's wooden mallet
+(a beetle), lying across the picture: a long handle of grey-green weathered
+wood with a darker worn grip and a wooden knob at its butt, from the bottom
+left up to the big head at the top right, a block of three planks pegged
+together, their seams dark and their end grain showing at both striking ends,
+the handle's end poking out through its top as a peg. Every pixel is
 worked out from where it lies along the handle and across it, so the slanted
 edges stay clean.
 
@@ -32,61 +33,55 @@ SCALE = 4
 Colour = Tuple[int, int, int]
 OUTLINE: Colour = (38, 26, 20)
 #: Each material in three tones: lit, middle, shaded
-WOOD = ((214, 160, 98), (176, 122, 70), (128, 84, 46))
-LEATHER = ((128, 82, 54), (98, 60, 40), (70, 42, 28))
-IRON = ((214, 218, 224), (158, 164, 174), (100, 106, 118))
-STRAP = ((170, 172, 178), (122, 126, 136), (84, 88, 98))
-RIVET: Colour = (232, 228, 214)
+#: The head's planks, their end grain and the seams between them
+PLANK = ((196, 150, 96), (158, 114, 68), (112, 78, 44))
+END_GRAIN = ((214, 178, 126), (184, 146, 96), (140, 104, 64))
+SEAM: Colour = (74, 50, 30)
+#: The handle: weathered grey-green wood, a darker worn grip, a knob of plain wood at the butt
+HANDLE = ((150, 162, 118), (112, 124, 88), (78, 88, 62))
+GRIP = ((120, 128, 92), (90, 98, 70), (62, 68, 48))
+KNOB = ((176, 134, 84), (140, 100, 60), (100, 70, 40))
 
 #: The handle's butt and its top, in grid pixels; the head sits across its top
-BUTT = (3.5, 29.5)
-TOP = (21.5, 11.5)
+BUTT = (3.0, 30.0)
+TOP = (24.0, 10.0)
 
 
 def _axes():
     ux, uy = TOP[0] - BUTT[0], TOP[1] - BUTT[1]
     length = math.hypot(ux, uy)
     ux, uy = ux / length, uy / length
-    # Across the handle: to the bottom right, the way the striking face points
+    # Across the handle: to the bottom right, the way the head's striking end points
     return (ux, uy), (-uy, ux), length
 
 
 def _part(a: float, b: float, length: float) -> Optional[Tuple[str, int]]:
-    """What lies at `a` along the handle from its butt and `b` across it (+ towards the face): the
-    material and its tone (0 lit, 1 middle, 2 shaded), or None. The light falls from the top: on the
-    head's top (+a) and the handle's claw side (-b)."""
-    head = length - 1.0                       # the head's middle, along the handle
-    # The head: an iron bar across the handle's top, a little thicker towards the face
-    if -2.7 <= a - head <= 2.7 and -3.0 <= b <= 5.5:
-        return "iron", 0 if a - head > 1.3 else 2 if a - head < -1.4 else 1
-    # The striking face: flared, wider than the head, its polished end bright
-    if -3.6 <= a - head <= 3.6 and 5.5 < b <= 9.0:
-        if b > 8.0:
-            return "iron", 0
-        return "iron", 0 if a - head > 2.0 else 2 if a - head < -2.0 else 1
-    # The claw: curling back towards the butt, narrowing, split down its middle
-    if -10.5 <= b < -3.0:
-        reach = -b - 3.0                      # 0 at the head, 7.5 at the tip
-        middle = head - 0.10 * reach ** 1.75
-        half = 2.8 - 0.25 * reach
-        if abs(a - middle) <= half:
-            if 2.5 < reach < 7.0 and abs(a - middle) < 0.4:
-                return "split", 0
-            return "iron", 0 if a - middle > 0.6 else 2 if a - middle < -0.6 else 1
-        return None
-    # Iron straps riveted down the handle under the head, a little wider than it
-    if head - 7.5 <= a < head - 2.7 and abs(b) <= 2.2:
-        if abs(b) <= 0.7 and abs(a - (head - 5.2)) < 0.7:
-            return "rivet", 0
-        return "strap", 0 if b < -0.8 else 2 if b > 0.8 else 1
-    # The handle, a knob at the butt, the grip wrapped in leather
-    width = 2.1 if a < 2.0 else 1.6
-    if -0.8 <= a < head - 2.7 and abs(b) <= width:
-        tone = 0 if b < -0.6 else 2 if b > 0.6 else 1
-        if 2.0 <= a <= 10.0:
-            band = (a - 2.0) % 2.5
-            return "leather", 2 if band < 0.8 else tone
-        return "wood", tone
+    """What lies at `a` along the handle from its butt and `b` across it: the material and its tone (0 lit,
+    1 middle, 2 shaded), or None. The light falls from the top: on the head's top (+a) and the handle's
+    upper side (-b)."""
+    head = length - 3.5                       # the head's middle, along the handle
+    along = a - head
+    # The peg: the handle's end poking out through the head's top
+    if 4.6 < along <= 6.6 and abs(b) <= 1.0:
+        return "knob", 0 if b < -0.3 else 1
+    # The head: a block of three planks across the handle's top, its striking ends showing end grain
+    if abs(along) <= 4.6 and abs(b) <= 8.6:
+        if abs(abs(along) - 1.55) < 0.45:
+            return "seam", 0
+        if abs(b) > 7.4:
+            return "end", 0 if along > 1.5 else 2 if along < -1.5 else 1
+        plank_top = along > 1.55 and along > 3.9 or (-1.55 < along <= 1.55 and along > 0.9) or             (along <= -1.55 and along > -2.2)
+        plank_bottom = along < -3.9 or (-1.55 < along <= 1.55 and along < -0.9) or (1.55 < along < 2.2)
+        return "plank", 0 if plank_top else 2 if plank_bottom else 1
+    # The handle, a knob of plain wood at the butt and a worn grip above it
+    if -0.8 <= a < head - 4.6:
+        if a < 2.0:
+            if abs(b) <= 2.1:
+                return "knob", 0 if b < -0.7 else 2 if b > 0.7 else 1
+            return None
+        if abs(b) <= 1.55:
+            tone = 0 if b < -0.6 else 2 if b > 0.6 else 1
+            return ("grip" if a <= 9.0 else "handle"), tone
     return None
 
 
@@ -94,8 +89,8 @@ def paint_grid() -> pygame.Surface:
     """The hammer at its own size, GRID square, with its outline."""
     (ux, uy), (vx, vy), length = _axes()
     palette: Dict[str, Tuple[Colour, Colour, Colour]] = {
-        "wood": WOOD, "wedge": (WOOD[0], WOOD[0], WOOD[0]), "leather": LEATHER, "iron": IRON, "strap": STRAP,
-        "split": (OUTLINE, OUTLINE, OUTLINE), "rivet": (RIVET, RIVET, RIVET),
+        "plank": PLANK, "end": END_GRAIN, "seam": (SEAM, SEAM, SEAM), "handle": HANDLE, "grip": GRIP,
+        "knob": KNOB,
     }
     surface = pygame.Surface((GRID, GRID), pygame.SRCALPHA)
     for y in range(GRID):
