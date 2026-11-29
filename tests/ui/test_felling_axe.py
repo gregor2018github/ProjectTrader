@@ -154,7 +154,7 @@ def test_the_player_steps_up_beside_the_trunk_facing_it(pressed):
     fx, fy = state.game.game_map.map_player.feet
     tx, ty = tree.trunk
     assert fx < tx and fy == ty + felling_axe.STAND_IN_FRONT_PX
-    assert axe._facing_right
+    assert axe.work.facing_right
 
 
 def test_holding_the_button_chops_it_down_and_its_wood_lies_where_it_fell(pressed):
@@ -195,7 +195,7 @@ def test_walking_off_stops_the_chopping(pressed):
     _run(axe, state, 0.3)
     state.game.game_map.map_player.vel_x = 1
     axe.update(DT, state)
-    assert axe.target is None and axe.swing is None
+    assert axe.target is None and axe.work.swing is None
 
 
 def test_escape_and_a_right_click_put_it_away(pressed):
@@ -257,3 +257,12 @@ def test_the_axe_is_among_the_tools_of_a_new_game_and_an_older_save():
     assert felling_axe.TOOL in Player("x", 1.0).tools
     from src.ui.helper_modules.player_inventory import TOOL_INFO
     assert TOOL in TOOL_INFO
+
+
+def test_with_their_own_side_of_the_trunk_blocked_they_go_round(pressed):
+    state, axe, tree = _setup()
+    tmx = state.game.game_map.tmx_map
+    tmx.is_standable = lambda x, y: x > tree.trunk[0]
+    _click(axe, state, tree)
+    _run(axe, state, 1.0)
+    assert state.game.game_map.map_player.feet[0] > tree.trunk[0] and not axe.work.facing_right

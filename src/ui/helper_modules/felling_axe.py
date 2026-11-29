@@ -28,7 +28,8 @@ import pygame
 
 from ...models import tree_felling as rules
 from ...models.player_farm import tree_tiles
-from ..layout_modules.chopping_pose import chopper
+from ..layout_modules.chopping_pose import AXE
+from .tool_work import ToolWork
 
 if TYPE_CHECKING:
     from ...game_state import GameState
@@ -42,8 +43,6 @@ TOOL_PICTURE = "tool_felling_axe.png"
 TIP_SEEN = "felling_axe_help"
 #: How near the player's feet must be to a trunk to chop it, in tiles
 REACH_TILES = 2.5
-#: How fast the player steps up beside the trunk, in tiles a second
-STEP_TILES_PER_S = 6.0
 #: How far in front of the trunk's foot the player stands, in world pixels, so they are drawn in front of it
 STAND_IN_FRONT_PX = 3
 #: How far into the trunk the blade bites, in world pixels from its middle towards the player
@@ -116,15 +115,14 @@ class FellingAxe:
     def __init__(self) -> None:
         #: The tree being chopped, while the player is at it
         self.target: Optional['Tree'] = None
-        self.swing: Optional[rules.Swing] = None
+        #: The player stepping up to the trunk and swinging (tool_work.py)
+        self.work = ToolWork(AXE)
         self.holding = False
         #: Blows struck so far, by tree (not saved: a tree left half-chopped heals over a reload)
         self.blows: Dict[int, int] = {}
         self.falling: Optional[_Falling] = None
         self._last_blow: Dict[int, Tuple['Tree', float, int]] = {}
         self._clock = 0.0
-        self._glide: Optional[Tuple[float, float]] = None   # the player's feet are stepping to here
-        self._facing_right = True
         self._bits: List[list] = []                          # x, y, vx, vy, age, life, size, colour, ground
         self._bit_pictures: Dict[Tuple, pygame.Surface] = {}
         self._view: Optional[pygame.Rect] = None
@@ -144,16 +142,13 @@ class FellingAxe:
             return None
         if self._view is None or not self._view.collidepoint(pygame.mouse.get_pos()):
             return None
-        striking = self.swing is not None and rules.Swing.STRIKE_AT - rules.STRIKE_S <= self.swing.t \
-            < rules.Swing.STRIKE_AT + rules.HOLD_S
-        return "axe_strike" if striking else "axe"
+        return "axe_strike" if self.work.striking else "axe"
 
     def stop(self) -> None:
         """Stop chopping (the tree in the middle of falling still falls)."""
         self.target = None
-        self.swing = None
         self.holding = False
-        self._glide = None
+        self.work.stop()
 
     def reset(self) -> None:
         """A save loaded: no blows struck, nothing falling."""
@@ -227,15 +222,15 @@ class FellingAxe:
         height, stem = self.size_of(tree)
         return rules.wood_yield(height, tree.broadleaf, stem)
 
-    def _stand_spot(self, tree: 'Tree') -> Tuple[float, float]:
-        """Where the player stands to chop: beside the trunk on their own side, the blade just reaching it."""
+    def _stand_spot(self, tree: 'Tree', right: Optional[bool] = None) -> Tuple[float, float]:
+        """Where the player stands to chop: beside the trunk on their own side (or the side `right` says, left of
+        it for True), the blade just reaching it."""
         tx, ty = tree.trunk
-        figure = chopper(getattr(self._game_map.map_player, "hair", None))
-        reach_x, _ = figure.blade_from_feet(figure.strike_angle)
-        scale = self._game_map.map_player.sprite_height / float(figure.standing_scene_height)
-        fx, _ = self._game_map.map_player.feet
-        right = fx <= tx            # the player keeps to the side they came from
-        offset = max(tree.tile_size * 0.6, reach_x * scale - (tree.stem_thick * tree.tile_size / 2 - BITE_PX))
+        player = self._game_map.map_player
+        fx, _ = player.feet
+        if right is None:
+            right = fx <= tx        # the player keeps to the side they came from
+        offset = max(tree.tile_size * 0.6, self.work.reach(player) - (tree.stem_thick * tree.tile_size / 2 - BITE_PX))
         return (tx - offset if right else tx + offset), ty + STAND_IN_FRONT_PX
 
     # -- input --------------------------------------------------------------------------------
@@ -281,16 +276,16 @@ class FellingAxe:
     def start(self, tree: 'Tree') -> None:
         """Start chopping a tree: step up beside it and swing."""
         if self.target is not tree:
-            self.swing = None
+            self.work.stop()
         self.target = tree
         self.holding = True
-        spot = self._stand_spot(tree)
-        self._facing_right = spot[0] < tree.trunk[0]
-        self._glide = spot if self._game_map.tmx_map.is_standable(*spot) else None
-        player = self._game_map.map_player
-        player.stop_footstep_sound()
-        if self.swing is None:
-            self.swing = rules.Swing(chopper(getattr(player, "hair", None)).strike_angle)
+        # Their own side of the trunk, else the other; with neither free they chop from where they stand
+        own = self._stand_spot(tree)
+        for spot in (own, self._stand_spot(tree, own[0] >= tree.trunk[0])):
+            if self._game_map.tmx_map.is_standable(*spot):
+                self.work.begin(self._game_map.map_player, spot, spot[0] < tree.trunk[0])
+                return
+        self.work.begin(self._game_map.map_player, None, self._game_map.map_player.feet[0] < tree.trunk[0])
 
     # -- each frame -----------------------------------------------------------------------------
 
@@ -312,38 +307,11 @@ class FellingAxe:
             return
         if not pygame.mouse.get_pressed()[0]:
             self.holding = False
-        if self._glide is not None:
-            fx, fy = player.feet
-            gx, gy = self._glide
-            step = STEP_TILES_PER_S * tree.tile_size * dt
-            distance = math.hypot(gx - fx, gy - fy)
-            if distance <= step:
-                player.place_feet(gx, gy)
-                self._glide = None
-            else:
-                player.place_feet(fx + (gx - fx) * step / distance, fy + (gy - fy) * step / distance)
-            return                                     # the swing waits till they are there
-        if self.swing is None:
-            if not self.holding:
-                self._face(player)
-                self.target = None
-                return
-            self.swing = rules.Swing(chopper(getattr(player, "hair", None)).strike_angle)
-        if self.swing.advance(dt):
+        struck, finished = self.work.step(dt, player, tree.tile_size, self.holding)
+        if struck:
             self._blow(game_state, tree)
-        if self.swing is not None and self.swing.done:
-            self.swing = None
-
-    def _face(self, player) -> None:
-        """Leave the player standing turned to the tree."""
-        animator = getattr(player, "animator", None)
-        if animator is None:
-            return
-        direction = "right" if self._facing_right else "left"
-        if direction in getattr(animator, "frames", {}):
-            animator.current_direction = direction
-            player.sprite = animator.get_current_frame()
-            player.source_sprite = animator.get_current_source_frame()
+        if finished:
+            self.target = None
 
     def _blow(self, game_state: 'GameState', tree: 'Tree') -> None:
         game = game_state.game
@@ -353,7 +321,7 @@ class FellingAxe:
         self._last_blow[key] = (tree, self._clock, blows)
         self._sound(game, "chop_", CHOP_VOLUME)
         tx, ty = tree.trunk
-        side = 1 if self._facing_right else -1
+        side = 1 if self.work.facing_right else -1
         self._throw(tx - side * tree.stem_thick * tree.tile_size / 2, ty - tree.tile_size * 0.8, ty + 2,
                     CHIPS_PER_BLOW, CHIP_COLOURS, -side)
         if blows >= self.needed(tree):
@@ -366,7 +334,7 @@ class FellingAxe:
             self._finish(game_state)
         self.falling = _Falling(tree, side)
         self.stop()
-        self._face(self._game_map.map_player)
+        self.work.face(self._game_map.map_player)
         if "tree_fall" in (getattr(game_state.game, "sounds", None) or {}):
             game_state.game.play_sound("tree_fall", FALL_VOLUME)
 
@@ -453,7 +421,7 @@ class FellingAxe:
             if since >= rules.WIGGLE_S:
                 del self._last_blow[key]
                 continue
-            side = 1 if (self._facing_right if self.target is tree else tree.trunk[0] >= self._game_map.map_player.feet[0]) else -1
+            side = 1 if (self.work.facing_right if self.target is tree else tree.trunk[0] >= self._game_map.map_player.feet[0]) else -1
             poses[tree] = (rules.wiggle_angle(since, side, blows), 1.0)
         if self.falling is not None:
             poses[self.falling.tree] = (rules.fall_angle(self.falling.t, self.falling.side), rules.fade(self.falling.t))
@@ -501,19 +469,8 @@ class FellingAxe:
             sx, sy = camera.apply(bit[0], bit[1])
             render_queue.append({'sprite': self._bit_picture(size, bit[7]), 'pos': (sx + offset_x, sy + offset_y),
                                  'y_sort': bit[8]})
-        if self.target is None:
-            return
-        player = game_map.map_player
-        entry = next((e for e in render_queue if e.get('owner') is player), None)
-        if entry is None:
-            return
-        figure = chopper(getattr(player, "hair", None))
-        angle = self.swing.angle() if self.swing is not None else rules.REST_ANGLE
-        height = max(8, round(player.sprite_height * zoom))
-        picture, (ax, ay) = figure.frame(angle, height, self._facing_right)
-        sx, sy = camera.apply(*player.feet)
-        entry['sprite'] = picture
-        entry['pos'] = (sx + offset_x - ax, sy + offset_y - ay)
+        if self.target is not None:
+            self.work.queue_entry(render_queue, game_map, offset_x, offset_y)
 
     def draw(self, screen: pygame.Surface, view: pygame.Rect, game_map, game_state: 'GameState') -> None:
         """Over the tree pointed at or chopped: how far it is cut and what it gives, or why it may not be."""

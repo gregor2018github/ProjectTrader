@@ -148,6 +148,10 @@ def draw_map_view(
     axe = getattr(game_state.game, "felling_axe", None)
     if axe is not None:
         axe.queue_entries(render_queue, game_map, offset_x, offset_y)
+    # and swinging the building hammer at a plan (building_hammer.py)
+    hammer_at_work = getattr(game_state.game, "building_hammer", None)
+    if hammer_at_work is not None:
+        hammer_at_work.queue_entries(render_queue, game_map, offset_x, offset_y)
     # The churchyard ghost on foggy nights, sorted in like a townsperson (ghost_view.py)
     ghost = ghost_entry(getattr(game_map.tmx_map, "ghost", None), game_map.camera, offset_x, offset_y,
                         game_map.tmx_map.tile_size)

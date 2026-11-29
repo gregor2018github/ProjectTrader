@@ -9,13 +9,32 @@ from src.sim.farm.owner import Purse
 from src.ui import cursor
 from src.ui.helper_modules import building_hammer
 from src.ui.helper_modules.building_hammer import (
-    HAMMER_SECONDS_PER_HOUR, REACH_TILES, STROKE_SECONDS, TIP_SEEN, TOOL, BuildingHammer, put_away, take_in_hand,
+    HAMMER_SECONDS_PER_HOUR, REACH_TILES, STAND_IN_FRONT_PX, TIP_SEEN, TOOL, BuildingHammer, put_away, take_in_hand,
 )
 from tests.fakes import START_DATE
 from tests.sim.farm.conftest import fence_rect, make_config
 
 TILE = 32
 VIEW = pygame.Rect(0, 0, 900, 700)
+DT = 1 / 60
+
+
+class FakePlayer:
+    """The map player as the hammer uses it: where the feet are, and the height of the standing sprite."""
+
+    hair = None
+    sprite_height = 52
+    vel_x = vel_y = 0
+    animator = None
+
+    def __init__(self, feet):
+        self.feet = feet
+
+    def place_feet(self, x, y):
+        self.feet = (x, y)
+
+    def stop_footstep_sound(self):
+        pass
 
 
 @pytest.fixture(autouse=True)
@@ -64,8 +83,8 @@ def _setup(depot, feet=(3 * TILE, 5 * TILE + 8)):
     state.show_warning = state.warnings.append
     game.state = state
     game_map = SimpleNamespace(camera=SimpleNamespace(zoom=1.0, x=0, y=0, apply=lambda x, y: (x, y)),
-                               tmx_map=SimpleNamespace(tile_size=TILE),
-                               map_player=SimpleNamespace(feet=feet))
+                               tmx_map=SimpleNamespace(tile_size=TILE, is_standable=lambda x, y: True),
+                               map_player=FakePlayer(feet))
     hammer = BuildingHammer()
     hammer.draw(pygame.Surface(VIEW.size), VIEW, game_map, state)
     game.building_hammer = hammer
@@ -81,18 +100,24 @@ def _press(hammer, state, pos=(2 * TILE + 20, 3 * TILE + 16)):
     return hammer.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos), state)
 
 
+def _run(hammer, state, seconds, until=None):
+    for _ in range(int(seconds / DT)):
+        hammer.update(DT, state)
+        if until is not None and until():
+            return True
+    return False
+
+
 def test_holding_the_button_on_a_plan_raises_it_blow_by_blow_out_of_what_is_carried(depot, pressed):
     state, hammer, plan = _setup(depot)
     trough = state.game.farm.config.structure("trough")
     _carry(depot, "Wood", trough.wood)
     money = depot.money
     assert _press(hammer, state) and hammer.working == plan.id
-    hammer.update(0.01, state)                                # the first blow falls at once
-    assert plan.paid and depot.money == pytest.approx(money - trough.coin)
-    assert hammer._strike > 0                                 # the pointer swung down
+    assert _run(hammer, state, 1.5, until=lambda: plan.paid)  # the first blow, once stepped up and swung
+    assert depot.money == pytest.approx(money - trough.coin)
     seconds = trough.build_hours * HAMMER_SECONDS_PER_HOUR
-    for _ in range(int(seconds / STROKE_SECONDS) + 3):
-        hammer.update(STROKE_SECONDS, state)
+    _run(hammer, state, seconds + 2.0)
     assert plan.built and hammer.working is None
     assert depot.carried("Wood") == 0 and any("built" in w for w in state.warnings)
     assert state.game.synced                                  # the map was told after each blow
@@ -102,15 +127,14 @@ def test_the_work_stops_when_the_button_is_let_go_and_goes_on_from_there(depot, 
     state, hammer, plan = _setup(depot)
     _carry(depot, "Wood", 1)
     _press(hammer, state)
-    hammer.update(STROKE_SECONDS, state)
+    assert _run(hammer, state, 1.5, until=lambda: plan.worked > 0)
     worked = plan.worked
-    assert worked > 0
-    pressed["left"] = False
-    hammer.update(STROKE_SECONDS, state)
+    pressed["left"] = False                                    # the swing in hand is through, then no more
+    _run(hammer, state, 2.0)
     assert hammer.working is None and plan.worked == worked
     pressed["left"] = True
     _press(hammer, state)
-    hammer.update(STROKE_SECONDS, state)
+    _run(hammer, state, 2.0)
     assert plan.worked > worked
 
 
@@ -155,7 +179,8 @@ def test_the_pointer_is_the_hammer_only_over_the_map_and_its_face_is_the_hotspot
     state, hammer, plan = _setup(depot)
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (100, 100))
     assert hammer.pointer(state) == "hammer"
-    hammer._strike = 0.1
+    swing = hammer.work.swing = hammer.work.new_swing(hammer._game_map.map_player)
+    swing.t = swing.strike_at                                  # the mallet on the plan
     assert hammer.pointer(state) == "hammer_strike"
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (VIEW.right + 50, 100))
     assert hammer.pointer(state) is None
@@ -176,3 +201,28 @@ def test_the_inventory_shows_the_hammer_and_a_click_takes_it_in_hand(depot):
     window.draw()
     box = window.sections[TOOLS].slot_rects[0][0]
     assert window.handle_click(box.center) and state.tool == TOOL
+
+
+def test_the_player_steps_up_in_front_of_the_plan_facing_it_and_swings_the_mallet(depot, pressed):
+    state, hammer, plan = _setup(depot, feet=(TILE, 5 * TILE + 8))
+    _carry(depot, "Wood", 1)
+    assert _press(hammer, state)
+    area = hammer._area(state.game.farm, plan, TILE)
+    _run(hammer, state, 0.6)
+    fx, fy = hammer._game_map.map_player.feet
+    assert fy == area.bottom + STAND_IN_FRONT_PX and fx < area.left   # in front of it, on the player's side
+    assert hammer.work.facing_right and not hammer.in_the_way(state.game, plan)
+    own = pygame.Surface((32, 52), pygame.SRCALPHA)
+    queue = [{'sprite': own, 'pos': (0, 0), 'y_sort': 1, 'owner': hammer._game_map.map_player}]
+    hammer.queue_entries(queue, hammer._game_map, 0, 0)
+    assert queue[0]['sprite'] is not own                      # the figure swinging the mallet in their place
+
+
+def test_with_their_own_side_blocked_they_go_round_to_the_other(depot, pressed):
+    state, hammer, plan = _setup(depot, feet=(TILE, 5 * TILE + 8))
+    _carry(depot, "Wood", 1)
+    area = hammer._area(state.game.farm, plan, TILE)
+    hammer._game_map.tmx_map.is_standable = lambda x, y: x > area.centerx      # nothing left of it to stand on
+    assert _press(hammer, state)
+    _run(hammer, state, 1.0)
+    assert hammer._game_map.map_player.feet[0] > area.right and not hammer.work.facing_right

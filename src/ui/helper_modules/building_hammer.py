@@ -7,14 +7,18 @@ them with this hammer. It is a tool in their inventory (``Player.tools``,
 pointer becomes the hammer (``cursor.py``: "hammer", "hammer_strike").
 
 With it in hand the player stands by a plan (within ``REACH_TILES``) and holds
-the left button on it: every ``HAMMER_SECONDS_PER_HOUR`` of real time held is an
-hour of the plan's work done (``Farm.hammer``), with a blow every
-``STROKE_SECONDS`` (a ``hammer_wood_*`` sound, the pointer swung down). The
+the left button on it: they step up to it, in front of it on their side
+(``stand_spot``), face it and swing the mallet as the felling axe is swung,
+with the woodhacking minigame's figure (``tool_work.py``). Every blow does the
+work of the time since the last: each ``HAMMER_SECONDS_PER_HOUR`` of real time
+at it is an hour of the plan's work done (``Farm.hammer``), with a
+``hammer_wood_*`` sound and the pointer swung down. The
 first blow pays the plan's coin out of the purse, and its Wood and Stone are
 used a unit at a time as the work goes on, out of what the player carries
 (``HandsOwner``: the goods in their hands, which are filled at their storage),
-so a big building may take more than one trip. Letting go, walking off or
-running out of what it takes stops the work, which is kept. Escape or a
+so a big building may take more than one trip. Letting go ends the work once
+the swing in hand is through; walking off or running out of what it takes
+stops it at once. What was done is kept. Escape or a
 right-click puts the hammer away. A bar over the plan shows how far it is, and
 hovering one says what it still takes.
 """
@@ -26,6 +30,8 @@ import pygame
 
 from ...models.player_farm import HandsOwner
 from ...sim.farm.farm import describe_materials
+from ..layout_modules.chopping_pose import HAMMER
+from .tool_work import ToolWork
 
 if TYPE_CHECKING:
     from ...game_state import GameState
@@ -40,9 +46,10 @@ TIP_SEEN = "building_hammer_help"
 HAMMER_SECONDS_PER_HOUR = 0.5
 #: How near the player must stand to a plan to work on it, in tiles from its edge
 REACH_TILES = 2.0
-#: A blow every so often while the button is held, and how long the pointer stays swung down
-STROKE_SECONDS = 0.45
-STRIKE_SHOW_SECONDS = 0.12
+#: How far in front of a plan's base line the player stands, in world pixels, so they are drawn in front of it
+STAND_IN_FRONT_PX = 3
+#: How far into a building's side the mallet's head lands, in world pixels
+BITE_PX = 4
 #: How near an edge's line the pointer must be, in tiles, to take the fence or gate planned there
 EDGE_PICK_TILES = 0.5
 #: How far above its footprint a building's picture reaches, in tiles, for pointing at it
@@ -98,8 +105,11 @@ class BuildingHammer:
     def __init__(self) -> None:
         #: The plan being worked on while the button is held
         self.working: Optional[int] = None
-        self._since_stroke = 0.0
-        self._strike = 0.0
+        #: The player stepping up to the plan and swinging (tool_work.py)
+        self.work = ToolWork(HAMMER)
+        self.holding = False
+        #: Seconds at the work since the last blow: what the next blow does
+        self._since_blow = 0.0
         self._view: Optional[pygame.Rect] = None
         self._game_map = None
         self._font = None
@@ -116,11 +126,12 @@ class BuildingHammer:
             return None
         if self._view is None or not self._view.collidepoint(pygame.mouse.get_pos()):
             return None                        # over the bars and the sidebar the hand points as ever
-        return "hammer_strike" if self._strike > 0 else "hammer"
+        return "hammer_strike" if self.work.striking else "hammer"
 
     def stop(self) -> None:
         self.working = None
-        self._strike = 0.0
+        self.holding = False
+        self.work.stop()
 
     # -- where -------------------------------------------------------------------------------
 
@@ -175,11 +186,61 @@ class BuildingHammer:
         dy = max(area.top - fy, 0, fy - area.bottom)
         return math.hypot(dx, dy) <= REACH_TILES * tile
 
-    def in_the_way(self, game, structure) -> bool:
-        """Whether the player's feet stand where the structure goes (it would shut them in)."""
-        fx, fy = self._game_map.map_player.feet
-        feet = pygame.Rect(fx - PLAYER_FEET[0] / 2, fy - PLAYER_FEET[1], *PLAYER_FEET)
-        return feet.colliderect(self._area(game.farm, structure, self._game_map.tmx_map.tile_size))
+    def in_the_way(self, game, structure, feet: Optional[Tuple[float, float]] = None) -> bool:
+        """Whether the player's feet (or feet standing there) are where the structure goes (it would shut them
+        in)."""
+        fx, fy = feet or self._game_map.map_player.feet
+        box = pygame.Rect(fx - PLAYER_FEET[0] / 2, fy - PLAYER_FEET[1], *PLAYER_FEET)
+        return box.colliderect(self._area(game.farm, structure, self._game_map.tmx_map.tile_size))
+
+    def stand_spot(self, game, structure, right: Optional[bool] = None) -> Tuple[Tuple[float, float], bool]:
+        """Where the player stands to build a plan, and whether they face right: on their own side of it (or
+        the side `right` says), the mallet's head reaching it; in front of a building or a fence across (their
+        base line), beside a fence running down the picture."""
+        tile = self._game_map.tmx_map.tile_size
+        player = self._game_map.map_player
+        area = self._area(game.farm, structure, tile)
+        fx, fy = player.feet
+        reach = self.work.reach(player)
+        if right is None:
+            right = fx <= area.centerx
+        clear = PLAYER_FEET[0] / 2 + 1
+        if structure.is_edge and structure.edge[2] == "v":
+            x = area.centerx - max(reach, clear) if right else area.centerx + max(reach, clear)
+            y = min(max(fy, area.top + PLAYER_FEET[1]), area.bottom + STAND_IN_FRONT_PX)
+            return (x, y), right
+        if structure.is_edge:
+            target = area.centerx
+        else:
+            target = area.left + BITE_PX if right else area.right - BITE_PX
+        x = target - reach if right else target + reach
+        return (x, area.bottom + STAND_IN_FRONT_PX), right
+
+    def start(self, game, plan) -> None:
+        """Set to work on a plan: step up to it and swing (from where they stand if they cannot stand there)."""
+        if self.working != plan.id:
+            self.work.stop()
+            self._since_blow = 0.0
+        self.working = plan.id
+        self.holding = True
+        standable = getattr(self._game_map.tmx_map, "is_standable", None)
+        own, right = self.stand_spot(game, plan)
+        # The player's own side of it, else the other; with neither free they work from where they stand
+        for spot, facing in ((own, right), self.stand_spot(game, plan, not right)):
+            if ((standable is None or standable(*spot)) and not self.in_the_way(game, plan, spot)
+                    and self._reaches(game, plan, spot)):
+                self.work.begin(self._game_map.map_player, spot, facing)
+                return
+        fx, _ = self._game_map.map_player.feet
+        self.work.begin(self._game_map.map_player, None, fx <= self._area(game.farm, plan,
+                                                                         self._game_map.tmx_map.tile_size).centerx)
+
+    def _reaches(self, game, plan, feet: Tuple[float, float]) -> bool:
+        tile = self._game_map.tmx_map.tile_size
+        area = self._area(game.farm, plan, tile)
+        dx = max(area.left - feet[0], 0, feet[0] - area.right)
+        dy = max(area.top - feet[1], 0, feet[1] - area.bottom)
+        return math.hypot(dx, dy) <= REACH_TILES * tile
 
     # -- input --------------------------------------------------------------------------------
 
@@ -192,7 +253,7 @@ class BuildingHammer:
             game_state.show_warning("You put the building hammer away.")
             return True
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            self.working = None
+            self.holding = False                       # the swing in hand is finished, then the work stops
             return False
         if event.type != pygame.MOUSEBUTTONDOWN or event.button not in (1, 3):
             return False
@@ -222,37 +283,45 @@ class BuildingHammer:
         if why:
             game_state.show_warning(why)
             return True
-        self.working = plan.id
-        self._since_stroke = STROKE_SECONDS            # the first blow falls at once
+        self.start(game, plan)
         return True
 
     # -- each frame -----------------------------------------------------------------------------
 
     def update(self, dt: float, game_state: 'GameState') -> None:
-        """Work on the plan while the button is held and the player stands by it."""
-        self._strike = max(0.0, self._strike - dt)
+        """Step up to the plan and swing while the button is held; each blow does the work of the time since
+        the last."""
         if self.working is None:
             return
         game = game_state.game
         farm = getattr(game, "farm", None)
         plan = farm.structure(self.working) if farm is not None else None
-        if (plan is None or plan.built or not self.in_hand(game_state) or game_state.info_window
-                or not pygame.mouse.get_pressed()[0] or self._game_map is None):
-            self.working = None
+        player = self._game_map.map_player if self._game_map is not None else None
+        if (plan is None or plan.built or not self.in_hand(game_state) or game_state.info_window or player is None
+                or not getattr(game_state, "is_map_visible", True)
+                or getattr(player, "vel_x", 0) or getattr(player, "vel_y", 0)):
+            self.stop()
             return
-        if not self.near_enough(game, plan) or self.in_the_way(game, plan):
+        if not pygame.mouse.get_pressed()[0]:
+            self.holding = False
+        if not self.work.stepping and (not self.near_enough(game, plan) or self.in_the_way(game, plan)):
             name = farm.config.structure(plan.kind).name
             game_state.show_warning(f"Step out of the way of the {name} to build it." if self.near_enough(game, plan)
                                     else f"You stepped away from the {name}.")
+            self.stop()
+            return
+        stepping = self.work.stepping
+        struck, finished = self.work.step(dt, player, self._game_map.tmx_map.tile_size, self.holding)
+        if not stepping:
+            self._since_blow += dt
+        if struck:
+            self._blow(game_state, game, farm, plan)
+        if finished:
             self.working = None
-            return
-        self._since_stroke += dt
-        if self._since_stroke < STROKE_SECONDS:
-            return
-        # The work goes on blow by blow: each one does the time since the last
-        worked = self._since_stroke
-        self._since_stroke = 0.0
-        self._strike = STRIKE_SHOW_SECONDS
+
+    def _blow(self, game_state: 'GameState', game, farm, plan) -> None:
+        """A blow lands: the work of the time since the last one, its sound, the coin paid at the first."""
+        worked, self._since_blow = self._since_blow, 0.0
         self._sound(game)
         money = game.depot.money
         outcome = farm.hammer(plan.id, HandsOwner(game), worked / HAMMER_SECONDS_PER_HOUR, game_state.date)
@@ -261,10 +330,17 @@ class BuildingHammer:
             on_money_spent(game_state, money - game.depot.money)
         if not outcome.ok or outcome.message:
             game_state.show_warning(outcome.message)
-            self.working = None
+            self.stop()
+            self.work.face(self._game_map.map_player)
         farm_map = getattr(game, "farm_map", None)
         if farm_map is not None:
             farm_map.sync(game_state.date)
+
+    def queue_entries(self, render_queue: List[dict], game_map, offset_x: int, offset_y: int) -> None:
+        """Put the player swinging the mallet in place of their own frame in the map's render queue."""
+        self._game_map = game_map
+        if self.working is not None:
+            self.work.queue_entry(render_queue, game_map, offset_x, offset_y)
 
     @staticmethod
     def _sound(game) -> None:

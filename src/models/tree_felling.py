@@ -20,6 +20,8 @@ The swing on the map (``Swing``) follows the woodhacking scene's: lifted
 (``LIFT_S``), a heartbeat at the top, brought down (``STRIKE_S``), held on
 the trunk a moment and drawn back; the axe's angle at each moment is what
 the chopping figure is drawn at (``ui/layout_modules/chopping_pose.py``).
+The building hammer swings the same way, lower and quicker
+(``ui/helper_modules/tool_work.py``).
 """
 
 import math
@@ -144,42 +146,54 @@ def fade(since_fall: float) -> float:
 
 
 class Swing:
-    """One swing of the axe: its angle by the time since it began, and when it strikes."""
+    """One swing of a tool: its angle by the time since it began, and when it strikes. The felling axe swings
+    with the defaults; the building hammer lifts less high and swings quicker (``top_angle``, ``pace``, a share
+    of every one of the swing's times)."""
 
+    #: The axe's: how long a whole swing takes, and when the blade meets the trunk
     LENGTH = LIFT_S + TOP_S + STRIKE_S + HOLD_S + RECOVER_S
-    #: When the blade meets the trunk
     STRIKE_AT = LIFT_S + TOP_S + STRIKE_S
 
-    def __init__(self, strike_angle: float) -> None:
+    def __init__(self, strike_angle: float, top_angle: float = TOP_ANGLE, pace: float = 1.0) -> None:
         self.strike_angle = strike_angle
+        self.top_angle = top_angle
+        self.pace = pace
+        self.length = self.LENGTH * pace
+        self.strike_at = self.STRIKE_AT * pace
         self.t = 0.0
         self.struck = False
 
     @property
     def done(self) -> bool:
-        return self.t >= self.LENGTH
+        return self.t >= self.length
+
+    @property
+    def striking(self) -> bool:
+        """Whether the tool is coming down or resting on what it struck (the pointer swung down)."""
+        return self.strike_at - STRIKE_S * self.pace <= self.t < self.strike_at + HOLD_S * self.pace
 
     def advance(self, dt: float) -> bool:
-        """Move on by dt seconds; True on the frame the blade strikes."""
+        """Move on by dt seconds; True on the frame the tool strikes."""
         before = self.t
         self.t += dt
-        if not self.struck and before < self.STRIKE_AT <= self.t:
+        if not self.struck and before < self.strike_at <= self.t:
             self.struck = True
             return True
         return False
 
     def angle(self) -> float:
-        t = self.t
+        t = self.t / self.pace
+        top = self.top_angle
         if t < LIFT_S:
             k = t / LIFT_S
-            return REST_ANGLE + (TOP_ANGLE - REST_ANGLE) * (1 - (1 - k) ** 2)
+            return REST_ANGLE + (top - REST_ANGLE) * (1 - (1 - k) ** 2)
         t -= LIFT_S
         if t < TOP_S:
-            return TOP_ANGLE
+            return top
         t -= TOP_S
         if t < STRIKE_S:
             k = t / STRIKE_S
-            return TOP_ANGLE + (self.strike_angle - TOP_ANGLE) * k * k
+            return top + (self.strike_angle - top) * k * k
         t -= STRIKE_S
         if t < HOLD_S:
             return self.strike_angle
