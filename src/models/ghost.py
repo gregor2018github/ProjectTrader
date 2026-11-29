@@ -19,6 +19,9 @@ next night (``night``, any value that is the same all of one night and differs t
 
 The player may speak to him (``ghost_view.GhostFigure`` stands in for him in the click menu and its speech
 bubble): while someone talks to him (``talking_to``) he hangs still where he is, turned to the viewer.
+He is heard as he comes and goes, a ghostly whoosh of wind (``cues``: ``ghost_appear`` as he starts to
+fade in, ``ghost_vanish`` as he starts to fade out, made by ``build_tools/Sound_Synth/ghost_whoosh.py``),
+louder the nearer the player and from his side (``take_cues``).
 He speaks once a night: once he has said his piece (``say_piece``) and the talk is over, he goes as if
 walked through, for the rest of the night.
 
@@ -58,6 +61,13 @@ TOUCH_PX = 10.0            # the player's feet this near his lays him for the ni
 TOUCH_FROM = 0.3           # only once he is this much there
 BANISH_FADE_S = 0.6        # he goes this fast when laid
 BANISH_BURST = 24          # in this many puffs
+SOUND_VOLUME = 0.55        # his whoosh, heard from near
+SOUND_NEAR_PX = 128.0      # full volume this near the player (4 tiles)
+SOUND_FAR_PX = 640.0       # and none from this far (20 tiles)
+SOUND_PAN_PX = 320.0       # this far to one side, heard from it by SOUND_PAN_MAX
+SOUND_PAN_MAX = 0.6
+APPEAR_CUE = "ghost_appear"
+VANISH_CUE = "ghost_vanish"
 UPRIGHT_SHARE = 1.2        # heads front or back when its way runs this much more down or up than across
 
 
@@ -127,6 +137,8 @@ class Ghost:
         self.banished_night: object = None
         self.talking_to: object = None  # whoever he is speaking with: he hangs still meanwhile
         self.said_piece = False         # has spoken tonight: goes once the talk is over
+        self.leaving = False            # fading out, his vanishing already heard
+        self.cues: List[str] = []       # sounds to play, APPEAR_CUE or VANISH_CUE (take_cues)
 
     # --- where ----------------------------------------------------------
 
@@ -183,6 +195,7 @@ class Ghost:
             self.linger_s = self._linger()
             self.facing = "front"
             self.said_piece = False            # what he said before he went last time is done with
+            self.cues.append(APPEAR_CUE)
             self._burst(MIST_BURST)
         walked_through = (player is not None and self.opacity >= TOUCH_FROM
                           and math.hypot(player[0] - self.x, player[1] - self.y) <= TOUCH_PX)
@@ -193,6 +206,11 @@ class Ghost:
             self.said_piece = False
             wanted = False
             self._burst(BANISH_BURST)
+        if wanted:
+            self.leaving = False
+        elif not self.leaving:
+            self.leaving = True
+            self.cues.append(VANISH_CUE)
         was = self.opacity
         step = dt / (BANISH_FADE_S if self.banished else FADE_S)
         self.opacity = min(1.0, self.opacity + step) if wanted else max(0.0, self.opacity - step)
@@ -210,6 +228,19 @@ class Ghost:
     def say_piece(self) -> None:
         """He has spoken: once the talk is over he goes for the night."""
         self.said_piece = True
+
+    def take_cues(self, listener: Point) -> List[Tuple[str, float, float]]:
+        """The sounds to play now, each (cue, left volume, right volume) as heard from `listener` (the
+        player's feet, world pixels); none heard from beyond SOUND_FAR_PX. Clears the cues."""
+        cues, self.cues = self.cues, []
+        dx, dy = self.x - listener[0], self.y - listener[1]
+        distance = math.hypot(dx, dy)
+        near = 1.0 - (distance - SOUND_NEAR_PX) / (SOUND_FAR_PX - SOUND_NEAR_PX)
+        volume = SOUND_VOLUME * max(0.0, min(1.0, near))
+        if volume <= 0.0:
+            return []
+        pan = max(-1.0, min(1.0, dx / SOUND_PAN_PX)) * SOUND_PAN_MAX      # -1 all left, 1 all right
+        return [(cue, volume * min(1.0, 1.0 - pan), volume * min(1.0, 1.0 + pan)) for cue in cues]
 
     # --- the mist -------------------------------------------------------
 

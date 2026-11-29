@@ -686,6 +686,17 @@ class Game:
                 channel.set_volume(DOOR_VOLUME * (1.0 - dist / DOOR_SOUND_MAX_DISTANCE))
                 channel.play(random.choice(self.door_sounds))
 
+    def _play_ghost_sounds(self) -> None:
+        """Play the churchyard ghost's whoosh as he starts to come or go, by where he is from the player."""
+        ghost = self.game_map.tmx_map.ghost
+        if ghost is None or not ghost.cues:
+            return
+        for cue, left, right in ghost.take_cues(self.game_map.map_player.feet):
+            sound = self.sounds.get(cue)
+            channel = sound.play() if sound is not None else None
+            if channel is not None:
+                channel.set_volume(left, right)
+
     def play_sound(self, sound_name: str, volume: float = 1.0) -> Optional[pygame.mixer.Channel]:
         """Play a sound effect by name.
         
@@ -1003,6 +1014,8 @@ class Game:
                         # The churchyard ghost, out on foggy nights (models/ghost.py)
                         self.game_map.tmx_map.update_ghost(delta_time, self.state.date, self.weather.fog,
                                                            self.game_map.map_player.feet)
+                        # His whoosh as he comes and goes, from where he is
+                        self._play_ghost_sounds()
                         # Flip on the leash follows the player's trail (models/leash.py)
                         map_player = self.game_map.map_player
                         self.lost_sheep_map.step_leash(delta_time, map_player.feet,

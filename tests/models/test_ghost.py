@@ -294,3 +294,44 @@ def test_a_menu_closed_without_speaking_keeps_him():
     ghost.talking_to = None
     ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
     assert not ghost.banished
+
+
+# --- his whoosh as he comes and goes ----------------------------------------
+
+from src.models.ghost import (  # noqa: E402
+    APPEAR_CUE, SOUND_FAR_PX, SOUND_NEAR_PX, SOUND_VOLUME, VANISH_CUE,
+)
+
+
+def test_heard_once_as_he_comes_and_once_as_he_goes():
+    ghost = make_ghost()
+    run(ghost, FADE_S + 2)
+    assert ghost.cues == [APPEAR_CUE]
+    ghost.cues.clear()
+    run(ghost, FADE_S + 2, fog=0.0)
+    assert ghost.cues == [VANISH_CUE]
+
+
+def test_heard_as_he_is_walked_through():
+    ghost = make_ghost()
+    run(ghost, FADE_S)
+    ghost.cues.clear()
+    ghost.update(0.05, NIGHT, FOGGY, (ghost.x, ghost.y), "night 1")
+    assert ghost.cues == [VANISH_CUE]
+
+
+def test_louder_near_from_his_side_and_not_from_afar():
+    ghost = make_ghost()
+    ghost.cues.append(APPEAR_CUE)
+    ((cue, left, right),) = ghost.take_cues((ghost.x, ghost.y))
+    assert cue == APPEAR_CUE and left == right == SOUND_VOLUME
+    assert ghost.cues == []
+    ghost.cues.append(VANISH_CUE)
+    ((_, left, right),) = ghost.take_cues((ghost.x - SOUND_NEAR_PX, ghost.y))   # he is to the right
+    assert right > left
+    ghost.cues.append(VANISH_CUE)
+    middle = ghost.take_cues((ghost.x, ghost.y + (SOUND_NEAR_PX + SOUND_FAR_PX) / 2))
+    assert 0 < middle[0][1] < SOUND_VOLUME
+    ghost.cues.append(VANISH_CUE)
+    assert ghost.take_cues((ghost.x, ghost.y + SOUND_FAR_PX + 1)) == []
+    assert ghost.cues == []
