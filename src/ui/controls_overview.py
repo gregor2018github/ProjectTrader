@@ -17,7 +17,7 @@ LEFT_COLUMN: List[Section] = [
         ([["W A S D"], ["Arrows"]], "Walk"),
         ([["Wheel"], ["+"], ["-"]], "Zoom the map in and out"),
         ([["Ctrl", "Wheel"]], "Zoom out further than usual"),
-        ([["Left click"]], "Talk, knock, at the water: fish"),
+        ([["Left click"]], "Talk, knock, pick up; water: fish"),
         ([["Left click"]], "A gate near you: open or shut it"),
         ([["1"], ["0"], ["Esc"]], "Farm building: choose a tool / stop"),
         ([["Drag"], ["Enter"]], "Building: look round / buy chosen land"),
@@ -83,15 +83,15 @@ RIGHT_COLUMN: List[Section] = [
         ([["Left click"]], "Warehouse: carry goods and back"),
         ([["Right click"]], "Move one unit of it"),
         ([["Left click"]], "A tool: take it in hand / put it away"),
-        ([["Hold left"]], "Hammer in hand, by a plan: build it"),
-        ([["Right click"], ["Esc"]], "Put the hammer away"),
+        ([["Hold left"]], "Hammer: build a plan; axe: fell a tree"),
+        ([["Right click"], ["Esc"]], "Put the hammer or axe away"),
     ]),
 ]
 
 _PANEL_W = 1100
 _PANEL_H = 1000
-_ROW_H = 28
-_SECTION_GAP = 14
+_ROW_H = 26
+_SECTION_GAP = 12
 _KEY_COLUMN_W = 190
 
 
@@ -114,8 +114,9 @@ class ControlsOverview:
         w, h = screen_size
         self.panel_rect = pygame.Rect(0, 0, min(_PANEL_W, w - 40), min(_PANEL_H, h - 40))
         self.panel_rect.center = (w // 2, h // 2)
+        # Beside the title, top right: at the bottom it covered the columns' last rows
         self.back_rect = pygame.Rect(0, 0, 160, 42)
-        self.back_rect.midbottom = (self.panel_rect.centerx, self.panel_rect.bottom - 20)
+        self.back_rect.topright = (self.panel_rect.right - 30, self.panel_rect.top + 22)
 
     def handle_click(self, pos: Tuple[int, int]) -> bool:
         """True when the click closes the overview."""

@@ -1094,6 +1094,27 @@ class Depot:
         """How many units of a good given to the player fit: the pack's room and a purchase's."""
         return self.room_for(good_name) + self._room([(None, self.pack_slots, PACK_SLOT_SIZE, None)], good_name, True)
 
+    def room_in_pack(self, good_name: str) -> int:
+        """How many more units of a good the player's hands (the pack) can take."""
+        return self._room([(None, self.pack_slots, PACK_SLOT_SIZE, None)], good_name, True)
+
+    def pick_up(self, good_name: str, quantity: int, date: datetime.datetime) -> bool:
+        """Take goods lying on the ground into the player's hands, all of them or none (models/ground_items.py).
+
+        Only the pack takes them: they are carried, to be put away at a storage. Booked as
+        bought for nothing, as a gift is (``receive_goods``).
+
+        Returns:
+            True if they were picked up, False (and nothing changed) without room in the hands for all.
+        """
+        if quantity <= 0 or self.room_in_pack(good_name) < quantity:
+            return False
+        self._fill([(None, self.pack_slots, PACK_SLOT_SIZE, None)], good_name, quantity)
+        self.good_stock[good_name] = self.good_stock.get(good_name, 0) + quantity
+        self.purchase_history.setdefault(good_name, []).append(
+            {"timestamp": date, "price": 0.0, "quantity": quantity, "total_cost": 0.0})
+        return True
+
     def receive_goods(self, good_name: str, quantity: int, date: datetime.datetime) -> bool:
         """Take in goods given to the player, all of them or none.
 

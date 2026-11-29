@@ -7,6 +7,7 @@ from ..ui.helper_modules.house_click_menu import show_house_menu, use_gate
 from ..models.gate import Gate
 from ..ui.layout_modules.ghost_view import GhostFigure
 from ..ui.helper_modules.figurine_click_menu import get_hovered_map_object, show_figurine_menu
+from ..ui.layout_modules.ground_items_view import MapGroundItem, show_ground_item_menu
 from ..models.figurines.figurine import Figurine
 from ..ui.helper_modules.water_click_menu import get_hovered_water, show_water_menu
 from ..ui.helper_modules.ledger_window import LedgerWindow
@@ -156,6 +157,9 @@ def handle_mouse_click(pos: Tuple[int, int],
         for view_rect in map_rects:
             if view_rect.collidepoint(pos):
                 hovered = get_hovered_map_object(pos, game_state.game.game_map, view_rect)
+                if isinstance(hovered, MapGroundItem):
+                    show_ground_item_menu(game_state, hovered, view_rect)   # goods lying there: pick them up
+                    return
                 if isinstance(hovered, (Figurine, GhostFigure)):
                     # Figurines without options still absorb the click; don't click through them
                     show_figurine_menu(game_state, hovered, view_rect)

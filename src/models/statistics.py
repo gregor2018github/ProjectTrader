@@ -62,6 +62,7 @@ class Statistics:
         self.fish_caught: int = 0               # fish landed, all kinds
         self.fishing_records: Dict[str, float] = {}  # the biggest of each kind landed, in cm, by species key
         self.fish_tally: Dict[str, Dict[str, float]] = {}  # per species key: {"count": fish landed, "kg": their weight together}
+        self.trees_felled: int = 0               # trees cut down with the felling axe (ui/helper_modules/felling_axe.py)
 
         # Time
         self.days_played: int = 0               # in-game days elapsed this session
@@ -134,6 +135,7 @@ class Statistics:
             "fish_caught": self.fish_caught,
             "fishing_records": dict(self.fishing_records),
             "fish_tally": {key: dict(entry) for key, entry in self.fish_tally.items()},
+            "trees_felled": self.trees_felled,
         }
 
     @classmethod
@@ -179,6 +181,7 @@ class Statistics:
         obj.fish_caught = d.get("fish_caught", 0)
         obj.fishing_records = dict(d.get("fishing_records", {}))
         obj.fish_tally = {key: dict(entry) for key, entry in d.get("fish_tally", {}).items()}
+        obj.trees_felled = int(d.get("trees_felled", 0))
         # Saves from before the tally only know each kind's biggest: that one, at least, was caught
         for key, cm in obj.fishing_records.items():
             if key not in obj.fish_tally and key in SPECIES:

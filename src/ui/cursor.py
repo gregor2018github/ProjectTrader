@@ -21,12 +21,18 @@ from src.config.constants import PICTURES_PATH, SCREEN_WIDTH, SCREEN_HEIGHT, SID
 _HAMMER = os.path.join(PICTURES_PATH, "tool_building_hammer.png")
 #: Where the building mallet's striking end is in its picture (build_tools/Sprite_Manager/hammer_painter.py)
 _HAMMER_FACE = (0.84, 0.57)
+_AXE = os.path.join(PICTURES_PATH, "tool_felling_axe.png")
+#: Where the felling axe's edge is in its picture (build_tools/Sprite_Manager/axe_painter.py)
+_AXE_EDGE = (0.06, 0.5)
 _POINTERS = {
     "hand": (os.path.join(PICTURES_PATH, "cursor_1.png"), 41, (0.0, 0.0)),
     "quill": (os.path.join(PICTURES_PATH, "contracts", "cursor_quill.png"), 80, (0.0, 1.0)),
     # The building hammer in hand, and swung down on a stroke (its face stays on the point struck)
     "hammer": (_HAMMER, 46, _HAMMER_FACE),
     "hammer_strike": (_HAMMER, 46, _HAMMER_FACE, -28),
+    # The felling axe in hand, and swung down as a blow lands (its edge stays on the point struck)
+    "axe": (_AXE, 50, _AXE_EDGE),
+    "axe_strike": (_AXE, 50, _AXE_EDGE, -30),
 }
 
 _images: dict[str, Optional[pygame.Surface]] = {}
@@ -74,7 +80,8 @@ def _tip(pointer: str):
 
 
 def use(pointer: Optional[str]) -> None:
-    """Show *pointer* ("hand", "quill", "hammer" or "hammer_strike"), or no pointer at all for None."""
+    """Show *pointer* ("hand", "quill", "hammer", "hammer_strike", "axe" or "axe_strike"), or no pointer at all
+    for None."""
     global _shown
     if pointer is None:
         if _shown is not None:

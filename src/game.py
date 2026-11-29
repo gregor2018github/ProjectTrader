@@ -12,6 +12,9 @@ from .models.institutions.market import Market
 from .ui.layout_modules.chart_view import draw_chart
 from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
 from .ui.helper_modules.building_hammer import BuildingHammer
+from .ui.helper_modules.felling_axe import FellingAxe
+from .models.ground_items import GroundItems
+from .models.tree_felling import FelledTrees
 from .ui.layout_modules.depot_view_chart import draw_depot_chart
 from .ui.layout_modules.ledger_style import draw_depot_sheet
 from .ui.layout_modules.town_plan import TownPlan
@@ -231,9 +234,17 @@ class Game:
         # what they build and keep there (models/player_farm.py). Edric's pen above is not touched by it.
         self.farm: Farm = Farm(load_farm_config(), self.sim.seed, self.state.date)
         self.farm_owner: DepotOwner = DepotOwner(self)
+        #: The trees the player has cut down on their land, off the map (models/tree_felling.py); saved
+        self.felled_trees = FelledTrees()
+        #: Goods lying on the map's ground to be picked up, a felled tree's wood (models/ground_items.py); saved.
+        #: The map holds it too, for drawing and clicking (ui/layout_modules/ground_items_view.py)
+        self.ground_items = GroundItems()
+        self.game_map.ground_items = self.ground_items
         self.farm_map: FarmOnMap = FarmOnMap(self.farm, self.game_map.tmx_map)
         #: The building hammer at work on the farm's plans (ui/helper_modules/building_hammer.py)
         self.building_hammer = BuildingHammer()
+        #: The felling axe at work on the trees of the player's land (ui/helper_modules/felling_axe.py)
+        self.felling_axe = FellingAxe()
         self.farm_map.sync(self.state.date)
 
         # Queue of notices (license expiry, rank changes) to be shown as info dialogs one at a time
@@ -364,6 +375,11 @@ class Game:
         self.farm = Farm.from_dict(save_data.get("chicken_farm"), load_farm_config(), self.sim.seed, self.state.date)
         # Its land is the player's property; a save from before that was so gets the records filled in
         self.depot.sync_land(self.farm.land.owned, self.farm.land.price)
+        # The trees felled are off the map before the farm looks where they stand; a save without them felled none
+        self.felled_trees.load(save_data.get("felled_trees"))
+        self.game_map.tmx_map.set_felled(self.felled_trees.ids)
+        self.ground_items.load(save_data.get("ground_items"))
+        self.felling_axe.reset()
         self.farm_map.reset(self.farm, self.state.date)
         self.lost_sheep_map.sync(self.game_map.map_player.feet)
         self.tiredness.restart(self.state.date)
@@ -1203,6 +1219,8 @@ class Game:
 
                 # The building hammer works on a plan while its button is held (building_hammer.py)
                 self.building_hammer.update(delta_time, self.state)
+                # And the felling axe chops, the tree wiggles and falls (felling_axe.py)
+                self.felling_axe.update(delta_time, self.state)
 
                 # Draw minigame overlay if active (e.g. woodhacking)
                 if self.state.minigame:
@@ -1256,7 +1274,8 @@ class Game:
                 if self.state.contract_acquisition:
                     cursor.use(self.state.contract_acquisition.cursor_pointer())
                 else:
-                    cursor.use(self.building_hammer.pointer(self.state) or "hand")
+                    cursor.use(self.building_hammer.pointer(self.state) or self.felling_axe.pointer(self.state)
+                               or "hand")
 
                 pygame.display.update()
         except KeyboardInterrupt:
@@ -1292,7 +1311,8 @@ class Game:
                   fog=self.game_map.map_fog, weather=self.weather,
                   merchant_rank=self.merchant_rank, intro=self.intro, council=self.council,
                   harvest=self.game_map.tmx_map.harvest, lost_sheep=self.lost_sheep, chickens=self.flock,
-                  troughs=self.troughs, eggs=self.nest, farm=self.farm, background=background)
+                  troughs=self.troughs, eggs=self.nest, farm=self.farm,
+                  felled_trees=self.felled_trees, ground_items=self.ground_items, background=background)
 
     def reset_autosave_timer(self) -> None:
         """Start a full autosave interval from now (e.g. after loading a save)."""

@@ -127,13 +127,20 @@ def get_hovered_map_object(
     Returns:
         The hovered House or Figurine, or None.
     """
+    from ..layout_modules.ground_items_view import get_hovered_ground_item
     house = get_hovered_house(mouse_pos, game_map, view_rect)
     figurine = get_hovered_figurine(mouse_pos, game_map, view_rect)
-    if figurine is None:
-        return house
-    if house is None:
-        return figurine
-    return figurine if figurine.y_sort >= house.y_sort else house
+    # Goods lying on the ground (models/ground_items.py), sorted in by where they lie like the rest
+    item = get_hovered_ground_item(mouse_pos, game_map, view_rect)
+    found = [thing for thing in (house, figurine, item) if thing is not None]
+    if not found:
+        return None
+    # Later ones win a tie: a figurine over a house, an item lying over both
+    best = found[0]
+    for thing in found[1:]:
+        if thing.y_sort >= best.y_sort:
+            best = thing
+    return best
 
 
 def show_figurine_menu(

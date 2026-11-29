@@ -8,7 +8,7 @@ items in the cells the view touches. It is for things that do not move or
 change size; the caller still checks each item it gets exactly.
 """
 
-from typing import Dict, Generic, List, Tuple, TypeVar
+from typing import Dict, Generic, List, Set, Tuple, TypeVar
 
 import pygame
 
@@ -25,9 +25,23 @@ class SpatialIndex(Generic[T]):
         self.cell_size = cell_size
         self._items: List[T] = []
         self._cells: Dict[Tuple[int, int], List[int]] = {}
+        #: Items taken out (a felled tree), by their place in _items, left out of every query
+        self._gone: Set[int] = set()
 
     def __len__(self) -> int:
-        return len(self._items)
+        return len(self._items) - len(self._gone)
+
+    def discard(self, item: T) -> None:
+        """Leave an item out of the queries from now on (it is no longer there)."""
+        for index, filed in enumerate(self._items):
+            if filed is item:
+                self._gone.add(index)
+
+    def restore(self, item: T) -> None:
+        """Put back an item left out with discard()."""
+        for index, filed in enumerate(self._items):
+            if filed is item:
+                self._gone.discard(index)
 
     def add(self, item: T, rect: pygame.Rect) -> None:
         """File *item*, which covers *rect* in world pixels."""
@@ -49,4 +63,6 @@ class SpatialIndex(Generic[T]):
                 if indices:
                     found.update(indices)
         items = self._items
+        if self._gone:
+            found -= self._gone
         return [items[index] for index in sorted(found)]

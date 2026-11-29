@@ -17,6 +17,8 @@ from .afloat_view import afloat_pose
 from ...models.afloat import motion as afloat_motion
 from .quest_marker import draw_quest_marker
 from .ghost_view import draw_ghost_mist, ghost_entry, ghost_lights
+from .ground_items_view import ground_item_entries
+from ..helper_modules.felling_axe import lean_tree
 from ...config.colors import *
 from ...config.constants import SCREEN_WIDTH, SCREEN_HEIGHT, SIDEBAR_WIDTH
 from ..helper_modules.house_click_menu import (
@@ -140,6 +142,12 @@ def draw_map_view(
                                        roof_snow=roof_snow_level(weather.snow_cover) if weather else 0.0)
     # The harbour cranes' ropes, hooks, loads and barges (crane_view.py)
     render_queue.extend(crane_entries(game_map, offset_x, offset_y))
+    # Goods lying on the ground, such as a felled tree's wood (ground_items_view.py)
+    render_queue.extend(ground_item_entries(game_map, offset_x, offset_y))
+    # The player swinging the felling axe, and the chips flying (felling_axe.py)
+    axe = getattr(game_state.game, "felling_axe", None)
+    if axe is not None:
+        axe.queue_entries(render_queue, game_map, offset_x, offset_y)
     # The churchyard ghost on foggy nights, sorted in like a townsperson (ghost_view.py)
     ghost = ghost_entry(getattr(game_map.tmx_map, "ghost", None), game_map.camera, offset_x, offset_y,
                         game_map.tmx_map.tile_size)
@@ -280,6 +288,9 @@ def draw_map_view(
     hammer = getattr(game_state.game, "building_hammer", None)
     if hammer is not None:
         hammer.draw(screen, map_content_rect, game_map, game_state)
+    # The felling axe in hand: the tree pointed at or chopped, how far it is cut (felling_axe.py)
+    if axe is not None:
+        axe.draw(screen, map_content_rect, game_map, game_state)
 
     # The address the player is looking for, folded at the top, while they look
     note = getattr(game_state.game, "address_note", None)
@@ -798,6 +809,7 @@ def _build_render_queue(
             render_queue.append({'sprite': sprite, 'pos': (draw_x, draw_y), 'y_sort': world_by})
 
     # Add trees to queue
+    tree_poses = tmx_map.tree_poses
     for tree in tmx_map.tree_index.query(world_view):
         sprite = tree.get_scaled_sprite(camera.zoom)
         if sprite:
@@ -805,6 +817,10 @@ def _build_render_queue(
             # screen_y is the bottom of the sprite because x, y is bottom-left
             draw_x = screen_x + offset_x
             draw_y = screen_y - sprite.get_height() + offset_y
+            pose = tree_poses.get(tree) if tree_poses else None
+            if pose is not None:
+                # Wiggling under the axe, or falling, about its trunk's foot (felling_axe.py)
+                sprite, (draw_x, draw_y) = lean_tree(sprite, tree, camera.zoom, draw_x, draw_y, *pose)
             
             # Culling - check if sprite frame intersects with screen area
             if (draw_x + sprite.get_width() >= offset_x and draw_x < camera.screen_width + offset_x and

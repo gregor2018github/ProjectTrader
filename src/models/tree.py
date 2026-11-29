@@ -32,7 +32,9 @@ class Tree:
         self.stem_position = stem_position * self.scale
         self.stem_thick = stem_thick * self.scale
         self.tile_size = tile_size
-        
+        #: Its Tiled object id, set by the map: which tree it is, for the ones the player fells
+        self.tmx_id: Optional[int] = None
+
         # Calculate render sorting key (bottom of the object)
         self.y_sort = self.y
         
@@ -65,6 +67,11 @@ class Tree:
             collision_width,
             collision_height
         )
+
+    @property
+    def trunk(self) -> tuple:
+        """Where its trunk meets the ground, in world pixels: what it turns about when it leans or falls."""
+        return (self.x + self.stem_position * self.tile_size, self.y)
 
     def _load_image(self) -> None:
         """Load the tree image from assets."""

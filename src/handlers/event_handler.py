@@ -79,6 +79,11 @@ class EventHandler:
         if (hammer is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
                 and hammer.handle_event(event, game_state)):
             return self.running
+        # And the felling axe the clicks on the trees of the player's land (felling_axe.py)
+        axe = getattr(game_state.game, 'felling_axe', None)
+        if (axe is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
+                and axe.handle_event(event, game_state)):
+            return self.running
 
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_q and not game_state.info_window:

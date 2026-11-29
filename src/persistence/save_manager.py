@@ -141,7 +141,7 @@ def _unpack(blob: bytes) -> Dict[str, Any]:
 # Serialization
 # ---------------------------------------------------------------------------
 
-def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None, lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None, farm: Any = None) -> Dict[str, Any]:
+def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None, lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None, farm: Any = None, felled_trees: Any = None, ground_items: Any = None) -> Dict[str, Any]:
     return {
         "save_version": SAVE_VERSION,
         "saved_at": _dt_to_str(datetime.datetime.now()),
@@ -279,6 +279,10 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
         # The player's own chicken farm (src/sim/farm/): land, buildings, flock, eggs, herder; a save
         # without it has no farm yet
         "chicken_farm": farm.to_dict() if farm is not None else None,
+        # The trees the player has cut down on their land (models/tree_felling.py); a save without it felled none
+        "felled_trees": felled_trees.to_save() if felled_trees is not None else None,
+        # Goods lying on the ground to be picked up (models/ground_items.py); a save without it has none
+        "ground_items": ground_items.to_save() if ground_items is not None else None,
     }
 
 
@@ -327,7 +331,8 @@ def _write_frozen(slot: int, frozen: bytes) -> None:
 
 def save_game(slot: int, game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None,
               lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None,
-              farm: Any = None, background: bool = False) -> None:
+              farm: Any = None, felled_trees: Any = None, ground_items: Any = None,
+              background: bool = False) -> None:
     """Serialize the full game state and write it to the given slot file
     (1-based, or AUTOSAVE_SLOT).
 
@@ -339,7 +344,7 @@ def save_game(slot: int, game_state: Any, player: Any, depot: Any, goods: List[A
     wait_for_save()
     os.makedirs(SAVES_PATH, exist_ok=True)
     data = _serialize_game(game_state, player, depot, goods, save_name, sim, fog, weather, merchant_rank, intro, council,
-                           harvest, lost_sheep, chickens, troughs, eggs, farm)
+                           harvest, lost_sheep, chickens, troughs, eggs, farm, felled_trees, ground_items)
 
     if background:
         try:
@@ -584,6 +589,8 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     player.meal = MealEffect.from_save(p.get("meal"))    # a save from before meals' effects: none
     player.rooms = inn_rooms.from_save(p.get("rooms"))   # a save from before the inns' rooms: none booked
     player.tools = list(p.get("tools", ["building_hammer"]))   # a save from before the tools: the hammer
+    if "felling_axe" not in player.tools:                         # and from before the axe: it too
+        player.tools.append("felling_axe")
     player.daily_cost_of_living = p["daily_cost_of_living"]
     player.position = tuple(p["position"])
     player.in_market_area = p["in_market_area"]

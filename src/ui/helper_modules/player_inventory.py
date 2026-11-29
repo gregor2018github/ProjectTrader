@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from ...config.colors import BEIGE, DARK_BROWN, DARK_GRAY, LIGHT_GRAY
 from ...config.constants import PACK_SLOT_SIZE, PICTURES_PATH
-from .building_hammer import TOOL, TOOL_NAME, TOOL_PICTURE, put_away, take_in_hand
+from . import building_hammer, felling_axe
 from .inventory_window import EMPTY_SLOT, FIRST_SECTION_Y, HAND_ICON_SIZE, SIDE_PAD, InventoryWindow, SlotSection
 
 if TYPE_CHECKING:
@@ -23,8 +23,13 @@ if TYPE_CHECKING:
 
 PACK = "pack"
 TOOLS = "tools"
-#: Each tool's name and picture (in assets/pictures)
-TOOL_INFO = {TOOL: (TOOL_NAME, TOOL_PICTURE)}
+#: Each tool's name, picture (in assets/pictures), what it is for, and its module (taken in hand, put away)
+TOOL_INFO = {
+    building_hammer.TOOL: (building_hammer.TOOL_NAME, building_hammer.TOOL_PICTURE,
+                           "then hold the left button on a plan on your farm", building_hammer),
+    felling_axe.TOOL: (felling_axe.TOOL_NAME, felling_axe.TOOL_PICTURE,
+                       "then click a tree on your land and hold the left button", felling_axe),
+}
 #: The frame of the tool in hand
 IN_HAND = (205, 160, 50)
 #: The gap between the hands' section and the tools'
@@ -87,10 +92,10 @@ class PlayerInventory(InventoryWindow):
         if section.kind == TOOLS:
             if slot["good"] is None:
                 return "No tools"
-            name = TOOL_INFO.get(slot["good"], (slot["good"],))[0]
+            name, _, use = TOOL_INFO.get(slot["good"], (slot["good"], None, "", None))[:3]
             if getattr(self.game_state, "tool", None) == slot["good"]:
                 return f"{name}  ·  in hand: click to put it away"
-            return f"{name}  ·  click to take it in hand, then hold the left button on a plan on your farm"
+            return f"{name}  ·  click to take it in hand, {use}"
         if slot["good"] is None:
             return "Free hand  ·  fill it at a warehouse you own"
         return f"{slot['good']}  ·  worth {self._price(slot['good']) * slot['qty']:,.0f}g"
@@ -126,11 +131,18 @@ class PlayerInventory(InventoryWindow):
         if index is not None and index < len(tools):
             tool = tools[index]
             self._close()
-            if getattr(self.game_state, "tool", None) == tool:
-                put_away(self.game_state)
-                self.game_state.show_warning("You put the building hammer away.")
-            else:
-                take_in_hand(self.game_state, tool)
+            info = TOOL_INFO.get(tool)
+            if info is None:
+                return True
+            name, _, _, module = info
+            held = getattr(self.game_state, "tool", None)
+            if held == tool:
+                module.put_away(self.game_state)
+                self.game_state.show_warning(f"You put the {name.lower()} away.")
+                return True
+            if held in TOOL_INFO:
+                TOOL_INFO[held][3].put_away(self.game_state)     # one tool in hand at a time
+            module.take_in_hand(self.game_state)
             return True
         return super().handle_click(pos)
 

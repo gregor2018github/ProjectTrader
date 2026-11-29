@@ -195,6 +195,11 @@ class TMXMap:
         self.houses: List[House] = []
         self.mills: List[Mill] = []
         self.trees: List[Tree] = []
+        #: Trees the player has felled (models/tree_felling.py), off the map, by Tiled id, to put back if a save
+        #: without them is loaded
+        self.felled_trees: Dict[int, Tree] = {}
+        #: A tree leaning as it is chopped or falls, set each frame by the felling axe: tree to (angle, opacity)
+        self.tree_poses: Dict[Tree, Tuple[float, float]] = {}
         self.lights: List[Light] = []
         self.building_light_groups: Dict[str, BuildingLightGroup] = {}
         self.areas: Dict[str, pygame.Rect] = {}
@@ -328,6 +333,28 @@ class TMXMap:
                                           [shock.picture_box() for shock in mine])
             for shock, threshold in zip(mine, thresholds):
                 shock.threshold = threshold
+
+    def remove_tree(self, tree: Tree) -> None:
+        """Take a felled tree off the map: it no longer draws, blocks the way or keeps the farm's builder off."""
+        if tree not in self.trees:
+            return
+        self.trees.remove(tree)
+        self.felled_trees[getattr(tree, "tmx_id", id(tree))] = tree
+        self.tree_index.discard(tree)
+        self.tree_poses.pop(tree, None)
+
+    def set_felled(self, ids) -> None:
+        """Make the map's trees match a game's felled ones: those felled taken off, any others put back."""
+        ids = set(ids)
+        for tree_id, tree in list(self.felled_trees.items()):
+            if tree_id not in ids:
+                del self.felled_trees[tree_id]
+                self.trees.append(tree)
+                self.tree_index.restore(tree)
+        for tree in list(self.trees):
+            if getattr(tree, "tmx_id", None) in ids:
+                self.remove_tree(tree)
+        self.tree_poses.clear()
 
     def _index_for_drawing(self) -> None:
         """File the trees, crop sprites and window lights by where they are
@@ -888,6 +915,7 @@ class TMXMap:
                             scale=scale,
                             broadleaf=getattr(obj, 'type', None) == "Broadleaf_Tree",
                         )
+                        tree.tmx_id = obj.id   # which one, for the trees the player fells (set_felled)
                         self.trees.append(tree)
 
     def _load_fields(self) -> None:
