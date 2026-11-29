@@ -17,6 +17,9 @@ Whoever walks through him (``update``'s ``player``, within ``TOUCH_PX`` of him) 
 (``banished``): he goes at once in a burst of mist (``BANISH_FADE_S``) and does not come again until the
 next night (``night``, any value that is the same all of one night and differs the next).
 
+The player may speak to him (``ghost_view.GhostFigure`` stands in for him in the click menu and its speech
+bubble): while someone talks to him (``talking_to``) he hangs still where he is, turned to the viewer.
+
 No pygame here: ``src/ui/layout_modules/ghost_view.py`` draws him. Positions are world pixels; ``x, y``
 is the point under the bottom of his wisp, where he would stand if he stood.
 """
@@ -120,6 +123,7 @@ class Ghost:
         self.mist_due = 0.0             # puffs owed to MIST_PER_S
         self.banished = False           # laid for the night by the player walking through him
         self.banished_night: object = None
+        self.talking_to: object = None  # whoever he is speaking with: he hangs still meanwhile
 
     # --- where ----------------------------------------------------------
 
@@ -217,6 +221,9 @@ class Ghost:
         self.mist = [puff for puff in self.mist if puff.age_s < puff.life_s]
 
     def _drift(self, dt: float) -> None:
+        if self.talking_to is not None:
+            self.facing = "front"              # he turns to whoever speaks to him and hangs there
+            return
         if self.target is None:
             self.linger_s -= dt
             if self.linger_s <= 0:
@@ -255,7 +262,7 @@ class Ghost:
             self.facing = "right" if dx > 0 else "left"
 
     def _bob(self, dt: float) -> None:
-        goal = 1.0 if self.moving else 0.0
+        goal = 1.0 if self.moving and self.talking_to is None else 0.0
         change = dt / BOB_GLIDE_S
         self.bob_mix = min(goal, self.bob_mix + change) if goal > self.bob_mix else max(goal, self.bob_mix - change)
         period = BOB_STILL[1] + (BOB_MOVING[1] - BOB_STILL[1]) * self.bob_mix

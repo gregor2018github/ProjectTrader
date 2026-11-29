@@ -254,3 +254,16 @@ def test_not_laid_by_someone_passing_by():
     run(ghost, FADE_S)
     ghost.update(0.05, NIGHT, FOGGY, (ghost.x + TOUCH_PX * 3, ghost.y), "night 1")
     assert not ghost.banished
+
+
+def test_hangs_still_and_faces_whoever_speaks_to_him():
+    ghost = make_ghost()
+    run(ghost, FADE_S + 20)
+    ghost.talking_to = "player"
+    where = (ghost.x, ghost.y)
+    run(ghost, 30)
+    assert (ghost.x, ghost.y) == where
+    assert ghost.facing == "front"
+    ghost.talking_to = None
+    run(ghost, 30)
+    assert (ghost.x, ghost.y) != where

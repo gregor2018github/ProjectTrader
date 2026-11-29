@@ -13,14 +13,23 @@ light does. Each sprite is scaled once per zoom.
 The mist he comes and goes in (``Ghost.mist``) is drawn over the lit map like the fog (``draw_ghost_mist``,
 after ``Fog.draw``), each puff a soft pale blob lit by the scene's light, never darker than ``MIST_NIGHT_MIN``
 of it, as he lights it himself.
+
+He is no ``Figurine``, so ``GhostFigure`` (one per ghost, ``ghost_figure``) stands in for him wherever the
+click menu and its speech bubbles want one: his drawn sprite's box, his name, whether he is there, and a
+line to say from ``sentences_ghost.txt``.
 """
 
 import os
+import random
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pygame
 
-from ...models.ghost import Ghost
+from ...models.figurines.humans.npcs.sentences import load_sentences
+from ...models.ghost import Ghost, TOUCH_FROM
+
+GHOST_NAME = "Churchyard Ghost"
+GHOST_SENTENCE_FILE = "sentences_ghost.txt"
 
 SPRITE_DIR = os.path.join("assets", "map_sprites", "figurines", "spirits", "ghost")
 DIRECTIONS = ("front", "left", "right", "back")
@@ -104,7 +113,8 @@ def ghost_entry(ghost: Optional[Ghost], camera, offset_x: int, offset_y: int,
             or top + sprite.get_height() < offset_y or top > camera.screen_height + offset_y):
         return None
     sprite.set_alpha(round(255 * alpha))
-    return {'sprite': sprite, 'pos': (left, top), 'y_sort': ghost.y, 'ghost': alpha}
+    return {'sprite': sprite, 'pos': (left, top), 'y_sort': ghost.y, 'ghost': alpha,
+            'owner': ghost_figure(ghost, tile_size)}
 
 
 def _seen_mask(entry: Dict[str, Any], render_queue: Sequence[Dict[str, Any]]) -> pygame.mask.Mask:
@@ -188,3 +198,80 @@ def draw_ghost_mist(screen: pygame.Surface, ghost: Optional[Ghost], camera, offs
                 or top + width < offset_y or top > camera.screen_height + offset_y):
             continue
         screen.blit(_puff_surface(width, level, bright), (left, top))
+
+
+class GhostFigure:
+    """The ghost as the click menu and its speech bubbles see a figurine (figurine_bubbles.py).
+
+    His box is his drawn sprite at zoom 1, standing on his bobbing wisp; he is hidden while not there
+    enough to touch (``TOUCH_FROM``) or once laid for the night.
+    """
+
+    display_name = GHOST_NAME
+    sprite_draw_offset = (0, 0)
+
+    def __init__(self, ghost: Ghost, tile_size: int) -> None:
+        self.ghost = ghost
+        self.tile_size = tile_size
+        self.last_line: Optional[str] = None
+
+    def _get_scaled_sprite(self, zoom: float) -> pygame.Surface:
+        sprite = _sprite(self.ghost.facing, max(4, round(WIDTH_TILES * self.tile_size * zoom)))
+        return sprite if sprite is not None else pygame.Surface((self.tile_size, self.tile_size), pygame.SRCALPHA)
+
+    @property
+    def width(self) -> float:
+        return self._get_scaled_sprite(1.0).get_width()
+
+    @property
+    def height(self) -> float:
+        return self._get_scaled_sprite(1.0).get_height()
+
+    @property
+    def x(self) -> float:
+        return self.ghost.x - self.width / 2
+
+    @property
+    def y(self) -> float:
+        return self.ghost.y - self.ghost.lift() - self.height
+
+    @property
+    def y_sort(self) -> float:
+        return self.ghost.y
+
+    @property
+    def collision_rect(self) -> pygame.Rect:
+        """Where he would stand, for the distance to the player."""
+        half = self.tile_size / 4
+        return pygame.Rect(round(self.ghost.x - half), round(self.ghost.y - half), round(half * 2), round(half))
+
+    @property
+    def is_hidden(self) -> bool:
+        return self.ghost.banished or self.ghost.opacity < TOUCH_FROM
+
+    @property
+    def talking_to(self) -> object:
+        return self.ghost.talking_to
+
+    @talking_to.setter
+    def talking_to(self, who: object) -> None:
+        self.ghost.talking_to = who
+
+    def chat_line(self) -> str:
+        """Something he says, never the same line twice in a row."""
+        lines = [line for line in load_sentences(GHOST_SENTENCE_FILE) if line != self.last_line]
+        self.last_line = random.choice(lines) if lines else "Ooooh..."
+        return self.last_line
+
+
+_figure: Optional[GhostFigure] = None
+
+
+def ghost_figure(ghost: Optional[Ghost], tile_size: int) -> Optional[GhostFigure]:
+    """The one GhostFigure for `ghost` (the same object each time, as hovering compares by identity)."""
+    global _figure
+    if ghost is None:
+        return None
+    if _figure is None or _figure.ghost is not ghost or _figure.tile_size != tile_size:
+        _figure = GhostFigure(ghost, tile_size)
+    return _figure

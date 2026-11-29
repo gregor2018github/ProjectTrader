@@ -43,6 +43,17 @@ GIVE_COIN_OPTION = "Give a Coin"
 PET_SHEEP_OPTION = "Pet Sheep"
 #: In a chicken's menu: its sheet, with its age, weight and look (chicken_window.py)
 OBSERVE_OPTION = "Observe"
+#: In the churchyard ghost's menu (layout_modules/ghost_view.py)
+SPEAK_TO_GHOST_OPTION = "Speak to the Ghost"
+
+
+def map_ghost(game_map: 'GameMap'):
+    """The churchyard ghost's GhostFigure while he is there to be spoken to, else None."""
+    from ..layout_modules.ghost_view import ghost_figure
+    figure = ghost_figure(getattr(game_map.tmx_map, "ghost", None), game_map.tmx_map.tile_size)
+    return None if figure is None or figure.is_hidden else figure
+
+
 
 
 def iter_figurines(game_map: 'GameMap') -> Iterator['Figurine']:
@@ -82,7 +93,8 @@ def get_hovered_figurine(
     player = game_map.map_player
     hovered = None
 
-    for figurine in iter_figurines(game_map):
+    ghost = map_ghost(game_map)
+    for figurine in (*iter_figurines(game_map), *((ghost,) if ghost is not None else ())):
         if not is_player_near(player, figurine):
             continue
 
@@ -144,6 +156,7 @@ def show_figurine_menu(
     from ...models.figurines.humans.npcs.npc import NPC
 
     from ...models.figurines.humans.npcs.trader_farmer import TraderFarmer
+    from ..layout_modules.ghost_view import GhostFigure
     from . import farm_menus
 
     options: List[str] = []
@@ -175,6 +188,8 @@ def show_figurine_menu(
             options.append(GIVE_COIN_OPTION)
     if isinstance(figurine, Sheep):
         options.append(PET_SHEEP_OPTION)
+    if isinstance(figurine, GhostFigure):
+        options.append(SPEAK_TO_GHOST_OPTION)
     if isinstance(figurine, Chicken):
         options.append(OBSERVE_OPTION)
         options += farm_menus.chicken_options(game_state, figurine)
@@ -211,6 +226,12 @@ def show_figurine_menu(
         if option_text == "Chat" and isinstance(figurine, NPC):
             # The speech bubble takes the menu's place. It follows the NPC and
             # closes itself once the player walks away or they leave the view
+            game_state.info_window = FigurineSpeech(game_state.screen, figurine, figurine.chat_line(),
+                                                    game_state, map_content_rect)
+            game_state.active_house_menu = None
+            return
+        if option_text == SPEAK_TO_GHOST_OPTION and isinstance(figurine, GhostFigure):
+            # He says his piece in a bubble like a townsperson's chat, hanging still meanwhile
             game_state.info_window = FigurineSpeech(game_state.screen, figurine, figurine.chat_line(),
                                                     game_state, map_content_rect)
             game_state.active_house_menu = None
@@ -275,6 +296,9 @@ def release_ended_conversations(game_state: 'GameState', game_map: 'GameMap') ->
     for npc in game_map.tmx_map.npcs:
         if npc is not talking:
             npc.talking_to = None
+    ghost = getattr(game_map.tmx_map, "ghost", None)
+    if ghost is not None and getattr(talking, "ghost", None) is not ghost:
+        ghost.talking_to = None
 
 
 def _give_coin(game_state: 'GameState', npc: 'NPC') -> bool:
