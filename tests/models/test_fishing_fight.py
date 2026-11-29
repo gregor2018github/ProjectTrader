@@ -349,6 +349,8 @@ class TestInTheRealOverlay:
     def land(self, minigame, perfect):
         fight = self.hook(minigame)
         fight.perfect = perfect
+        if not perfect:
+            fight.in_s, fight.out_s = 1.0, 1.0
         fight.catch = 0.9999
         fight.bar_at, fight.fish_at, fight.bar_v = 0.5, 0.5, 0.0
         fight._swim = lambda dt: None
@@ -363,13 +365,65 @@ class TestInTheRealOverlay:
         card = self.land(minigame, perfect=True)
         fish = card["fish"]
         assert card["perfect"]
+        assert card["catch_mult"] == fishing.PERFECT_CATCH_MULT
         assert card["coins"] == pytest.approx(fishing.fish_coins(fish, fishing.PERFECT_CATCH_MULT * minigame.cast_mult))
         minigame.draw()
+
+    def test_the_catch_pays_by_its_time_in_the_bar(self):
+        assert fishing.PERFECT_CATCH_MULT == 1.5 and fishing.CATCH_MULT_FROM == 0.5
+        assert fishing.catch_mult(1.0) == 1.5
+        assert fishing.catch_mult(0.8) == pytest.approx(1.3)
+        assert fishing.catch_mult(0.5) == 1.0
+        assert fishing.catch_mult(0.1) == 1.0
+
+    def test_the_fight_counts_its_time_in_the_bar(self, minigame):
+        fight = self.hook(minigame)
+        fight.grace = 0.0
+        fight._swim = lambda dt: None
+        fight.bar_at, fight.fish_at = 0.5, 0.5
+        fight.update(0.3, False)
+        fight.bar_at, fight.bar_v, fight.fish_at = 0.2, 0.0, 0.95
+        fight.update(0.1, False)
+        assert not fight.perfect
+        assert fight.share_in_bar == pytest.approx(0.75)
+
+    def test_every_cast_grade_pays_between_three_quarters_and_one_and_a_half(self):
+        mults = [mult for _, _, mult, _ in fishing.CAST_GRADES]
+        assert max(mults) == 1.5 and min(mults) == 0.75
 
     def test_a_plain_catch_pays_the_plain_price(self, minigame):
         card = self.land(minigame, perfect=False)
         assert not card["perfect"]
-        assert card["coins"] == pytest.approx(fishing.fish_coins(card["fish"], minigame.cast_mult))
+        assert 1.0 <= card["catch_mult"] < 1.5
+        assert card["coins"] == pytest.approx(fishing.fish_coins(card["fish"], minigame.cast_mult * card["catch_mult"]))
+
+    def land_after(self, minigame, cast, strike, perfect):
+        minigame.cast_label, minigame.strike_label = cast, strike
+        worms = minigame.worms
+        card = self.land(minigame, perfect)
+        return card, minigame.worms - (worms - 1)
+
+    def test_a_perfect_cast_and_catch_earns_a_worm(self, minigame):
+        card, earned = self.land_after(minigame, "PERFECT CAST", "GOOD STRIKE", perfect=True)
+        assert earned == 1 and card["extra"] == ["Perfect cast and catch: an extra worm!"]
+
+    def test_all_perfect_still_earns_only_one(self, minigame):
+        card, earned = self.land_after(minigame, "PERFECT CAST", "PERFECT STRIKE", perfect=True)
+        assert earned == 1 and len(card["extra"]) == 1
+        minigame.draw()
+
+    def test_a_perfect_cast_and_strike_alone_earn_none(self, minigame):
+        card, earned = self.land_after(minigame, "PERFECT CAST", "PERFECT STRIKE", perfect=False)
+        assert earned == 0 and card["extra"] == []
+
+    def test_no_worm_without_a_perfect_cast(self, minigame):
+        card, earned = self.land_after(minigame, "GREAT CAST", "PERFECT STRIKE", perfect=True)
+        assert earned == 0 and card["extra"] == []
+
+    def test_the_extra_worms_stop_at_the_session_cap(self, minigame):
+        minigame.total_worms = fishing.WORMS + fishing.MAX_EXTRA_WORMS
+        card, earned = self.land_after(minigame, "PERFECT CAST", "PERFECT STRIKE", perfect=True)
+        assert earned == 0
 
     def test_the_column_stands_left_of_the_player_inside_the_scene(self):
         whole = fishing._COLUMN.union(fishing._COLUMN.move(fishing._METER_W + 8, 0)).inflate(14, 14)

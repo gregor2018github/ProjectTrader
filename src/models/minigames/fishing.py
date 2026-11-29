@@ -42,8 +42,10 @@ movement of the mouse and in what the pond shows.
                 set the hook sets where the meter starts (``CATCH_START``).
                 The big ones of the slow bottom fish (``Species.slog``: tench,
                 bream, carp) fill it far slower and drain it faster (``SLOG_*``).
-                A fish that never left the bar is a perfect catch,
-                which pays more (``PERFECT_CATCH_MULT``).
+                The more of the fight the fish spent inside the bar, the
+                more it pays (``catch_mult``: ×1 at ``CATCH_MULT_FROM`` of
+                it or less, up to ×1.5 for a perfect catch, one that never
+                left the bar).
 
 Escape asks first ("Exit Mini Game now?"), the game waiting for the answer,
 unless the worms are used up and nothing is left to play.
@@ -55,11 +57,11 @@ the first fish is hooked (``TIP_TUTORIAL_FIGHT``), both remembered in
 fight's only once a fish has been hooked.
 
 Coins come for fish brought in (the kind's value, times its size against the
-usual, times the cast's grade, ``fish_coins``, and for a perfect catch), added up as they land and
+usual, times the cast's grade, ×0.75 to ×1.5, and the catch's, ×1 to ×1.5, ``fish_coins``), added up as they land and
 paid when the session is finished: leaving it early with Escape pays nothing. A
 session is ``WORMS`` worms: one is used up by every fish hooked or lost and
-every worm stolen or snagged; a fish caught on a PERFECT cast with a PERFECT
-strike earns an extra one (``MAX_EXTRA_WORMS`` at most). The fishing is once a day, and the clock moves on
+every worm stolen or snagged; a fish caught on a PERFECT cast that is also a
+perfect catch earns an extra one (``MAX_EXTRA_WORMS`` in a session at most). The fishing is once a day, and the clock moves on
 by the share of ``HOURS_OF_WORK`` the worms used took.
 """
 
@@ -88,7 +90,7 @@ from ...ui.paper import draw_paper
 
 MINIGAME_NAME = "Fishing"
 WORMS = 4                       # a session's worms
-MAX_EXTRA_WORMS = 1             # at most this many earned back in a session
+MAX_EXTRA_WORMS = 3             # at most this many earned back in a session
 HOURS_OF_WORK = 3.0             # a whole session takes this long: the clock has moved on when you leave
 
 # The cast
@@ -108,8 +110,8 @@ GRAVITY = 300.0
 TANGLE_POWER = 1.75             # a whip this much harder than full tangles the line
 MIN_WHIP_DEG_S = 160.0          # slower than this when let go is no cast at all
 # Cast grades: (most seconds off the sweet spot, label, coin multiplier, colour)
-CAST_GRADES = ((0.035, "PERFECT CAST", 1.5, (246, 214, 110)), (0.07, "GREAT CAST", 1.25, (150, 214, 120)),
-               (0.12, "GOOD CAST", 1.0, (226, 226, 200)), (99.0, "POOR CAST", 0.75, (226, 132, 92)))
+CAST_GRADES = ((0.035, "PERFECT CAST", 1.5, (246, 214, 110)), (0.07, "GREAT CAST", 1.3, (150, 214, 120)),
+               (0.12, "GOOD CAST", 1.15, (226, 226, 200)), (99.0, "POOR CAST", 0.75, (226, 132, 92)))
 
 # Waiting
 LEADER_RANGE = (6.0, 90.0)      # how deep the bait hangs under the float (low px)
@@ -162,7 +164,9 @@ SLOG_FROM = 0.35
 SLOG_FILL = 3.0                 # the heaviest fills the meter 1 / (1 + this) as fast
 SLOG_DRAIN = 0.3                # and drains it 1 + this as fast
 GRACE_S = 0.8                   # the first moments, and after a pause: the fish holds still, the meter too
-PERFECT_CATCH_MULT = 1.5        # a fish that never left the bar pays this much more
+PERFECT_CATCH_MULT = 1.5        # a fish that never left the bar pays this much more (the most a catch pays)
+CATCH_MULT_FROM = 0.5           # a fish in the bar this share of the fight or less pays ×1; above it, more
+FISH_COIN_SCALE = 2.0           # every fish pays its kind's value times this
 LAND_X = BANK_EDGE + 26         # where a full meter has brought the fish
 NET_S = 0.8
 LIFT_S = 0.5
@@ -205,8 +209,16 @@ READY, DRAW, FLIGHT, WAIT, FIGHT, LANDING, CARD, RETRIEVE, STUCK, DONE = (
 
 
 def fish_coins(fish: Fish, cast_mult: float) -> float:
-    """What a landed fish pays: its kind's value, times its size against the usual, times the cast's grade."""
-    return round(fish.species.value * (fish.cm / fish.species.avg_cm) * cast_mult, 2)
+    """What a landed fish pays: its kind's value (times FISH_COIN_SCALE), times its size against the usual,
+    times the cast's grade."""
+    return round(fish.species.value * FISH_COIN_SCALE * (fish.cm / fish.species.avg_cm) * cast_mult, 2)
+
+
+def catch_mult(share_in_bar: float) -> float:
+    """What the catch's grade multiplies the coins by: ×1 for a fish in the bar CATCH_MULT_FROM of the fight
+    or less, rising evenly to PERFECT_CATCH_MULT for one that never left it."""
+    k = _clamp((share_in_bar - CATCH_MULT_FROM) / (1 - CATCH_MULT_FROM))
+    return round(1 + (PERFECT_CATCH_MULT - 1) * k, 2)
 
 
 def cast_grade(seconds_off: float) -> Tuple[str, float, Tuple[int, int, int]]:
@@ -296,6 +308,7 @@ class Fight:
         self.catch = self.catch_from = _lerp(CATCH_START, _clamp((hold - 0.55) / 0.45))
         self.from_x = fish.x
         self.perfect = True
+        self.in_s = self.out_s = 0.0    # time the fish has spent inside the bar and out of it (after the grace)
         self.t = 0.0
         self.T = 0.35                   # how taut the line looks: the rod's bend and the hum
         self.recentre()
@@ -314,6 +327,12 @@ class Fight:
 
     def in_bar(self, at: float) -> bool:
         return abs(at - self.bar_at) <= self.bar_h / 2
+
+    @property
+    def share_in_bar(self) -> float:
+        """How much of the fight so far the fish has spent inside the bar (1 before anything was counted)."""
+        total = self.in_s + self.out_s
+        return 1.0 if self.perfect or total <= 0 else self.in_s / total
 
     @property
     def fish_in_bar(self) -> bool:
@@ -368,8 +387,10 @@ class Fight:
         else:
             self._swim(dt)
             if self.fish_in_bar:
+                self.in_s += dt
                 self.catch = _clamp(self.catch + self.fill * dt)
             else:
+                self.out_s += dt
                 self.perfect = False
                 self.catch = _clamp(self.catch - self.drain * dt)
         self._place_fish(dt)
@@ -477,6 +498,7 @@ class FishingMinigame(MinigameOverlay):
         self.card: Optional[dict] = None
         self.card_t = 0.0
         self.perfect_catch = False      # the fish being landed never left the bar
+        self.catch_mult = 1.0           # and what its catch multiplies its coins by
         self.retrieve_from: Tuple[float, float] = (0.0, 0.0)
         self.stuck_t = 0.0
         self.hook_lost = False         # retrieving a line whose hook has ripped off
@@ -776,7 +798,7 @@ class FishingMinigame(MinigameOverlay):
             self._start_retrieve()
             return
         soft = self.cast_label.startswith("PERFECT")
-        strength = 0.25 if soft else 0.55 if self.cast_mult >= 1.0 else 0.95
+        strength = 0.25 if soft else 0.95 if self.cast_label.startswith("POOR") else 0.55
         self.scene.add_splash(x, strength)
         self._play("splash_", 0.12 + 0.35 * strength)
         if soft:
@@ -1009,6 +1031,7 @@ class FishingMinigame(MinigameOverlay):
         self.landing_t = 0.0
         self.landed = self.fight.fish
         self.perfect_catch = self.fight.perfect
+        self.catch_mult = catch_mult(self.fight.share_in_bar)
         if self.perfect_catch:
             self._popup("Perfect catch!", _BRASS_LIGHT, (self.landed.x, WATER_Y - 14), big=True)
         self.landed.tired = True
@@ -1035,24 +1058,32 @@ class FishingMinigame(MinigameOverlay):
         fish = self.landed
         sp = fish.species
         perfect, self.perfect_catch = self.perfect_catch, False
-        coins = fish_coins(fish, self.cast_mult * (PERFECT_CATCH_MULT if perfect else 1.0))
+        coins = fish_coins(fish, self.cast_mult * self.catch_mult)
         size = fish.cm / sp.avg_cm
         stats = self._stats()
         record = stats is not None and stats.record_fish(sp.key, fish.cm, fish.kg)
         self.coins = round(self.coins + coins, 2)
-        extra = self.cast_label.startswith("PERFECT") and self.strike_label.startswith("PERFECT")             and self.total_worms - WORMS < MAX_EXTRA_WORMS
+        extra = self._extra_worms(perfect)
         self.catches.append({"name": sp.name, "cm": fish.cm, "coins": coins, "species": sp})
         self.card = {"fish": fish, "coins": coins, "size": size, "record": record, "extra": extra, "perfect": perfect,
-                     "cast": (self.cast_label, self.cast_mult, self.cast_colour)}
+                     "cast": (self.cast_label, self.cast_mult, self.cast_colour), "catch_mult": self.catch_mult}
         self.card_t = 0.0
         self.pond.remove(fish)
         self.fight = None
         self._use_worm()
-        if extra:
-            self.worms += 1
-            self.total_worms += 1
+        self.worms += len(extra)
+        self.total_worms += len(extra)
         self.phase = CARD
         self._play("splash_", 0.2)
+
+    def _extra_worms(self, perfect_catch: bool) -> List[str]:
+        """The worm a landed fish earns back: one for a perfect cast brought in perfectly (it never left the
+        bar), MAX_EXTRA_WORMS in a session at most."""
+        if not (self.cast_label.startswith("PERFECT") and perfect_catch):
+            return []
+        if self.total_worms - WORMS >= MAX_EXTRA_WORMS:
+            return []
+        return ["Perfect cast and catch: an extra worm!"]
 
     def _pay(self) -> None:
         """The session's coins, into the purse."""
@@ -1416,14 +1447,16 @@ class FishingMinigame(MinigameOverlay):
         label, mult, colour = card["cast"]
         lines = [(self.font.render(f"{fish.cm:.0f} cm   |   {format_kg(fish.kg)}   |   size ×{card['size']:.2f}", True, DARK_BROWN), 26),
                  (self.font.render(f"{label.title()}   ×{mult:g}", True, _shade_text(colour)), 30),
+                 (self.font.render(f"{'Perfect Catch' if card['perfect'] else 'Catch'}   ×{card['catch_mult']:g}",
+                                   True, _shade_text((246, 214, 110) if card["perfect"] else (226, 226, 200))), 30),
                  (self.font_large.render(f"+{card['coins']:.2f} coins", True, (60, 110, 40)), 42)]
         if card["record"]:
             lines.append((self.font_small.render(f"Your biggest {sp.name.lower()} yet!", True, (150, 108, 30)), 20))
         if card["perfect"]:
-            lines.append((self.font_small.render(f"A perfect catch: it never left the bar!   ×{PERFECT_CATCH_MULT:g}", True,
+            lines.append((self.font_small.render("A perfect catch: it never left the bar!", True,
                                                  (150, 108, 30)), 20))
-        if card["extra"]:
-            lines.append((self.font_small.render("Perfect cast and strike: an extra worm!", True, (150, 108, 30)), 20))
+        for reason in card["extra"]:
+            lines.append((self.font_small.render(reason, True, (150, 108, 30)), 20))
         title = self.font_large.render(sp.name, True, DARK_BROWN)
         width = max(400, big.get_width() + 80, max(t.get_width() for t, _ in lines) + 60)
         height = 18 + title.get_height() + 10 + big.get_height() + 14 + sum(h for _, h in lines) + 18

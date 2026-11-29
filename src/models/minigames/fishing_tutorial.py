@@ -27,7 +27,7 @@ import pygame
 
 from .fishing import (
     CARD, DEG_PER_PX, DRAW, FIGHT, FLIGHT, FishingMinigame, Fight, LANDING, LEADER_START, LEADER_STEP, PAGE_CAST,
-    PAGE_FIGHT, PERFECT_CATCH_MULT, READY, READY_THETA, RETRIEVE, SWEET_THETA, STUCK, WAIT, WORMS,
+    CAST_GRADES, PAGE_FIGHT, PERFECT_CATCH_MULT, READY, READY_THETA, RETRIEVE, SWEET_THETA, STUCK, WAIT, WORMS,
 )
 from .fishing_pond import APPROACH, NIBBLE, PX_PER_FOOT, SPECIES, TAKE, Fish, length_px
 from .fishing_scene import PX
@@ -58,8 +58,8 @@ CARDS = {
         ("Tap to hover", "*Hold Space* and the bar rises, *let go* and it falls, and it keeps moving a moment. "
                          "*Tap* to keep it hovering. The left button works too."),
         ("Bring him in", "Follow him smoothly: a little late beats overshooting. As the meter fills he comes to the "
-                         "bank and the net takes him. If he *never left the bar* it is a *perfect catch*, "
-                         f"which pays ×{PERFECT_CATCH_MULT:g}."),
+                         "bank and the net takes him. The longer he stayed *in the bar*, the more he pays: "
+                         f"up to ×{PERFECT_CATCH_MULT:g} for a *perfect catch*."),
     ),
 }
 
@@ -155,7 +155,7 @@ class PondDemo:
         g = self.game
         g.leader = depth
         g.hook_x = x
-        g.cast_label, g.cast_mult, g.cast_colour = "GOOD CAST", 1.0, (255, 255, 255)
+        g.cast_label, g.cast_mult, g.cast_colour = "GOOD CAST", CAST_GRADES[2][2], (255, 255, 255)
         g._land_cast()
         g.popups.clear()
 
