@@ -50,3 +50,14 @@ def test_turned_its_foot_stays_put(sprite, angle):
 
 def test_the_turned_pictures_are_kept(sprite):
     assert turned(sprite, 1.0) is turned(sprite, 1.0)
+
+
+@pytest.mark.parametrize("bob, angle", [(2.0, 0.0), (0.0, 1.5), (0.0, -1.5), (1.5, 1.0)])
+def test_nothing_reaches_below_its_still_foot(sprite, bob, angle):
+    picture, pos = afloat_pose(sprite, 100, 200, bob, angle)
+    assert pos[1] + picture.get_height() <= 290
+
+
+def test_the_cut_pictures_are_kept(sprite):
+    """The same picture each frame, so the glows cached by it are not made anew."""
+    assert afloat_pose(sprite, 100, 200, 1.0, 1.0)[0] is afloat_pose(sprite, 100, 200, 1.0, 1.0)[0]
