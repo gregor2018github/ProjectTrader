@@ -36,6 +36,8 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from .fishing_waters import Resident, news, stock, water_of, weather_flags
+
 LOW_W, LOW_H = 324, 160
 WATER_Y = 66                     # the water's surface
 BANK_EDGE = 78                   # where the player's bank meets the water
@@ -140,8 +142,9 @@ class Species:
     shape: str                     # how its sprite is drawn (fishing_scene.fish_sprite)
     height: float                  # its body's height for its length
     colours: Tuple[Tuple[int, int, int], ...]   # back, side, belly, fins, marks
-    count: int                     # how many live in the pond
-    night_only: bool = False
+    swim: str = "cruise"           # how it goes about while not after the bait (SWIMS)
+    tail_rate: float = 1.0         # how fast its tail beats, for its speed
+    leaps: bool = False            # jumps clear of the water now and then, and in the fight
     minnow: bool = False           # nibbles but never takes
     hours: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)   # how keen at dawn, by day, at dusk, by night
     slog: bool = False             # slow but heavy: the bigger, the longer its fight and the dearer an error (fishing.SLOG_*)
@@ -158,62 +161,160 @@ class Species:
         return lo + (hi - lo) * 0.38   # the mean of the draw in Fish.__init__
 
 
+#: How a kind goes about, unhooked and not after the bait (``Fish._wander``):
+#: cruise   -- swims from one spot of its zone to another, now and then rising (roach, perch)
+#: grub     -- noses along the bottom, stopping to root in it head down, puffing up mud (tench, carp, barbel)
+#: station  -- holds a place facing up the stream, swaying, then darts to another (trout, chub, salmon)
+#: lurk     -- hangs quite still for a long time, then moves off in a rush (pike, wels)
+#: lie      -- lies flat on the sand without a stir, then glides a little way and settles (flounder)
+#: wriggle  -- winds along the bottom, resting in the mud between (eel)
+#: skim     -- dashes along just under the surface, often breaking it (garfish)
+#: patrol   -- long, slow, straight runs along the bottom, hardly ever stopping (cod, sturgeon)
+#: A fish in a shoal follows its leader whatever its kind's way (``Fish.leader``).
+SWIMS = ("cruise", "grub", "station", "lurk", "lie", "wriggle", "skim", "patrol")
+
 SPECIES: Dict[str, Species] = {s.key: s for s in (
+    # -- the still and slow waters --
     Species("roach", "Roach", (14, 32), 0.6,
             ((82, 199, "surface", 4, 26),), speed=15, sense=26, nibbles=(1, 2), take_window=0.75,
             take_chance=0.9, caution=0.7, lure=0.0, power=0.35, stamina=0.55, style="smooth", shape="roach",
             height=0.36, colours=((66, 88, 96), (190, 200, 198), (232, 230, 220), (196, 72, 52), (66, 88, 96)),
-            count=5, hours=(1.0, 0.8, 1.2, 0.3), lore="Greedy and quick: it takes after a nibble or two.", plumpness=1.3),
+            hours=(1.0, 0.8, 1.2, 0.3), lore="Greedy and quick: it takes after a nibble or two.", plumpness=1.3),
     Species("rudd", "Rudd", (14, 30), 0.75,
             ((174, 304, "surface", 2, 16),), speed=15, sense=28, nibbles=(1, 3), take_window=0.75,
-            take_chance=0.85, caution=0.8, lure=0.0, power=0.38, stamina=0.6, style="floater", shape="roach",
-            height=0.38, colours=((78, 90, 66), (200, 184, 124), (230, 218, 180), (218, 64, 40), (78, 90, 66)),
-            count=3, hours=(1.0, 0.9, 1.2, 0.3), lore="Golden flanks and red fins, just under the surface.", plumpness=1.4),
+            take_chance=0.85, caution=0.8, lure=0.0, power=0.38, stamina=0.6, style="floater", shape="rudd",
+            height=0.4, colours=((78, 90, 66), (210, 182, 104), (232, 216, 170), (226, 56, 34), (78, 90, 66)),
+            hours=(1.0, 0.9, 1.2, 0.3), lore="Golden flanks and red fins, just under the surface.", plumpness=1.4),
     Species("tench", "Tench", (25, 55), 1.5,
             ((224, 310, "bottom", 1, 6),), speed=9, sense=24, nibbles=(2, 5), take_window=1.05,
-            take_chance=0.7, caution=1.2, lure=0.0, power=0.7, stamina=1.2, style="sinker", shape="carp",
-            height=0.4, colours=((52, 68, 38), (94, 110, 54), (150, 148, 88), (66, 80, 42), (52, 68, 38)),
-            count=2, hours=(1.6, 0.5, 1.0, 0.8), slog=True, lore="The doctor fish, olive and slimy, grubbing in the weedy shallows.", plumpness=1.6),
+            take_chance=0.7, caution=1.2, lure=0.0, power=0.7, stamina=1.2, style="sinker", shape="tench",
+            height=0.38, colours=((40, 58, 30), (88, 108, 48), (150, 146, 80), (52, 66, 34), (196, 62, 40)),
+            swim="grub", tail_rate=0.7, hours=(1.6, 0.5, 1.0, 0.8), slog=True,
+            lore="The doctor fish, olive and slimy, with a red eye, grubbing in the weedy shallows.", plumpness=1.6),
     Species("perch", "Perch", (15, 40), 0.9,
             ((90, 136, "surface", 6, 40), (256, 318, "surface", 4, 24)), speed=17, sense=30, nibbles=(1, 3),
             take_window=0.7, take_chance=0.85, caution=0.8, lure=1.3, power=0.5, stamina=0.8, style="dart",
             shape="perch", height=0.42,
             colours=((64, 92, 48), (150, 160, 72), (214, 206, 150), (212, 92, 40), (44, 58, 30)),
-            count=3, hours=(1.3, 1.0, 1.3, 0.2), lore="Lurks by the drop-off and the reeds; a twitch draws it.", plumpness=1.5),
+            hours=(1.3, 1.0, 1.3, 0.2), lore="Lurks by the drop-off and the reeds; a twitch draws it.", plumpness=1.5),
     Species("bream", "Bream", (30, 56), 1.3,
             ((128, 246, "bottom", 2, 12),), speed=10, sense=24, nibbles=(2, 5), take_window=1.0,
             take_chance=0.7, caution=1.3, lure=0.0, power=0.6, stamina=1.0, style="sinker", shape="bream",
             height=0.5, colours=((96, 84, 52), (168, 146, 92), (204, 192, 150), (88, 76, 56), (96, 84, 52)),
-            count=2, hours=(0.9, 0.5, 1.2, 1.3), slog=True, lore="Grubs on the bottom of the deep water, slow to make up its mind.", plumpness=1.4),
+            swim="grub", tail_rate=0.6, hours=(0.9, 0.5, 1.2, 1.3), slog=True,
+            lore="Grubs on the bottom of the deep water, slow to make up its mind.", plumpness=1.4),
     Species("carp", "Carp", (40, 82), 2.0,
             ((148, 230, "bottom", 2, 10),), speed=11, sense=22, nibbles=(3, 7), take_window=1.15,
             take_chance=0.6, caution=1.6, lure=0.0, power=0.95, stamina=1.6, style="smooth", shape="carp",
             height=0.42, colours=((84, 74, 38), (166, 136, 58), (210, 182, 112), (124, 82, 48), (70, 60, 30)),
-            count=2, hours=(1.2, 0.5, 1.2, 1.3), slog=True, lore="The old one of the hollow: many nibbles, then a slow, sliding take.", plumpness=1.8),
+            swim="grub", tail_rate=0.7, hours=(1.2, 0.5, 1.2, 1.3), slog=True,
+            lore="The old one of the hollow: many nibbles, then a slow, sliding take.", plumpness=1.8),
     Species("pike", "Pike", (45, 100), 2.4,
             ((252, 318, "surface", 6, 26), (108, 136, "surface", 10, 36)), speed=24, sense=40, nibbles=(0, 0),
             take_window=0.6, take_chance=1.0, caution=0.6, lure=2.6, power=1.05, stamina=1.3, style="dart",
             shape="pike", height=0.2,
             colours=((48, 78, 50), (106, 138, 78), (210, 208, 168), (138, 100, 58), (206, 204, 132)),
-            count=2, hours=(1.3, 0.2, 1.4, 2.4), lore="Waits in the weeds and strikes at what moves, without a nibble.", plumpness=0.75),
+            swim="lurk", hours=(1.3, 0.2, 1.4, 2.4),
+            lore="Waits in the weeds and strikes at what moves, without a nibble.", plumpness=0.75),
     Species("eel", "Eel", (40, 90), 1.8,
             ((94, 256, "bottom", 1, 5),), speed=12, sense=26, nibbles=(2, 4), take_window=0.9,
             take_chance=0.75, caution=1.0, lure=0.0, power=0.75, stamina=1.2, style="dart", shape="eel",
             height=0.13, colours=((40, 40, 30), (70, 66, 44), (128, 116, 72), (52, 50, 36), (40, 40, 30)),
-            count=2, night_only=True, hours=(1.0, 1.0, 1.0, 1.0), lore="Only comes out of the mud at night.", plumpness=0.2),
+            swim="wriggle", tail_rate=1.4, hours=(1.0, 1.0, 1.0, 1.0),
+            lore="Only comes out of the mud at night.", plumpness=0.2),
     Species("golden_carp", "Golden Carp", (45, 86), 6.0,
             ((148, 230, "bottom", 2, 10),), speed=11, sense=22, nibbles=(4, 8), take_window=1.1,
             take_chance=0.55, caution=1.8, lure=0.0, power=1.0, stamina=1.7, style="dart", shape="carp",
             height=0.42, colours=((196, 128, 30), (236, 186, 70), (250, 226, 140), (220, 110, 40), (180, 110, 20)),
-            count=0, hours=(1.2, 0.5, 1.2, 1.3), lore="A rare gold one among the carp. Few have seen it.", plumpness=1.8),
+            swim="grub", tail_rate=0.7, hours=(1.2, 0.5, 1.2, 1.3),
+            lore="A rare gold one among the carp. Few have seen it.", plumpness=1.8),
     Species("minnow", "Minnows", (4, 7), 0.0,
             ((84, 234, "surface", 2, 18),), speed=19, sense=30, nibbles=(3, 7), take_window=0.0,
             take_chance=0.0, caution=0.3, lure=0.0, power=0.0, stamina=0.1, style="smooth", shape="roach",
             height=0.32, colours=((90, 104, 100), (176, 190, 184), (210, 214, 206), (150, 150, 140), (90, 104, 100)),
-            count=3, minnow=True, hours=(1.0, 1.0, 1.0, 0.4), lore="Pluck at the worm and are far too small for the hook.", plumpness=1.0),
+            tail_rate=1.6, minnow=True, hours=(1.0, 1.0, 1.0, 0.4),
+            lore="Pluck at the worm and are far too small for the hook.", plumpness=1.0),
+    # -- the running waters --
+    Species("dace", "Dace", (12, 28), 0.55,
+            ((110, 262, "surface", 4, 22),), speed=19, sense=26, nibbles=(1, 2), take_window=0.6,
+            take_chance=0.9, caution=0.6, lure=0.0, power=0.33, stamina=0.5, style="dart", shape="dace",
+            height=0.26, colours=((62, 80, 96), (204, 212, 216), (240, 240, 234), (220, 210, 168), (150, 168, 184)),
+            tail_rate=1.4, hours=(1.3, 0.9, 1.3, 0.3),
+            lore="Slim and silver, quick in the stream; it takes fast and lets go fast.", plumpness=1.1),
+    Species("chub", "Chub", (20, 60), 1.1,
+            ((90, 130, "surface", 6, 24),), speed=14, sense=30, nibbles=(1, 3), take_window=0.8,
+            take_chance=0.75, caution=1.5, lure=0.8, power=0.62, stamina=1.0, style="sinker", shape="chub",
+            height=0.3, colours=((52, 58, 46), (170, 160, 118), (226, 220, 196), (204, 96, 56), (60, 56, 40)),
+            swim="station", hours=(1.2, 0.7, 1.3, 0.9),
+            lore="Big-headed and wary; it bolts for the roots once hooked.", plumpness=1.35),
+    Species("gudgeon", "Gudgeon", (8, 16), 0.3,
+            ((160, 214, "bottom", 1, 4),), speed=10, sense=18, nibbles=(1, 1), take_window=0.95,
+            take_chance=0.95, caution=0.4, lure=0.0, power=0.25, stamina=0.4, style="sinker", shape="gudgeon",
+            height=0.24, colours=((96, 92, 66), (172, 164, 128), (224, 218, 198), (150, 140, 104), (58, 52, 38)),
+            swim="grub", tail_rate=1.3, hours=(1.0, 1.0, 1.0, 0.4),
+            lore="A spotted little bottom fish with whiskers: greedy, and small.", plumpness=1.1),
+    Species("barbel", "Barbel", (30, 80), 1.8,
+            ((112, 160, "bottom", 1, 5),), speed=12, sense=22, nibbles=(2, 4), take_window=0.7,
+            take_chance=0.8, caution=1.0, lure=0.0, power=0.95, stamina=1.4, style="sinker", shape="barbel",
+            height=0.24, colours=((100, 92, 56), (180, 160, 102), (226, 212, 172), (190, 112, 62), (84, 74, 46)),
+            swim="grub", tail_rate=0.9, hours=(1.1, 0.4, 1.4, 1.3),
+            lore="Four whiskers and a flat belly, made for the stream; its bite rattles the float.", plumpness=1.1),
+    Species("salmon", "Salmon", (55, 110), 7.0,
+            ((120, 262, "surface", 10, 40),), speed=26, sense=34, nibbles=(0, 1), take_window=0.55,
+            take_chance=0.9, caution=0.9, lure=1.6, power=1.05, stamina=1.4, style="runner", shape="salmon",
+            height=0.27, colours=((58, 80, 98), (206, 212, 214), (244, 244, 238), (92, 106, 116), (30, 36, 44)),
+            swim="station", leaps=True, hours=(1.3, 0.8, 1.3, 0.6),
+            lore="The king of the river, up from the sea in autumn: it leaps and runs.", plumpness=1.0),
+    Species("trout", "Brown Trout", (20, 55), 1.4,
+            ((96, 220, "surface", 6, 24),), speed=20, sense=30, nibbles=(0, 1), take_window=0.55,
+            take_chance=0.9, caution=1.3, lure=1.1, power=0.6, stamina=0.9, style="dart", shape="trout",
+            height=0.27, colours=((84, 86, 50), (178, 150, 84), (232, 214, 160), (148, 118, 70), (30, 26, 20)),
+            swim="station", leaps=True, hours=(1.4, 0.7, 1.4, 0.5),
+            lore="Spotted black and red, shy of the light; it takes quick, then jumps.", plumpness=1.2),
+    Species("wels", "Wels Catfish", (90, 200), 8.0,
+            ((210, 288, "bottom", 1, 6),), speed=13, sense=30, nibbles=(1, 2), take_window=1.2,
+            take_chance=0.8, caution=0.8, lure=0.0, power=1.25, stamina=1.8, style="bulldog", shape="wels",
+            height=0.2, colours=((44, 46, 40), (86, 84, 66), (190, 184, 160), (58, 56, 44), (30, 30, 26)),
+            swim="lurk", tail_rate=0.6, slog=True, hours=(0.5, 0.2, 1.0, 1.6),
+            lore="A whiskered giant of the deep pool, as long as a man.", plumpness=0.85),
+    # -- the sea --
+    Species("herring", "Herring", (18, 32), 0.55,
+            ((100, 250, "surface", 10, 40),), speed=20, sense=24, nibbles=(1, 2), take_window=0.55,
+            take_chance=0.85, caution=0.7, lure=0.0, power=0.32, stamina=0.5, style="dart", shape="herring",
+            height=0.24, colours=((38, 88, 112), (200, 214, 222), (242, 246, 246), (160, 176, 182), (120, 186, 204)),
+            tail_rate=1.5, hours=(1.2, 0.8, 1.2, 0.7),
+            lore="The Hansa's silver: shoals of thousands come in from the open sea.", plumpness=0.9),
+    Species("flounder", "Flounder", (20, 45), 1.0,
+            ((86, 250, "bottom", 0.5, 1.5),), speed=9, sense=18, nibbles=(2, 4), take_window=1.0,
+            take_chance=0.8, caution=1.0, lure=0.0, power=0.55, stamina=0.9, style="flutter", shape="flat",
+            height=0.15, colours=((108, 94, 68), (128, 112, 80), (150, 134, 100), (118, 102, 74), (190, 110, 60)),
+            swim="lie", tail_rate=0.8, hours=(1.0, 0.8, 1.0, 1.2),
+            lore="Flat as a plate and the colour of the sand, both its eyes on one side.", plumpness=1.5),
+    Species("cod", "Cod", (35, 100), 1.6,
+            ((140, 252, "bottom", 2, 10),), speed=12, sense=26, nibbles=(1, 3), take_window=0.9,
+            take_chance=0.85, caution=0.9, lure=0.7, power=0.9, stamina=1.3, style="bulldog", shape="cod",
+            height=0.27, colours=((96, 92, 60), (168, 156, 108), (226, 220, 196), (118, 110, 74), (74, 68, 44)),
+            swim="patrol", tail_rate=0.8, hours=(1.1, 0.9, 1.1, 1.0),
+            lore="Speckled, pot-bellied, a whisker on its chin; it bores for the bottom.", plumpness=1.0),
+    Species("mackerel", "Mackerel", (25, 42), 0.8,
+            ((120, 300, "surface", 3, 18),), speed=26, sense=32, nibbles=(0, 0), take_window=0.5,
+            take_chance=1.0, caution=0.5, lure=2.0, power=0.5, stamina=0.8, style="runner", shape="mackerel",
+            height=0.24, colours=((40, 108, 100), (192, 208, 208), (242, 242, 236), (90, 112, 112), (18, 34, 40)),
+            tail_rate=1.6, hours=(1.2, 1.0, 1.2, 0.3),
+            lore="Tiger-striped and never still: it hits a moving bait at once.", plumpness=1.0),
+    Species("garfish", "Garfish", (40, 80), 1.2,
+            ((110, 300, "surface", 2, 8),), speed=24, sense=30, nibbles=(1, 2), take_window=0.6,
+            take_chance=0.85, caution=0.8, lure=1.3, power=0.55, stamina=0.9, style="dart", shape="garfish",
+            height=0.1, colours=((36, 96, 98), (174, 198, 198), (234, 240, 238), (78, 108, 108), (36, 96, 98)),
+            swim="skim", tail_rate=1.3, leaps=True, hours=(1.0, 1.0, 1.0, 0.2),
+            lore="A needle with a beak, skimming the surface; its bones are green.", plumpness=0.18),
+    Species("sturgeon", "Sturgeon", (100, 250), 9.0,
+            ((150, 250, "bottom", 1, 5),), speed=10, sense=20, nibbles=(3, 6), take_window=1.2,
+            take_chance=0.6, caution=1.6, lure=0.0, power=1.3, stamina=1.9, style="bulldog", shape="sturgeon",
+            height=0.16, colours=((76, 80, 76), (130, 132, 124), (214, 210, 196), (90, 92, 86), (228, 224, 208)),
+            swim="patrol", tail_rate=0.5, slog=True, hours=(1.0, 1.0, 1.0, 1.0),
+            lore="An armoured giant from the days of old, its back in rows of bony plates.", plumpness=0.8),
 )}
-
-GOLDEN_CARP_CHANCE = 0.06        # a session's pond has a golden carp among the carp
 
 
 def format_kg(kg: float) -> str:
@@ -225,6 +326,8 @@ def length_px(cm: float, species: Species) -> int:
     """How long a fish of that size is drawn, in low pixels."""
     if species.minnow:
         return 4
+    if cm > 100:            # the giants: drawn longer still, but not out of the scene
+        return round(23 + (cm - 100) * 0.12)
     return max(6, round(3 + cm * 0.2))
 
 
@@ -259,15 +362,25 @@ CHASE_REACH = 6.0                # it hits the bait from this near: a fish easin
 REEL_TAKE_STRETCH = 2.0          # a bait taken on a pull is held this much longer: the reel is to be let go first
 SPOOK_S = 7.0                    # a scared fish keeps off baits this long
 BORED_S = 5.0                    # one that wandered off from the bait this long
+SHOAL_SPREAD = (14.0, 6.0)       # how far round its leader a fish of a shoal keeps (low px, across and up)
+SHOAL_SCATTER_S = 2.5            # a shoal scatters this long when its leader is hooked or scared
+STREAM_FROM = 0.5                # a current faster than this (low px/s) turns the fish that hold in it to face it
+JUMP_S = 0.75                    # a leap clear of the water
+JUMP_HEIGHT = 11.0
+JUMP_CHANCE = 0.025              # a second, for a kind that leaps, near the surface
+GRUB_TILT = 24.0                 # degrees a fish rooting in the bottom tips its head down
 
 
 class Fish:
     """One fish of the pond (see the module)."""
 
-    def __init__(self, species: Species, rng: random.Random, bottom: Bottom = POND_BOTTOM) -> None:
+    def __init__(self, species: Species, rng: random.Random, bottom: Bottom = POND_BOTTOM,
+                 zones: Optional[Sequence[Tuple[float, float, str, float, float]]] = None, current: float = 0.0) -> None:
         self.species = species
         self.bottom = bottom
-        self.zone = rng.choice(species.zones)
+        self.zones = tuple(zones or species.zones)   # where it lives in this water (fishing_waters.Resident.zones)
+        self.zone = rng.choice(self.zones)
+        self.current = current       # how fast the water flows (to the right), low px a second
         lo, hi = species.cm
         self.cm = round(lo + (hi - lo) * rng.random() ** 1.6, 1)
         self.length = length_px(self.cm, species)
@@ -285,8 +398,19 @@ class Fish:
         self.sub = ""                # within NIBBLE: "pause", "dart", "back"
         self.tail = rng.random() * 10
         self.tired = False           # rolls on its side once beaten
-        self.angle = 0.0             # tilted while leaping
+        self.angle = 0.0             # tilted while leaping, or head down rooting in the bottom
         self.above_water = False
+        self.leader: Optional["Fish"] = None   # the fish its shoal follows (None: it goes its own way)
+        self.leads = False           # leads a shoal
+        self.offset = (rng.uniform(-1, 1) * SHOAL_SPREAD[0], rng.uniform(-1, 1) * SHOAL_SPREAD[1])
+        self.moving = True           # between two of its stops (station, lurk, lie, grub, wriggle)
+        self.still = False           # lying quite still: not even its tail moves (a flounder on the sand)
+        if species.swim in ("station", "lurk", "lie", "grub", "wriggle"):   # these start at one of their stops
+            self.moving, self.target = False, (self.x, self.y)
+            self.still = species.swim == "lie"
+        self.jump_t = -1.0           # into a leap, seconds (below 0: not leaping)
+        self.jump_from = (0.0, 0.0, 1)
+        self.puff_t = 0.0
 
     @property
     def kg(self) -> float:
@@ -326,13 +450,18 @@ class Fish:
             self.facing = 1 if self.vx > 0 else -1
         return math.hypot(tx - self.x, ty - self.y)
 
-    def flee(self, hook: Optional[Hook], rng: random.Random, seconds: float = SPOOK_S) -> None:
+    def flee(self, hook: Optional[Hook], rng: random.Random, seconds: float = SPOOK_S,
+             from_x: Optional[float] = None) -> None:
         if hook is not None and hook.engaged is self:
             hook.engaged = None
+        self._end_jump()
         self.state = FLEE
         self.timer = rng.uniform(1.0, 1.6)
         self.spooked = max(self.spooked, seconds)
-        away = 1 if (hook is None or self.x >= hook.x) else -1
+        self.angle, self.still, self.moving = 0.0, False, True
+        if from_x is None:
+            from_x = hook.x if hook is not None else None
+        away = 1 if (from_x is None or self.x >= from_x) else -1
         self.target = self.bottom.in_water(self.x + away * rng.uniform(30, 60), self.y + rng.uniform(-8, 12))
 
     def leave(self, hook: Hook, rng: random.Random) -> None:
@@ -343,6 +472,144 @@ class Fish:
         self.bored = BORED_S * rng.uniform(0.7, 1.4)
         self.target = self._point_in_zone(rng)
         self.timer = rng.uniform(3, 7)
+        self.moving = True
+
+    # -- going about: each kind its own way (SWIMS) ----------------------
+
+    @property
+    def upstream(self) -> int:
+        """The way it faces holding in the stream: into it, or as it is in still water."""
+        return -1 if self.current > STREAM_FROM else 1 if self.current < -STREAM_FROM else self.facing
+
+    def _near(self, rng: random.Random, reach: float) -> Tuple[float, float]:
+        """A spot of its zone within reach along it, at the zone's depth there."""
+        x0, x1 = self.zone[0], self.zone[1]
+        x = min(max(self.x + rng.uniform(-reach, reach), x0), x1)
+        depth = rng.uniform(self.zone[3], self.zone[4])
+        if self.zone[2] == "bottom":
+            return self.bottom.in_water(x, self.bottom.y(x) - depth, 1.5)
+        return self.bottom.in_water(x, WATER_Y + depth, 2)
+
+    def _wander(self, dt: float, rng: random.Random, events: List[tuple]) -> None:
+        sp = self.species
+        lead = self.leader
+        if lead is not None:
+            self._follow(dt, rng, lead)
+            return
+        swim = sp.swim
+        self.timer -= dt
+        self.still = False
+        arrived = math.hypot(self.target[0] - self.x, self.target[1] - self.y) < 2
+        if swim == "cruise" or self.leads:
+            if self.timer <= 0 or arrived:
+                self.target = self._point_in_zone(rng)
+                self.timer = rng.uniform(4, 10) if self.leads else rng.uniform(3, 8)
+            self.steer(dt, *self.target, sp.speed * (0.6 if self.leads else 0.4), turn=2.0)
+        elif swim == "station":
+            if self.moving:
+                self.steer(dt, *self.target, sp.speed * 0.9, turn=5.0)
+                if arrived or self.timer <= 0:
+                    self.moving, self.timer = False, rng.uniform(4, 10)
+            else:
+                sway = math.sin(self.tail * 0.3) * 1.5
+                self.steer(dt, self.target[0] + sway, self.target[1] + math.sin(self.tail * 0.13), sp.speed * 0.2)
+                self.facing = self.upstream
+                if self.timer <= 0:
+                    self.target, self.moving, self.timer = self._near(rng, 60), True, 3.0
+        elif swim == "lurk":
+            if self.moving:
+                self.steer(dt, *self.target, sp.speed * 0.9, turn=6.0)
+                if arrived or self.timer <= 0:
+                    self.moving, self.timer = False, rng.uniform(6, 14)
+            else:
+                self.steer(dt, *self.target, 1.0, turn=1.0)
+                if self.timer <= 0:
+                    self.target, self.moving, self.timer = self._point_in_zone(rng), True, 3.0
+        elif swim in ("lie", "grub", "wriggle"):
+            reach, speed, rest = {"lie": (24, 0.5, (5, 12)), "grub": (22, 0.3, (2, 5)),
+                                  "wriggle": (50, 0.35, (2, 6))}[swim]
+            if self.moving:
+                self.angle = 0.0
+                self.steer(dt, *self.target, sp.speed * speed, turn=3.0)
+                if arrived or self.timer <= 0:
+                    self.moving, self.timer = False, rng.uniform(*rest)
+                    if swim == "lie":
+                        events.append(("mud", self.x, self.y + 1))   # settles in a puff of sand
+            else:
+                self.vx *= max(0.0, 1 - dt * 4)
+                self.vy *= max(0.0, 1 - dt * 4)
+                self.x, self.y = self.bottom.in_water(self.x + self.vx * dt, self.y + self.vy * dt, 1.5)
+                if swim == "lie":
+                    self.still = True
+                elif swim == "grub":
+                    self.angle = -self.facing * GRUB_TILT
+                    self.puff_t -= dt
+                    if self.puff_t <= 0:
+                        self.puff_t = rng.uniform(0.5, 1.1)
+                        events.append(("mud", self.mouth[0], self.bottom.y(self.mouth[0]) - 1))
+                if self.timer <= 0:
+                    self.angle = 0.0
+                    self.target, self.moving, self.timer = self._near(rng, reach), True, 6.0
+        elif swim == "skim":
+            if self.timer <= 0 or arrived:
+                x = rng.uniform(self.zone[0], self.zone[1])
+                self.target = self.bottom.in_water(x, WATER_Y + rng.uniform(self.zone[3], self.zone[4]), 2)
+                self.timer = rng.uniform(1.5, 4)
+            self.steer(dt, *self.target, sp.speed * 0.7, turn=4.0)
+            if rng.random() < dt * 0.12:
+                events.append(("rise", self.x))
+        elif swim == "patrol":
+            if self.timer <= 0 or arrived:
+                x0, x1 = self.zone[0], self.zone[1]
+                far = x1 if self.x < (x0 + x1) / 2 else x0          # the other end: long runs
+                x = far + rng.uniform(-10, 10)
+                self.target = self.bottom.in_water(x, self.bottom.y(x) - rng.uniform(self.zone[3], self.zone[4]), 1.5)
+                self.timer = rng.uniform(10, 20)
+            self.steer(dt, *self.target, sp.speed * 0.35, turn=1.2)
+        if self.zone[2] == "bottom" and swim != "lie" and rng.random() < dt * 0.15:
+            events.append(("bubble", self.mouth[0], self.y - 1))
+        if self.zone[2] == "surface" and self.y < WATER_Y + 9 and rng.random() < dt * 0.04:
+            events.append(("rise", self.x))
+        if sp.leaps and self.y < WATER_Y + 16 and rng.random() < dt * JUMP_CHANCE:
+            self._start_jump(events)
+
+    def _follow(self, dt: float, rng: random.Random, lead: "Fish") -> None:
+        """In a shoal: keep its place round the leader, scattering when the leader is hooked or scared."""
+        if lead.state in (HOOKED, FLEE):
+            self.flee(None, rng, SHOAL_SCATTER_S, from_x=lead.x)
+            return
+        if rng.random() < dt * 0.3:
+            self.offset = (rng.uniform(-1, 1) * SHOAL_SPREAD[0], rng.uniform(-1, 1) * SHOAL_SPREAD[1])
+        self.target = self.bottom.in_water(lead.x - lead.facing * 3 + self.offset[0], lead.y + self.offset[1], 2)
+        self.steer(dt, *self.target, self.species.speed * 0.9, turn=5.0)
+        if abs(lead.vx) > 0.8 and abs(self.vx) < 2:
+            self.facing = lead.facing
+
+    def _start_jump(self, events: List[tuple]) -> None:
+        self.jump_t = 0.0
+        self.jump_from = (self.x, self.y, self.facing)
+        self.above_water = True
+        events.append(("leap", self.x))
+
+    def _end_jump(self) -> None:
+        if self.jump_t >= 0:
+            self.jump_t = -1.0
+            self.above_water = False
+            self.angle = 0.0
+            self.y = WATER_Y + 4
+
+    def _jump(self, dt: float, events: List[tuple]) -> None:
+        """Clear of the water in an arc, head up and then down, and back in with a splash."""
+        self.jump_t += dt
+        k = min(1.0, self.jump_t / JUMP_S)
+        x0, _, way = self.jump_from
+        self.x = min(max(x0 + way * 20 * k, BANK_EDGE + 8), LOW_W - 6)
+        self.y = WATER_Y + 3 - (JUMP_HEIGHT + 3) * math.sin(math.pi * k)
+        self.angle = way * 40 * (1 - 2 * k)
+        self.facing = way
+        if k >= 1:
+            self._end_jump()
+            events.append(("leap", self.x))
 
     # -- what it does ---------------------------------------------------
 
@@ -373,20 +640,19 @@ class Fish:
         sp = self.species
         self.spooked = max(0.0, self.spooked - dt)
         self.bored = max(0.0, self.bored - dt)
-        self.tail += dt * (4 + math.hypot(self.vx, self.vy) * 0.6)
+        if not self.still:
+            self.tail += dt * (4 + math.hypot(self.vx, self.vy) * 0.6) * sp.tail_rate
         hx, hy = hook.x, hook.y
+        if self.jump_t >= 0:
+            self._jump(dt, events)
+            return events
+        if self.state != WANDER and (self.angle or self.still):
+            self.angle, self.still = 0.0, False
 
         if self.state == WANDER:
-            self.timer -= dt
-            if self.timer <= 0 or math.hypot(self.target[0] - self.x, self.target[1] - self.y) < 2:
-                self.target = self._point_in_zone(rng)
-                self.timer = rng.uniform(3, 8)
-            self.steer(dt, *self.target, sp.speed * 0.4, turn=2.0)
-            if self.zone[2] == "bottom" and rng.random() < dt * 0.15:
-                events.append(("bubble", self.mouth[0], self.y - 1))
-            if self.zone[2] == "surface" and self.y < WATER_Y + 9 and rng.random() < dt * 0.04:
-                events.append(("rise", self.x))
-            if self._notices(hook, dt, mood, rng):
+            self._wander(dt, rng, events)
+            if self.state == WANDER and self._notices(hook, dt, mood, rng):
+                self.still, self.angle, self.moving = False, 0.0, True
                 self.state = APPROACH
                 hook.engaged = self
                 self.side = 1 if self.x >= hx else -1
@@ -476,6 +742,7 @@ class Fish:
                 self.state = WANDER
                 self.target = self._point_in_zone(rng)
                 self.timer = rng.uniform(3, 7)
+                self.moving = True
 
         # HOOKED: moved by the fight
         return events
@@ -544,32 +811,36 @@ def bite_mood(hour: float, season: int, rain: float, storm: float, snow: float, 
 
 
 class Pond:
-    """The fish of one session, by the hour, the season and the weather."""
+    """The fish of one session: who lives in the place's water (``fishing_waters``) and is about at
+    that season, hour and weather, and how keen they are."""
 
     def __init__(self, rng: random.Random, hour: float = 12.0, season: int = 0, rain: float = 0.0,
-                 storm: float = 0.0, snow: float = 0.0, clouds: float = 0.0, bottom: Bottom = POND_BOTTOM) -> None:
+                 storm: float = 0.0, snow: float = 0.0, clouds: float = 0.0, bottom: Bottom = POND_BOTTOM,
+                 place: str = "river", fog: float = 0.0, wind: float = 0.0, current: float = 0.0) -> None:
         self.rng = rng
         self.bottom = bottom
+        self.current = current
         self.night = hour < 5.0 or hour > 21.0
         self.time = time_of_day(hour)
         self.mood, self.lore = bite_mood(hour, season, rain, storm, snow, clouds)
+        self.water = water_of(place)
+        self.flags = weather_flags(hour, rain, storm, clouds, fog, wind)
         self.fish: List[Fish] = []
-        golden = rng.random() < GOLDEN_CARP_CHANCE
-        for sp in SPECIES.values():
-            n = sp.count
-            if sp.night_only and not self.night:
-                n = 0
-            if sp.key == "carp" and season == 1:
-                n += 1
-            if season == 3 and n > 1 and not sp.minnow:
-                n = max(1, round(n * 0.6))
-            for i in range(n):
-                kind = sp
-                if golden and sp.key == "carp" and i == 0:
-                    kind = SPECIES["golden_carp"]
-                    golden = False
-                self.fish.append(Fish(kind, rng, bottom))
-        self._respawn: List[Tuple[float, Species]] = []
+        for res, n in stock(self.water, rng, season, self.time, self.flags):
+            self._add_group(res, n)
+        self.news = news(self.water, {f.species.key for f in self.fish})
+        self._respawn: List[Tuple[float, Resident]] = []
+
+    def _add_group(self, res: Resident, n: int) -> List[Fish]:
+        """n fish of a resident, a shoal following the first if it comes in shoals."""
+        group = [Fish(SPECIES[res.key], self.rng, self.bottom, res.zones, self.current) for _ in range(n)]
+        if res.shoal and n > 1:
+            group[0].leads = True
+            for fish in group[1:]:
+                fish.leader = group[0]
+                fish.x, fish.y = self.bottom.in_water(group[0].x + fish.offset[0], group[0].y + fish.offset[1])
+        self.fish.extend(group)
+        return group
 
     def update(self, dt: float, hook: Hook) -> List[tuple]:
         events: List[tuple] = []
@@ -577,22 +848,35 @@ class Pond:
             if fish.state != HOOKED:
                 events.extend(fish.update(dt, hook, self.rng, self.mood * fish.species.hours[self.time]))
         for i in range(len(self._respawn) - 1, -1, -1):
-            left, sp = self._respawn[i]
+            left, res = self._respawn[i]
             left -= dt
             if left <= 0:
                 del self._respawn[i]
-                self.fish.append(Fish(sp, self.rng, self.bottom))
+                fish = self._add_group(res, 1)[0]
+                if res.shoal:   # joins what is left of its shoal
+                    lead = next((f for f in self.fish if f.leads and f.species.key == res.key), None)
+                    if lead is not None:
+                        fish.leader = lead
             else:
-                self._respawn[i] = (left, sp)
+                self._respawn[i] = (left, res)
         return events
 
     def remove(self, fish: Fish, respawn_s: float = 15.0) -> None:
-        """Take a fish out (caught, or gone off with a hook); another of its kind swims in later
-        (a golden carp is gone for good: an ordinary carp takes its place)."""
+        """Take a fish out (caught, or gone off with a hook); another of its kind swims in later,
+        unless it was a rare one (``Resident.special``). Its shoal follows another leader."""
         if fish in self.fish:
             self.fish.remove(fish)
-        sp = SPECIES["carp"] if fish.species.key == "golden_carp" else fish.species
-        self._respawn.append((respawn_s, sp))
+        followers = [f for f in self.fish if f.leader is fish]
+        if followers:
+            followers[0].leader, followers[0].leads = None, True
+            for f in followers[1:]:
+                f.leader = followers[0]
+        fish.leader, fish.leads = None, False
+        res = self.water.resident(fish.species.key)
+        if res is None:
+            res = Resident(fish.species.key, 1.0, fish.zones)
+        if not res.special:
+            self._respawn.append((respawn_s, res))
 
     def scare(self, x: float, y: float, radius: float, seconds: float, hook: Optional[Hook] = None) -> None:
         for fish in self.fish:

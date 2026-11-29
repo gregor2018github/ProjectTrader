@@ -227,78 +227,271 @@ def _body_profile(shape: str, t: float) -> float:
         return 0.78 + 0.22 * math.sin(math.pi * t) if t < 0.78 else 0.95 - 2.2 * (t - 0.78)
     if shape == "eel":
         return min(1.0, 0.4 + 2.5 * t, 1.0 - 2.0 * max(0.0, t - 0.75))
+    if shape == "garfish":                  # a needle, ending in a long thin beak
+        return 0.28 if t > 0.8 else min(1.0, 0.5 + 2.5 * t, 1.0 - 3.0 * max(0.0, t - 0.66))
+    if shape == "chub":                     # thick to the blunt head
+        return min(1.0, 0.42 + 1.4 * t) if t < 0.86 else max(0.45, 1.0 - (t - 0.86) * 4)
+    if shape in ("barbel", "gudgeon"):      # long, the snout pointed and low
+        return max(0.3, math.sin(math.pi * (0.1 + 0.75 * t)) ** 0.5) if t < 0.8 else 0.95 - (t - 0.8) * 2.6
+    if shape == "wels":                     # a great broad head, the body tapering away to a small tail
+        return 0.28 + 0.72 * min(1.0, t * 1.3) ** 0.8 if t < 0.9 else 1.0 - (t - 0.9) * 3.5
+    if shape == "sturgeon":                 # long and tapering, the snout drawn out to a point
+        return 0.3 + 0.7 * math.sin(math.pi * (0.1 + 0.62 * t)) ** 0.7 if t < 0.74 else max(0.18, 0.97 - (t - 0.74) * 3)
+    if shape == "cod":                      # a big head and a pot belly
+        return max(0.3, math.sin(math.pi * (0.1 + 0.85 * t)) ** 0.5)
+    if shape == "flat":                     # an oval plate, seen edge on as it lies
+        return max(0.3, math.sin(math.pi * (0.05 + 0.9 * t)) ** 0.5)
+    if shape == "tench":                    # a thick tail stalk
+        return max(0.5, math.sin(math.pi * (0.12 + 0.8 * t)) ** 0.6)
+    if shape in ("dace", "herring", "salmon", "trout", "mackerel"):    # slim and streamlined
+        return max(0.3, math.sin(math.pi * (0.1 + 0.82 * t)) ** 0.75)
     return max(0.25, math.sin(math.pi * (0.12 + 0.8 * t)) ** 0.6)
 
 
+#: What each shape has beyond its outline (``_body_profile``): the tail ("fork", "round", "square", "hetero"
+#: with a long upper lobe, "eel" running into the body), its length, the belly's depth against the back's,
+#: the fins on the back (t from the tail's root to the snout, "soft", "spiky", "tall" or "fringe") and under it,
+#: an adipose fin, barbels, an iris colour, a wriggle, and finlets
+_SHAPES: Dict[str, Dict] = {
+    "roach": dict(dorsal=((0.42, 0.6, "fin"),), iris=(196, 60, 44)),
+    "rudd": dict(dorsal=((0.3, 0.48, "fin"),), iris=(232, 150, 50)),
+    "dace": dict(dorsal=((0.42, 0.58, "soft"),), tail_len=0.22),
+    "herring": dict(dorsal=((0.42, 0.56, "soft"),), tail_len=0.22, below=((0.42, 0.5),)),
+    "perch": dict(dorsal=((0.3, 0.6, "spiky"), (0.14, 0.28, "soft"))),
+    "pike": dict(dorsal=((0.08, 0.2, "soft"),), below=((0.06, 0.18), (0.4, 0.5))),
+    "eel": dict(tail="eel", dorsal=(), below=(), wave=True),
+    "carp": dict(dorsal=((0.2, 0.62, "soft"),), barbels=((0, 1),)),
+    "tench": dict(tail="round", tail_len=0.16, dorsal=((0.36, 0.54, "tall"),), iris=(206, 60, 40), below=((0.36, 0.5),)),
+    "bream": dict(dorsal=((0.46, 0.6, "tall"),), below=((0.1, 0.42),)),
+    "chub": dict(dorsal=((0.4, 0.58, "soft"),), below=((0.12, 0.24), (0.42, 0.52))),
+    "gudgeon": dict(dorsal=((0.45, 0.62, "soft"),), barbels=((0, 1),), belly=0.75),
+    "barbel": dict(dorsal=((0.45, 0.64, "tall"),), barbels=((0, 2), (-2, 1)), belly=0.7, below=((0.12, 0.22), (0.4, 0.5))),
+    "salmon": dict(dorsal=((0.42, 0.58, "soft"),), adipose=0.12, tail_len=0.18, below=((0.14, 0.24), (0.4, 0.48))),
+    "trout": dict(dorsal=((0.42, 0.58, "soft"),), adipose=0.12, tail="square", tail_len=0.17,
+                  below=((0.14, 0.24), (0.4, 0.48))),
+    "wels": dict(tail="round", tail_len=0.1, dorsal=((0.64, 0.7, "soft"),), below=((0.03, 0.56),), whiskers=True,
+                 small_eye=True),
+    "cod": dict(tail="square", tail_len=0.14, dorsal=((0.62, 0.76, "soft"), (0.42, 0.57, "soft"), (0.18, 0.36, "soft")),
+                below=((0.18, 0.36), (0.42, 0.56)), barbels=((-1, 1),), belly=1.15),
+    "mackerel": dict(dorsal=((0.56, 0.68, "spiky"), (0.32, 0.42, "soft")), finlets=True, tail_len=0.2,
+                     below=((0.32, 0.42),)),
+    "garfish": dict(dorsal=((0.06, 0.16, "soft"),), below=((0.06, 0.16),), tail_len=0.12),
+    "sturgeon": dict(tail="hetero", tail_len=0.16, dorsal=((0.08, 0.17, "soft"),), below=((0.12, 0.2), (0.4, 0.46)),
+                     barbels=((-3, 2), (-5, 2)), scutes=True),
+    "flat": dict(tail="round", tail_len=0.1, dorsal=((0.05, 0.9, "fringe"),), below=((0.05, 0.84),), flat=True),
+}
+_WAVE_SHAPES = ("eel",)
+
+
+def _pattern(shape: str, colours, c: int, row: int, rel: float, L: int, col):
+    """The kind's markings: what a pixel of the body is instead of its plain colour (back, side or belly)."""
+    back, side, belly, fin, mark = colours
+    n = _hash(c, row, 17)
+    if shape == "perch" and rel < 0.7 and c % max(3, L // 5) == 1:
+        return mark
+    if shape == "pike" and 0.25 < rel < 0.75 and (c * 7 + row * 5) % 6 == 0:
+        return mark
+    if shape == "carp" and rel < 0.7 and (c + row) % 3 == 0:
+        return _mix(col, back, 0.5)
+    if shape == "bream" and 0.3 < rel < 0.8 and (c + 2 * row) % 4 == 0:
+        return _mix(side, (230, 220, 180), 0.35)
+    if shape == "chub" and rel < 0.75 and (c + row) % 2 == 0:       # big scales, each edged dark
+        return _mix(col, mark, 0.32)
+    if shape in ("dace", "herring") and 0.3 < rel < 0.42:            # a sheen along the flank
+        return mark
+    if shape == "salmon" and rel < 0.42 and n > 0.86:
+        return mark
+    if shape == "trout":
+        if rel < 0.55 and n > 0.84:
+            return mark
+        if 0.42 < rel < 0.7 and n < 0.07:
+            return (196, 54, 40)
+    if shape == "barbel" and rel < 0.5 and n > 0.85:
+        return mark
+    if shape == "gudgeon":
+        if 0.42 < rel < 0.62 and c % 4 < 2:
+            return mark
+        if rel < 0.36 and n > 0.8:
+            return mark
+    if shape == "mackerel" and rel < 0.42 and (c + round(1.5 * math.sin(row * 1.4))) % 3 == 0:
+        return mark
+    if shape == "garfish" and 0.36 < rel < 0.5:
+        return _shade(side, 0.82)
+    if shape == "cod":
+        if 0.4 < rel < 0.5:
+            return (232, 224, 198)                                    # the pale lateral line
+        if rel < 0.72 and n > 0.72:
+            return mark
+    if shape == "flat":
+        if n > 0.9:
+            return mark
+        if n < 0.12:
+            return _shade(back, 0.8)
+    if shape == "wels" and rel < 0.8 and n > 0.66:
+        return mark
+    if shape == "tench" and rel < 0.5 and (c + row) % 4 == 0:
+        return _shade(col, 0.88)
+    return None
+
+
 def fish_sprite(species: Species, length: int, frame: int = 0) -> pygame.Surface:
-    """The fish facing right, ``length`` low pixels long; frames 1 and 2 have the tail flicked up and down."""
+    """The fish facing right, ``length`` low pixels long. Frames 1 and 2 have the tail flicked up and down;
+    an eel's four frames are the phases of its wriggle, a flatfish's two the ripple of its fringe."""
     key = (species.key, length, frame)
     cached = _fish_cache.get(key)
     if cached is not None:
         return cached
-    back, side, belly, fin, mark = species.colours
+    colours = species.colours
+    back, side, belly, fin, mark = colours
     shape = species.shape
+    spec = _SHAPES.get(shape, _SHAPES["roach"])
     L = length
     H = max(2, round(L * species.height))
-    tail = 1 if species.minnow else (max(1, round(L * 0.08)) if shape == "eel" else max(2, round(L * 0.2)))
-    w, h = L + 2, H + 6
+    tail_kind = spec.get("tail", "fork")
+    if species.minnow:
+        tail = 1
+    elif tail_kind == "eel":
+        tail = max(1, round(L * 0.08))
+    else:
+        tail = max(2, round(L * spec.get("tail_len", 0.2)))
+    wave = max(1.0, H * 0.7) if spec.get("wave") else 0.0
+    whiskers = spec.get("whiskers", False)
+    pad = 3 + int(math.ceil(wave)) + (3 if whiskers else 0) + (1 if spec.get("barbels") else 0)
+    w, h = L + 2 + (2 if whiskers else 0), H + 2 * pad
     cy = h / 2
     surf = pygame.Surface((w, h), pygame.SRCALPHA)
     solid = set()
 
+    def dy(c: int) -> int:
+        """The wriggle's offset at a column."""
+        if not wave:
+            return 0
+        return round(wave * math.sin(2 * math.pi * (c / max(1, L)) * 1.3 + frame * math.pi / 2))
+
     def put(x, y, c):
-        xi, yi = int(x), int(round(y))
+        xi, yi = int(x), int(round(y + dy(int(x))))
         if 0 <= xi < w and 0 <= yi < h:
             surf.set_at((xi, yi), c)
             solid.add((xi, yi))
 
     body_len = max(1, L - tail - 1)
-    eye_c = L - max(1, round(L * 0.13))
+    eye_c = L - max(1, round(L * (0.2 if shape == "sturgeon" else 0.09 if shape == "wels" else 0.13)))
+    if shape == "garfish":
+        eye_c = L - max(2, round(L * 0.24))
+    belly_k = spec.get("belly", 0.95)
+    tops, bots = {}, {}
     for c in range(tail, L):
         t = (c - tail) / body_len
         hh = H / 2 * _body_profile(shape, t)
-        top, bot = cy - hh, cy + hh * 0.95
-        for row in range(int(math.floor(top + 0.5)), int(math.floor(bot + 0.5)) + 1):
+        top, bot = cy - hh, cy + hh * belly_k
+        tops[c], bots[c] = math.floor(top + 0.5), math.floor(bot + 0.5)
+        for row in range(tops[c], bots[c] + 1):
             rel = (row - top) / max(0.5, bot - top)
             col = back if rel < 0.36 else side if rel < 0.72 else belly
-            if shape == "perch" and rel < 0.7 and (c - tail) % max(3, L // 5) == 1:
-                col = mark
-            elif shape == "pike" and 0.25 < rel < 0.75 and (c * 7 + row * 5) % 6 == 0:
-                col = mark
-            elif shape == "carp" and rel < 0.7 and (c + row) % 3 == 0:
-                col = _mix(col, back, 0.5)
-            elif shape == "bream" and 0.3 < rel < 0.8 and (c + 2 * row) % 4 == 0:
-                col = _mix(side, (230, 220, 180), 0.35)
-            put(c + 1, row, col)
-        # The dorsal fin, and the perch's spiky one
-        if 0.3 < t < 0.6 and shape not in ("eel",):
-            if shape != "perch" or (c % 2 == 0):
-                put(c + 1, math.floor(top + 0.5) - 1, fin if shape in ("perch", "roach") else _shade(back, 0.8))
-        if shape == "pike" and 0.08 < t < 0.2:
-            put(c + 1, math.floor(top + 0.5) - 1, _shade(back, 0.85))
-        # The fins under it
-        if 0.4 < t < 0.52 and shape != "eel":
-            put(c + 1, math.floor(bot + 0.5) + 1, fin)
-    # The tail: forked, flicking up or down by frame
-    flick = {0: 0, 1: -1, 2: 1}.get(frame, 0)
+            if shape == "flat":       # the upper side brown all over, the edge paler
+                col = back if rel < 0.7 else side
+            marked = _pattern(shape, colours, c, row, rel, L, col)
+            put(c + 1, row, marked if marked is not None else col)
+        # The scutes of the sturgeon: rows of bony plates along its back, flank and belly
+        if spec.get("scutes") and 0.05 < t < 0.8:
+            if c % 3 == 0:
+                put(c + 1, tops[c], mark)
+                put(c + 1, round((tops[c] + bots[c]) / 2), mark)
+            if c % 4 == 1:
+                put(c + 1, bots[c] - 1, _mix(mark, belly, 0.5))
+
+    # The fins on the back, and under it
+    for t0, t1, kind in spec.get("dorsal", ((0.42, 0.6, "soft"),)):
+        for c in range(tail, L):
+            t = (c - tail) / body_len
+            if not t0 < t < t1:
+                continue
+            top = tops[c]
+            if kind == "fringe":      # a flatfish: fins all round its edge, rippling
+                if (c + frame) % 2 == 0:
+                    put(c + 1, top - 1, fin)
+                    put(c + 1, bots[c] + 1, fin)
+                continue
+            if kind == "spiky" and c % 2:
+                continue
+            colour = fin if kind in ("fin", "spiky") else _shade(back, 0.8)
+            put(c + 1, top - 1, colour)
+            if kind == "tall" and (t - t0) < (t1 - t0) * 0.6:
+                put(c + 1, top - 2, colour)
+    for t0, t1 in spec.get("below", ((0.4, 0.52),)):
+        for c in range(tail, L):
+            t = (c - tail) / body_len
+            if t0 < t < t1:
+                put(c + 1, bots[c] + 1, fin)
+    adipose = spec.get("adipose")
+    if adipose is not None:
+        c = tail + round(adipose * body_len)
+        if c in tops:
+            put(c + 1, tops[c] - 1, _shade(back, 0.75))
+    if spec.get("finlets"):       # the mackerel's little finlets before its tail, above and below
+        for c in range(tail, tail + max(2, round(body_len * 0.2)), 2):
+            put(c + 1, tops[c] - 1, _shade(back, 0.7))
+            put(c + 1, bots[c] + 1, _shade(back, 0.7))
+
+    # The tail, flicking up or down by frame
+    flick = 0 if wave else {0: 0, 1: -1, 2: 1}.get(frame, 0)
     for c in range(0, tail):
         u = 1 - c / max(1, tail)              # 1 at its end, 0 at its root
-        spread = H * (0.18 + 0.36 * u) if shape != "eel" else H * 0.3 * (1 - u * 0.6)
-        notch = spread * 0.5 * u if shape != "eel" and not species.minnow else 0
         shift = flick * u * 1.2
-        for row in range(int(cy - spread), int(cy + spread) + 1):
+        if tail_kind == "eel":
+            lo, hi = cy - H * 0.3 * (1 - u * 0.6), cy + H * 0.3 * (1 - u * 0.6)
+            notch = 0
+        elif tail_kind == "round":
+            spread = H * (0.22 + 0.26 * math.sin(math.pi * min(1.0, 0.25 + u * 0.75)))
+            lo, hi, notch = cy - spread, cy + spread, 0
+        elif tail_kind == "square":
+            spread = H * (0.2 + 0.3 * u)
+            lo, hi, notch = cy - spread, cy + spread, spread * 0.15 * u
+        elif tail_kind == "hetero":           # the upper lobe long and high, the lower small
+            lo, hi, notch = cy - H * (0.15 + 0.55 * u), cy + H * (0.08 + 0.18 * u), 0
+        else:
+            spread = H * (0.18 + 0.36 * u)
+            lo, hi = cy - spread, cy + spread
+            notch = spread * 0.5 * u if not species.minnow else 0
+        for row in range(int(lo), int(hi) + 1):
             if abs(row - cy) < notch:
                 continue
-            put(c + 1, row + shift, fin if shape not in ("eel",) else side)
-    # The eye, and the pike's long mouth
-    eh = H / 2 * _body_profile(shape, (eye_c - tail) / body_len)
-    eye_y = round(cy - eh * 0.25)
-    put(eye_c + 1, eye_y, (18, 18, 16))
-    if L >= 14:
-        put(eye_c, eye_y - 1, _mix(side, (255, 255, 255), 0.5))
+            put(c + 1, row + shift, side if tail_kind == "eel" else fin)
+
+    # The head: barbels, whiskers, the mouth
+    mouth_y = round(cy + H * 0.12)
+    for back_px, n in spec.get("barbels", ()):
+        x = L + back_px
+        for k in range(n):
+            put(x - k, (bots.get(min(L - 1, max(tail, x - 1)), round(cy)) + 1 + k), _shade(side, 0.75))
+    if whiskers:                  # the wels: two long whiskers from the upper jaw, out and sweeping back under the head
+        for n, reach in ((0, max(5, L // 3)), (1, max(3, L // 5))):
+            for k in range(reach):
+                x = L + 2 - n - k * 0.8
+                y = mouth_y + 1 + n + k * 0.55 + 0.8 * math.sin(k * 0.6 + frame * 0.9)
+                put(x, y, _mix(belly, back, 0.35) if n == 0 else _shade(side, 0.8))
     if shape == "pike":
         for c in range(L - 4, L):
             put(c + 1, round(cy + 0.6), _shade(back, 0.6))
+    if shape == "wels":
+        for c in range(L - max(2, L // 10), L):
+            put(c + 1, mouth_y, _shade(back, 0.5))
+
+    # The eye: two of them on the flatfish's upper side, a glint in a big one's, a coloured iris
+    eh = H / 2 * _body_profile(shape, (eye_c - tail) / body_len)
+    eye_y = round(cy - eh * 0.25)
+    if spec.get("flat"):
+        for ex in (eye_c, eye_c - 3):
+            top = tops.get(ex, round(cy - H / 2))
+            put(ex + 1, top - 1, (18, 18, 16))
+            put(ex + 1, top, _mix(side, (255, 255, 255), 0.4))
+    else:
+        put(eye_c + 1, eye_y, (18, 18, 16))
+        iris = spec.get("iris")
+        if iris is not None and L >= 10:
+            put(eye_c + 2, eye_y, iris)
+        if L >= 14 and not spec.get("small_eye"):
+            put(eye_c, eye_y - 1, _mix(side, (255, 255, 255), 0.5))
     # A dark outline, as pixel art has
     edge = _shade(back, 0.42)
     for (x, y) in list(solid):
@@ -310,6 +503,12 @@ def fish_sprite(species: Species, length: int, frame: int = 0) -> pygame.Surface
 
 
 def fish_frame(fish: Fish) -> int:
+    """The frame of its sprite: an eel's wriggle in four phases, a flatfish's ripple in two, otherwise the tail's flick."""
+    shape = fish.species.shape
+    if shape in _WAVE_SHAPES:
+        return int(fish.tail) % 4
+    if shape == "flat":
+        return int(fish.tail) % 2
     return (0, 1, 0, 2)[int(fish.tail) % 4]
 
 

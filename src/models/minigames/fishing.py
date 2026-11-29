@@ -153,7 +153,13 @@ STYLES = {
     "dart": ((0.05, 0.95), (0.8, 1.9), 10.0, 0.0),
     "sinker": ((0.05, 0.68), (1.0, 2.4), 6.0, 0.3),
     "floater": ((0.26, 0.92), (1.0, 2.4), 6.0, 0.3),
+    "runner": ((0.08, 0.97), (0.7, 1.5), 9.0, 0.3),     # long, fast runs from top to bottom (salmon, mackerel)
+    "bulldog": ((0.0, 0.5), (1.4, 2.9), 4.2, 0.15),     # bores deep and heavy, slow to change (cod, wels)
+    "flutter": ((0.0, 0.45), (0.6, 1.4), 8.0, 0.2),     # hugs the bottom with quick jinks (flounder)
 }
+FIGHT_LEAP_AT = 0.85            # a kind that leaps (Species.leaps) jumps clear when it runs up past this
+FIGHT_LEAP_GAP_S = 2.5          # and not again for this long
+LEAP_S = 0.8
 CATCH_START = (0.2, 0.4)        # where the meter starts, the worst strike's hook to the best
 CATCH_FILL = 0.16               # what it fills a second, over the fish's endurance
 CATCH_DRAIN = (0.09, 0.12)      # what it drains a second
@@ -308,6 +314,8 @@ class Fight:
         self.catch = self.catch_from = _lerp(CATCH_START, _clamp((hold - 0.55) / 0.45))
         self.from_x = fish.x
         self.perfect = True
+        self.leap_t = -1.0              # into a leap clear of the water (below 0: in the water)
+        self.leap_gap = FIGHT_LEAP_GAP_S
         self.in_s = self.out_s = 0.0    # time the fish has spent inside the bar and out of it (after the grace)
         self.t = 0.0
         self.T = 0.35                   # how taut the line looks: the rod's bend and the hum
@@ -369,6 +377,10 @@ class Fight:
         top, floor = WATER_Y + 2, max(WATER_Y + 6, f.bottom.y(nx) - 2)
         ny = f.y + (floor - self.fish_at * (floor - top) - f.y) * min(1.0, dt * 8)
         nx, ny = f.bottom.in_water(nx, ny, 1.5)
+        if self.leap_t >= 0:      # clear of the water, arching, head up then down
+            k = min(1.0, self.leap_t / LEAP_S)
+            ny = WATER_Y + 2 - 14 * math.sin(math.pi * k)
+            f.angle = f.facing * 45 * (1 - 2 * k)
         if dt > 0:
             f.vx, f.vy = (nx - f.x) / dt, (ny - f.y) / dt
         f.x, f.y = nx, ny
@@ -376,9 +388,26 @@ class Fight:
             f.facing = 1 if f.vx > 0 else -1
         f.tail += dt * (6 + 14 * abs(self.fish_v))
 
+    def _leap(self, dt: float, events: List[str]) -> None:
+        """A kind that leaps jumps clear of the water as it runs up the column ("leap" as it goes out and back in)."""
+        f = self.fish
+        if self.leap_t >= 0:
+            self.leap_t += dt
+            if self.leap_t >= LEAP_S:
+                self.leap_t, self.leap_gap = -1.0, FIGHT_LEAP_GAP_S
+                f.above_water, f.angle = False, 0.0
+                events.append("leap")
+            return
+        self.leap_gap -= dt
+        if (f.species.leaps and self.grace <= 0 and self.leap_gap <= 0 and self.fish_at > FIGHT_LEAP_AT
+                and self.fish_v > 0.1):
+            self.leap_t = 0.0
+            f.above_water = True
+            events.append("leap")
+
     def update(self, dt: float, held: bool) -> List[str]:
-        """dt seconds of the fight with the button held or not; returns what happened: "land" (the meter is full)
-        or "free" (it is empty)."""
+        """dt seconds of the fight with the button held or not; returns what happened: "land" (the meter is full),
+        "free" (it is empty) or "leap" (it jumps out of the water, or falls back in)."""
         events: List[str] = []
         self.t += dt
         self._move_bar(dt, held)
@@ -393,6 +422,7 @@ class Fight:
                 self.out_s += dt
                 self.perfect = False
                 self.catch = _clamp(self.catch - self.drain * dt)
+        self._leap(dt, events)
         self._place_fish(dt)
         self.T += ((0.7 if held and self.fish_in_bar else 0.3) - self.T) * min(1.0, dt * 6)
         if self.catch >= 1:
@@ -444,7 +474,8 @@ class FishingMinigame(MinigameOverlay):
         self.scene = make_scene(place, when, weather, self.rng)
         self.bottom = self.scene.bottom
         self.pond = Pond(self.rng, self.scene.hour, self.scene.season, weather.rain, weather.storm,
-                         weather.snow, weather.clouds, bottom=self.bottom)
+                         weather.snow, weather.clouds, bottom=self.bottom, place=place, fog=weather.fog,
+                         wind=weather.wind, current=self.scene.current)
         self.hook = Hook()
         # A meal's Steady Hand: a biting fish holds the bait longer (models/meal_effects.py);
         # worn out, it holds it shorter and the fight's bar is smaller (models/drowsiness.py)
@@ -957,6 +988,11 @@ class FishingMinigame(MinigameOverlay):
                 self.scene.add_bubble(ev[1], ev[2])
             elif kind == "rise":
                 self.scene.add_ring(ev[1], 3.0)
+            elif kind == "mud":
+                self.scene.add_puff(ev[1], ev[2])
+            elif kind == "leap":
+                self.scene.add_splash(ev[1], 0.3)
+                self._play("splash_", 0.15)
 
     def _use_worm(self) -> None:
         self.worms = max(0, self.worms - 1)
@@ -1009,6 +1045,9 @@ class FishingMinigame(MinigameOverlay):
             elif ev == "land":
                 self._start_landing()
                 return
+            elif ev == "leap":
+                self.scene.add_splash(fish.x, 0.45)
+                self._play("splash_", 0.3)
 
     def _lose_fish(self) -> None:
         """Its power is full: it breaks free, hook and worm with it, and lives on in the pond."""
@@ -1035,6 +1074,8 @@ class FishingMinigame(MinigameOverlay):
         if self.perfect_catch:
             self._popup("Perfect catch!", _BRASS_LIGHT, (self.landed.x, WATER_Y - 14), big=True)
         self.landed.tired = True
+        self.landed.above_water, self.landed.angle = False, 0.0   # back in the water, if it was in a leap
+        self.landed.y = max(self.landed.y, WATER_Y + 3)
         self.scene.add_splash(self.landed.x, 0.4)
 
     def _update_landing(self, dt: float) -> None:
@@ -1329,6 +1370,9 @@ class FishingMinigame(MinigameOverlay):
         self._draw_depth(surf)
         lore = self._inked(self.pond.lore, self.font_small, (236, 230, 206))
         surf.blit(lore, (12, 10))
+        if self.pond.news:      # what is about in the water: a run, a rare one
+            news = self._inked(self.pond.news, self.font_small, (246, 214, 110))
+            surf.blit(news, (12, 14 + lore.get_height()))
 
     def _draw_depth(self, surf: pygame.Surface) -> Optional[pygame.Rect]:
         """The line's depth, at the top in the middle: with the wheel beside it while the wheel can set it,

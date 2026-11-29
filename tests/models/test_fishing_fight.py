@@ -255,10 +255,76 @@ class TestWhoLandsWhat:
         assert landed(kind, lambda: (lambda fight: False)) <= 10
 
 
-class TestTheBigBottomFish:
-    """Tench, bream and carp: slow movers, so the bigger ones are hard through their bulk instead."""
+class TestTheNewKinds:
+    """The running waters' and the sea's fish keep the same balance: the common ones for anyone,
+    the big ones for a sharp player, the rare giants hard but done."""
 
-    SLOGS = ("tench", "bream", "carp")
+    @pytest.mark.parametrize("kind", (("dace", 18), ("gudgeon", 11), ("chub", 35), ("trout", 33), ("herring", 23),
+                                      ("flounder", 30), ("cod", 60), ("mackerel", 31), ("garfish", 55)))
+    def test_a_fair_player_lands_the_common_fish(self, kind):
+        assert landed(kind, fair) >= 25
+
+    @pytest.mark.parametrize("kind", (("barbel", 49), ("barbel", 80), ("cod", 100), ("chub", 60), ("trout", 55)))
+    def test_a_sharp_player_lands_the_big_ones(self, kind):
+        assert landed(kind, sharp) >= 25
+
+    @pytest.mark.parametrize("kind", (("salmon", 76), ("wels", 132), ("sturgeon", 157)))
+    def test_the_rare_ones_are_for_a_sharp_player(self, kind):
+        assert landed(kind, fair) == 0
+        assert 10 <= landed(kind, sharp) < 30
+
+    @pytest.mark.parametrize("kind", (("salmon", 110), ("wels", 200), ("sturgeon", 250)))
+    def test_the_biggest_rare_ones_are_hard_but_can_be_done(self, kind):
+        assert 0 < landed(kind, sharp) < 20
+
+    def test_a_cod_and_a_flounder_keep_low_and_a_salmon_runs_the_whole_column(self):
+        low, high = TestTheFish.mean_place("cod", 60), TestTheFish.mean_place("flounder", 30)
+        assert low < 0.4 and high < 0.4
+        spots = []
+        for seed in range(4):
+            fight = under_way(("salmon", 76), seed=seed)
+            for _ in range(60 * 30):
+                fight._swim(DT)
+                spots.append(fight.fish_at)
+        assert min(spots) < 0.15 and max(spots) > 0.9
+
+
+class TestTheLeap:
+    def test_a_salmon_leaps_clear_as_it_runs_up_and_falls_back(self):
+        fight = under_way(("salmon", 76))
+        fight._swim = lambda dt: None
+        fight.fish_at, fight.fish_v, fight.leap_gap = 0.95, 0.5, 0.0
+        assert "leap" in fight.update(DT, True)
+        assert fight.fish.above_water
+        highest = fight.fish.y
+        events = []
+        for _ in range(int(fishing.LEAP_S / DT) + 2):
+            events += fight.update(DT, True)
+            highest = min(highest, fight.fish.y)
+        assert highest < fishing.WATER_Y - 5
+        assert "leap" in events and not fight.fish.above_water and fight.fish.angle == 0.0
+
+    def test_a_kind_that_does_not_leap_never_does(self):
+        fight = under_way(("cod", 60))
+        fight._swim = lambda dt: None
+        fight.fish_at, fight.fish_v, fight.leap_gap = 0.95, 0.5, 0.0
+        assert "leap" not in fight.update(DT, True)
+
+    def test_not_again_at_once(self):
+        fight = under_way(("salmon", 76))
+        fight._swim = lambda dt: None
+        fight.fish_at, fight.fish_v, fight.leap_gap = 0.95, 0.5, 0.0
+        for _ in range(int(fishing.LEAP_S / DT) + 2):
+            fight.update(DT, True)
+        fight.fish_at, fight.fish_v = 0.95, 0.5
+        assert "leap" not in fight.update(DT, True)
+
+
+class TestTheBigBottomFish:
+    """Tench, bream, carp and the two giants, wels and sturgeon: slow movers, so the bigger ones are hard
+    through their bulk instead."""
+
+    SLOGS = ("tench", "bream", "carp", "wels", "sturgeon")
 
     def test_only_the_slow_bottom_fish_slog(self):
         assert {key for key, kind in SPECIES.items() if kind.slog} == set(self.SLOGS)

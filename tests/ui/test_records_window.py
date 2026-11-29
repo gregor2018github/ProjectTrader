@@ -10,6 +10,7 @@ import pygame
 import pytest
 
 from src.models.minigames.fishing_pond import SPECIES, format_kg
+from src.models.minigames.fishing_waters import WATERS
 from src.models.statistics import Statistics
 from src.ui.helper_modules.records_window import (
     NOT_TRACKED, PAGE_FISHING, PAGE_WOODHACKING, RecordsWindow, UNKNOWN_NAME, date_text, fish_records,
@@ -121,6 +122,58 @@ class TestWindow:
         window.draw(0.5)
 
 
+class TestWaters:
+    def make(self, screen, stats=None):
+        stats = stats or Statistics()
+        state = SimpleNamespace(screen=screen, info_window=None, game=SimpleNamespace(depot=SimpleNamespace(stats=stats)))
+        open_records_window(state)
+        return state.info_window
+
+    def test_each_water_has_its_own_kinds_and_every_kind_a_water(self):
+        seen = set()
+        for water in WATERS.values():
+            keys = [r.species.key for r in fish_records(Statistics(), water)]
+            assert keys == [k for k in water.kinds if k != "minnow"]
+            seen.update(keys)
+        assert seen == {k for k, sp in SPECIES.items() if not sp.minnow}
+
+    def test_a_waters_cards_fit_its_page(self, screen):
+        window = self.make(screen)
+        for place in WATERS:
+            window.water = place
+            records = window.shown_records()
+            assert len(records) <= 3 * window.COLUMNS
+            assert window.panel.contains(window.card_rect(len(records) - 1))
+
+    def test_a_click_on_a_waters_tab_shows_its_fish(self, screen):
+        window = self.make(screen)
+        window.handle_click(window.water_rects["coast"].center)
+        assert window.water == "coast"
+        assert "herring" in [r.species.key for r in window.shown_records()]
+        window.draw()
+
+    def test_the_tabs_fit_their_labels(self, screen):
+        window = self.make(screen)
+        for place, rect in window.water_rects.items():
+            assert window.body_font.size(f"{WATERS[place].name}  22/22")[0] <= rect.width - 12
+
+    def test_hovering_a_caught_kind_tells_when_it_is_about(self, screen, monkeypatch):
+        stats = Statistics()
+        stats.record_fish("eel", 60, SPECIES["eel"].kg(60))
+        window = self.make(screen, stats)
+        index = next(i for i, r in enumerate(window.shown_records()) if r.species.key == "eel")
+        monkeypatch.setattr(pygame.mouse, "get_pos", lambda: window.card_rect(index).center)
+        record = window.hovered_card(window.card_rect(index).center)
+        assert record.species.key == "eel"
+        assert any("night" in line for line in record.habits())
+        window.draw()
+
+    def test_a_kind_not_caught_gives_nothing_away(self, screen):
+        window = self.make(screen)
+        record = window.shown_records()[0]
+        assert record.habits() == ["Not caught yet."]
+
+
 class TestWoodhackingBooks:
     def test_only_the_five_best_are_kept_best_first(self):
         stats = Statistics()
@@ -213,12 +266,12 @@ class TestWoodhackingPage:
     def test_it_draws_both_pages_and_keeps_each_once_built(self, screen):
         window = self.make(screen, Statistics())
         window.draw()
-        fishing = window._pages[PAGE_FISHING]
+        fishing = window._pages[(PAGE_FISHING, window.water)]
         window.handle_click(window.tab_rects[PAGE_WOODHACKING].center)
         window.draw()
         window.handle_click(window.tab_rects[PAGE_FISHING].center)
         window.draw()
-        assert window._pages[PAGE_FISHING] is fishing
+        assert window._pages[(PAGE_FISHING, window.water)] is fishing
 
     def test_the_close_seal_closes(self, screen):
         window = self.make(screen, Statistics())

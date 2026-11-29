@@ -4,9 +4,10 @@ So far the minigames', a page each, on browned parchment in a broad frame of int
 waves meeting in square corner blocks, each page in colours of its own (``PageTheme``):
 the fishing's woad blue and pewter, the woodhacking's walnut, oak and leaf green.
 
-Fishing: a card for every kind of fish with its portrait in a framed bit of water, its
-name, how many were landed, their weight together and the biggest one; a kind never
-caught is greyed out with a question mark for its name. Woodhacking: the top scores with
+Fishing: a tab for each water (``fishing_waters.WATERS``), and on it a card for every kind
+of fish living there with its portrait in a framed bit of water, its name, how many were
+landed, their weight together and the biggest one; a kind never caught is greyed out with
+a question mark for its name. Hovering a caught one says when it is about in that water. Woodhacking: the top scores with
 their dates, the best in a laurel wreath, what the player has done over all sessions, and
 when a score is hovered what its session made up. Whatever was not tracked yet when a
 session was played, as in an older save, shows as ``NOT_TRACKED``.
@@ -28,6 +29,7 @@ from ..layout_modules.town_plan import glyphs
 from ...config.colors import GOLD, GRAY, PARCHMENT
 from ...config.constants import FONTS_PATH
 from ...models.minigames.fishing_pond import SPECIES, Species, format_kg
+from ...models.minigames.fishing_waters import WATERS, Resident, Water, describe
 from ...models.minigames.fishing_scene import fish_sprite
 from .charter_style import BlockColours
 from ...models.minigames.tutorial_sheet import (
@@ -139,6 +141,16 @@ class FishRecord:
     count: int
     kg: float
     biggest_cm: Optional[float]
+    resident: Optional[Resident] = None    # what it is in the water shown, if one is
+
+    def habits(self) -> List[str]:
+        """What the hover says of it: when it is about in that water and what is known of it there."""
+        if not self.caught:
+            return ["Not caught yet."]
+        lines = [self.species.lore]
+        if self.resident is not None:
+            lines += [self.resident.note, f"About: {describe(self.resident)}."]
+        return [line for line in lines if line]
 
     @property
     def caught(self) -> bool:
@@ -155,15 +167,18 @@ class FishRecord:
         return [("Caught", f"{self.count:,}"), ("Total", format_kg(self.kg)), ("Biggest", biggest)]
 
 
-def fish_records(stats: Statistics) -> List[FishRecord]:
-    """Every kind that can be landed, in the order of ``SPECIES``; minnows never take the hook."""
+def fish_records(stats: Statistics, water: Optional[Water] = None) -> List[FishRecord]:
+    """Every kind that can be landed, in the order of ``SPECIES``, or those living in a water, in its
+    order (the rare ones first); minnows never take the hook."""
+    keys = list(SPECIES) if water is None else list(water.kinds)
     records = []
-    for key, species in SPECIES.items():
+    for key in keys:
+        species = SPECIES[key]
         if species.minnow:
             continue
         tally = stats.fish_tally.get(key, {})
         records.append(FishRecord(species, int(tally.get("count", 0)), tally.get("kg", 0.0),
-                                  stats.fishing_records.get(key)))
+                                  stats.fishing_records.get(key), water.resident(key) if water else None))
     return records
 
 
@@ -393,7 +408,8 @@ class RecordsWindow(_BaseDialog):
     TAB_W, TAB_H = 200, 38
     BODY_TOP = 152
     PLAQUES_H = 46               # the fishing page's plaques, over the cards
-    BODY_H = PLAQUES_H + 3 * CARD_H + 2 * GAP
+    WATERS_H = 50                # its waters' tabs, under them
+    BODY_H = PLAQUES_H + WATERS_H + 3 * CARD_H + 2 * GAP
     FOOT_H = 24                  # under the body, clear of the frame's band: the woodhacking's hint
     W = COLUMNS * CARD_W + (COLUMNS - 1) * GAP + 2 * MARGIN
     H = BODY_TOP + BODY_H + FOOT_H + MARGIN
@@ -413,7 +429,8 @@ class RecordsWindow(_BaseDialog):
         self.score_font = self._medici(32, 28)
         self.best_font = self._medici(42, 36)
         self.page = PAGE_FISHING
-        self._pages: Dict[str, pygame.Surface] = {}
+        self.water = next(iter(WATERS))     # the water whose fish the fishing page shows
+        self._pages: Dict[Tuple[str, str], pygame.Surface] = {}
         self.close_rect = pygame.Rect(0, 0, 30, 30)
         self.close_rect.center = (self.panel.right - 64, self.panel.top + 60)   # below the frame's band
 
@@ -425,6 +442,10 @@ class RecordsWindow(_BaseDialog):
         self.body = pygame.Rect(self.panel.left + self.MARGIN, self.panel.top + self.BODY_TOP,
                                 self.W - 2 * self.MARGIN, self.BODY_H)
         self.scores_rect = pygame.Rect(self.body.topleft, (self.SCORES_W, self.BODY_H))
+        water_w = (self.body.width - (len(WATERS) - 1) * self.GAP) // len(WATERS)
+        self.water_rects = {place: pygame.Rect(self.body.left + i * (water_w + self.GAP),
+                                               self.body.top + self.PLAQUES_H, water_w, self.WATERS_H - 12)
+                            for i, place in enumerate(WATERS)}
         self.overall_rect = pygame.Rect(self.scores_rect.right + self.GAP, self.body.top,
                                         self.body.width - self.SCORES_W - self.GAP, self.BODY_H)
 
@@ -444,6 +465,11 @@ class RecordsWindow(_BaseDialog):
             if rect.collidepoint(pos):
                 self.page = page
                 return True
+        if self.page == PAGE_FISHING:
+            for place, rect in self.water_rects.items():
+                if rect.collidepoint(pos):
+                    self.water = place
+                    return True
         return super().handle_click(pos)
 
     def score_row_rect(self, index: int) -> pygame.Rect:
@@ -453,6 +479,25 @@ class RecordsWindow(_BaseDialog):
             return pygame.Rect(self.scores_rect.left, top, self.scores_rect.width, self.BEST_ROW_H)
         return pygame.Rect(self.scores_rect.left, top + self.BEST_ROW_H + (index - 1) * self.SCORE_ROW_H,
                            self.scores_rect.width, self.SCORE_ROW_H)
+
+    def card_rect(self, index: int) -> pygame.Rect:
+        """Where the fishing page's card of that index lies on the screen."""
+        row, column = divmod(index, self.COLUMNS)
+        top = self.body.top + self.PLAQUES_H + self.WATERS_H
+        return pygame.Rect(self.body.left + column * (self.CARD_W + self.GAP), top + row * (self.CARD_H + self.GAP),
+                           self.CARD_W, self.CARD_H)
+
+    def shown_records(self) -> List[FishRecord]:
+        return fish_records(self._stats, WATERS[self.water])
+
+    def hovered_card(self, pos: Tuple[int, int]) -> Optional[FishRecord]:
+        """The card the pointer is over, on the fishing page."""
+        if self.page != PAGE_FISHING:
+            return None
+        for index, record in enumerate(self.shown_records()):
+            if self.card_rect(index).collidepoint(pos):
+                return record
+        return None
 
     def hovered_score(self, pos: Tuple[int, int]) -> Optional[int]:
         """Which of the top scores the pointer is over, if it is on their page and that row holds one."""
@@ -523,19 +568,52 @@ class RecordsWindow(_BaseDialog):
 
     def _draw_fishing(self, surf: pygame.Surface) -> None:
         stats = self._stats
-        records = fish_records(stats)
-        known = sum(record.caught for record in records)
+        every = fish_records(stats)
+        known = sum(record.caught for record in every)
         body = self._local(self.body)
         for dx, text in ((-320, f"Fish caught: {stats.fish_caught:,}"),
-                         (0, f"Kinds found: {known} of {len(records)}"),
+                         (0, f"Kinds found: {known} of {len(every)}"),
                          (320, f"Best day's fishing: {stats.fishing_highscore:,.2f} coins")):
             _plaque(surf, self.body_font, text, (body.centerx + dx, body.top + 16), self.theme)
-        y = body.top + self.PLAQUES_H
-        for index, record in enumerate(records):
-            row, column = divmod(index, self.COLUMNS)
-            rect = pygame.Rect(body.left + column * (self.CARD_W + self.GAP), y + row * (self.CARD_H + self.GAP),
-                               self.CARD_W, self.CARD_H)
-            self._draw_card(surf, rect, record)
+        for index, record in enumerate(self.shown_records()):
+            self._draw_card(surf, self._local(self.card_rect(index)), record)
+
+    def _draw_waters(self, surf: pygame.Surface, off: Tuple[int, int], mouse: Tuple[int, int]) -> None:
+        """The waters' tabs over the cards, each with how many of its kinds are found."""
+        for place, rect in self.water_rects.items():
+            records = fish_records(self._stats, WATERS[place])
+            found = sum(r.caught for r in records)
+            label = f"{WATERS[place].name}  {found}/{len(records)}"
+            _tab(surf, rect.move(*off), label, self.body_font, place == self.water, rect.collidepoint(mouse),
+                 self.theme, text_shift=0)
+
+    def _draw_card_tooltip(self, surf: pygame.Surface, record: FishRecord, mouse: Tuple[int, int],
+                           off: Tuple[int, int]) -> None:
+        width = self.TOOLTIP_W + 170
+        lines: List[pygame.Surface] = []
+        for text in record.habits():
+            words, line = text.split(), ""
+            for word in words:
+                tried = f"{line} {word}".strip()
+                if self.body_font.size(tried)[0] > width - 2 * self.TOOLTIP_PAD and line:
+                    lines.append(self.body_font.render(line, True, INK))
+                    line = word
+                else:
+                    line = tried
+            lines.append(self.body_font.render(line, True, INK))
+        step = self.body_font.get_linesize()
+        box = pygame.Rect(0, 0, width, len(lines) * step + 2 * self.TOOLTIP_PAD)
+        box.topleft = (mouse[0] + 16, mouse[1] + 12)
+        box.clamp_ip(self.panel.inflate(-2 * self.FRAME_INSET, -2 * self.FRAME_INSET))
+        box.move_ip(*off)
+        shadow = pygame.Surface(box.size, pygame.SRCALPHA)
+        shadow.fill((0, 0, 0, 80))
+        surf.blit(shadow, box.move(4, 5))
+        pygame.draw.rect(surf, PARCHMENT, box, border_radius=4)
+        pygame.draw.rect(surf, self.theme.accent_dark, box, 2, border_radius=4)
+        pygame.draw.rect(surf, self.theme.accent, box.inflate(-6, -6), 1, border_radius=3)
+        for i, line in enumerate(lines):
+            surf.blit(line, (box.left + self.TOOLTIP_PAD, box.top + self.TOOLTIP_PAD + i * step))
 
     # -- the woodhacking page ----------------------------------------------
 
@@ -660,13 +738,19 @@ class RecordsWindow(_BaseDialog):
             shadow.fill((0, 0, 0, 90))
             surf.blit(shadow, self.panel.move(6, 8))
 
-        if self.page not in self._pages:
-            self._pages[self.page] = self._build_page(self.page)
-        surf.blit(self._pages[self.page], self.panel.move(*off))
+        key = (self.page, self.water if self.page == PAGE_FISHING else "")
+        if key not in self._pages:
+            self._pages[key] = self._build_page(self.page)
+        surf.blit(self._pages[key], self.panel.move(*off))
 
         mouse = pygame.mouse.get_pos()
         self._draw_tabs(surf, off, mouse)
         self._draw_close(surf, off, mouse)
+        if self.page == PAGE_FISHING:
+            self._draw_waters(surf, off, mouse)
+            card = self.hovered_card(mouse)
+            if card is not None:
+                self._draw_card_tooltip(surf, card, mouse, off)
 
         hovered = self.hovered_score(mouse)
         if hovered is not None:

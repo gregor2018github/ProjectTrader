@@ -86,5 +86,6 @@ def test_the_pond_hands_each_fish_its_own_keenness():
     for fish in pond.fish:
         fish.update = lambda dt, hook, rng, mood, kind=fish.species.key: seen.setdefault(kind, mood) and []
     pond.update(1 / 60, Hook())
-    assert seen["pike"] == pytest.approx(pond.mood * hours("pike")[NIGHT_AT])
-    assert seen["perch"] == pytest.approx(pond.mood * hours("perch")[NIGHT_AT])
+    assert len(seen) >= 2
+    for kind, keen in seen.items():
+        assert keen == pytest.approx(pond.mood * hours(kind)[NIGHT_AT])
