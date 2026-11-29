@@ -19,6 +19,8 @@ next night (``night``, any value that is the same all of one night and differs t
 
 The player may speak to him (``ghost_view.GhostFigure`` stands in for him in the click menu and its speech
 bubble): while someone talks to him (``talking_to``) he hangs still where he is, turned to the viewer.
+He speaks once a night: once he has said his piece (``say_piece``) and the talk is over, he goes as if
+walked through, for the rest of the night.
 
 No pygame here: ``src/ui/layout_modules/ghost_view.py`` draws him. Positions are world pixels; ``x, y``
 is the point under the bottom of his wisp, where he would stand if he stood.
@@ -124,6 +126,7 @@ class Ghost:
         self.banished = False           # laid for the night by the player walking through him
         self.banished_night: object = None
         self.talking_to: object = None  # whoever he is speaking with: he hangs still meanwhile
+        self.said_piece = False         # has spoken tonight: goes once the talk is over
 
     # --- where ----------------------------------------------------------
 
@@ -179,11 +182,15 @@ class Ghost:
             self.way = []
             self.linger_s = self._linger()
             self.facing = "front"
+            self.said_piece = False            # what he said before he went last time is done with
             self._burst(MIST_BURST)
-        if (wanted and player is not None and self.opacity >= TOUCH_FROM
-                and math.hypot(player[0] - self.x, player[1] - self.y) <= TOUCH_PX):
+        walked_through = (player is not None and self.opacity >= TOUCH_FROM
+                          and math.hypot(player[0] - self.x, player[1] - self.y) <= TOUCH_PX)
+        spoken = self.said_piece and self.talking_to is None
+        if wanted and (walked_through or spoken):
             self.banished = True
             self.banished_night = night
+            self.said_piece = False
             wanted = False
             self._burst(BANISH_BURST)
         was = self.opacity
@@ -199,6 +206,10 @@ class Ghost:
         self.clock_s += dt
         self._drift(dt)
         self._bob(dt)
+
+    def say_piece(self) -> None:
+        """He has spoken: once the talk is over he goes for the night."""
+        self.said_piece = True
 
     # --- the mist -------------------------------------------------------
 

@@ -102,6 +102,7 @@ def test_his_menu_offers_speech_and_he_answers(state):
     speech = state.info_window
     assert isinstance(speech, FigurineSpeech)
     assert ghost.talking_to is not None
+    assert ghost.said_piece                  # he goes once the bubble is closed
 
 
 def test_let_go_once_his_bubble_is_gone(state):

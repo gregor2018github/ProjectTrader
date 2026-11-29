@@ -258,7 +258,8 @@ class GhostFigure:
         self.ghost.talking_to = who
 
     def chat_line(self) -> str:
-        """Something he says, never the same line twice in a row."""
+        """Something he says, never the same line twice in a row; he says only one a night."""
+        self.ghost.say_piece()
         lines = [line for line in load_sentences(GHOST_SENTENCE_FILE) if line != self.last_line]
         self.last_line = random.choice(lines) if lines else "Ooooh..."
         return self.last_line

@@ -267,3 +267,30 @@ def test_hangs_still_and_faces_whoever_speaks_to_him():
     ghost.talking_to = None
     run(ghost, 30)
     assert (ghost.x, ghost.y) != where
+
+
+def test_once_he_has_spoken_he_goes_for_the_night():
+    ghost = make_ghost()
+    run(ghost, FADE_S)
+    ghost.talking_to = "player"
+    ghost.say_piece()
+    ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
+    assert not ghost.banished                # not while the talk lasts
+    ghost.talking_to = None
+    ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
+    assert ghost.banished
+    for _ in range(100):
+        ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
+    assert not ghost.visible
+    ghost.update(0.05, NIGHT, FOGGY, None, "night 2")
+    assert ghost.visible and not ghost.said_piece
+
+
+def test_a_menu_closed_without_speaking_keeps_him():
+    ghost = make_ghost()
+    run(ghost, FADE_S)
+    ghost.talking_to = "player"
+    ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
+    ghost.talking_to = None
+    ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
+    assert not ghost.banished
