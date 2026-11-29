@@ -16,7 +16,7 @@ from .crane_view import crane_entries
 from .afloat_view import afloat_pose
 from ...models.afloat import motion as afloat_motion
 from .quest_marker import draw_quest_marker
-from .ghost_view import ghost_entry, ghost_lights
+from .ghost_view import draw_ghost_mist, ghost_entry, ghost_lights
 from ...config.colors import *
 from ...config.constants import SCREEN_WIDTH, SCREEN_HEIGHT, SIDEBAR_WIDTH
 from ..helper_modules.house_click_menu import (
@@ -230,6 +230,9 @@ def draw_map_view(
         player = game_map.map_player
         game_map.fog.draw(screen, game_map.camera, offset_x, offset_y, weather.fog, ambient,
                           (player.x + player.width / 2, player.y + player.height / 2), render_queue)
+    # The mist the churchyard ghost comes and goes in, lit like the fog (ghost_view.py)
+    draw_ghost_mist(screen, getattr(game_map.tmx_map, "ghost", None), game_map.camera, offset_x, offset_y,
+                    ambient)
 
     # A faint outline of the player while a building or tree hides him, over the light and the fog
     silhouette = getattr(game_map, "player_silhouette", None)

@@ -208,3 +208,49 @@ def test_hangs_on_when_there_is_no_way():
         ghost.update(0.05, NIGHT, FOGGY)
         place = place or (ghost.x, ghost.y)
         assert not ghost.moving and (ghost.x, ghost.y) == place
+
+
+# --- the mist he comes and goes in, and being walked through -----------------
+
+from src.models.ghost import BANISH_FADE_S, MIST_BURST, TOUCH_PX  # noqa: E402
+
+
+def test_a_burst_of_mist_where_he_gathers():
+    ghost = make_ghost()
+    assert ghost.mist == []
+    run(ghost, 0.05)
+    assert len(ghost.mist) >= MIST_BURST
+    assert all(abs(puff.x - ghost.x) < 40 for puff in ghost.mist)
+
+
+def test_mist_as_he_fades_out_and_it_clears_after():
+    ghost = make_ghost()
+    run(ghost, FADE_S + 5)               # fully there, the first mist long gone
+    assert ghost.opacity == 1.0 and ghost.mist == []
+    run(ghost, FADE_S / 2, fog=0.0)
+    assert ghost.mist
+    run(ghost, FADE_S + 5, fog=0.0)
+    assert not ghost.visible and ghost.mist == []
+
+
+def test_walking_through_him_lays_him_for_the_night():
+    ghost = make_ghost()
+    run(ghost, FADE_S)
+    feet = (ghost.x + TOUCH_PX / 2, ghost.y)
+    ghost.update(0.05, NIGHT, FOGGY, feet, "night 1")
+    assert ghost.banished
+    for _ in range(round(BANISH_FADE_S / 0.05) + 1):
+        ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
+    assert not ghost.visible
+    for _ in range(100):                 # still foggy and dark, but not tonight
+        ghost.update(0.05, NIGHT, FOGGY, None, "night 1")
+    assert not ghost.visible
+    ghost.update(0.05, NIGHT, FOGGY, None, "night 2")
+    assert ghost.visible and not ghost.banished
+
+
+def test_not_laid_by_someone_passing_by():
+    ghost = make_ghost()
+    run(ghost, FADE_S)
+    ghost.update(0.05, NIGHT, FOGGY, (ghost.x + TOUCH_PX * 3, ghost.y), "night 1")
+    assert not ghost.banished

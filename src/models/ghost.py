@@ -11,6 +11,12 @@ down instead, a little off the ground, more while drifting than while lingering 
 ``BOB_STILL``), the bob's size gliding between the two so it never jumps. Like the townsfolk he does not
 block the player. He is not saved; each time he comes he starts at a spot of his own.
 
+He comes and goes in a breath of mist (``mist``, ``Puff``): a burst of it where he gathers as he starts to
+fade in, wisps rising round him while he fades in or out (``MIST_PER_S``), and a burst again as he goes.
+Whoever walks through him (``update``'s ``player``, within ``TOUCH_PX`` of him) lays him for the night
+(``banished``): he goes at once in a burst of mist (``BANISH_FADE_S``) and does not come again until the
+next night (``night``, any value that is the same all of one night and differs the next).
+
 No pygame here: ``src/ui/layout_modules/ghost_view.py`` draws him. Positions are world pixels; ``x, y``
 is the point under the bottom of his wisp, where he would stand if he stood.
 """
@@ -36,6 +42,17 @@ BOB_MOVING = (3.6, 1.4)    # and drifting
 BOB_GLIDE_S = 0.8          # how long the bob takes to change from one to the other
 MIN_LEG_PX = 24.0          # a spot drawn nearer than this is drawn again
 SPOT_TRIES = 20            # spots drawn in search of one he could stand on
+MIST_BURST = 14            # puffs of mist where he gathers, and where he goes
+MIST_PER_S = 6.0           # puffs a second while he fades in or out
+MIST_LIFE_S = (1.6, 3.2)   # how long a puff lasts, rising and spreading
+MIST_SPREAD_PX = 16.0      # how far from him a puff starts, across
+MIST_SIZE_PX = (18.0, 32.0)    # a puff's width when it starts
+MIST_GROW = 2.2            # and how much wider it is when gone
+MIST_RISE_PX_S = 5.0       # how fast a puff rises
+TOUCH_PX = 10.0            # the player's feet this near his lays him for the night
+TOUCH_FROM = 0.3           # only once he is this much there
+BANISH_FADE_S = 0.6        # he goes this fast when laid
+BANISH_BURST = 24          # in this many puffs
 UPRIGHT_SHARE = 1.2        # heads front or back when its way runs this much more down or up than across
 
 
@@ -43,6 +60,32 @@ def is_haunting(sun: float, fog: float) -> bool:
     """Whether the ghost is out: at night, in fog."""
     night = sun >= NIGHT_FROM or sun < NIGHT_TO
     return night and fog >= FOG_FROM
+
+
+class Puff:
+    """A puff of mist round the ghost, in world pixels, drawn by ghost_view."""
+
+    __slots__ = ("x", "y", "size", "life_s", "age_s", "drift")
+
+    def __init__(self, x: float, y: float, size: float, life_s: float, drift: float) -> None:
+        self.x, self.y = x, y
+        self.size = size        # width when it starts
+        self.life_s = life_s
+        self.age_s = 0.0
+        self.drift = drift      # world pixels a second sideways
+
+    @property
+    def share(self) -> float:
+        """How far through its life, 0 to 1."""
+        return min(1.0, self.age_s / self.life_s)
+
+    def width(self) -> float:
+        return self.size * (1.0 + (MIST_GROW - 1.0) * self.share)
+
+    def strength(self) -> float:
+        """How thick it is now, 0 to 1: it gathers quickly and thins away slowly."""
+        share = self.share
+        return share / 0.2 if share < 0.2 else (1.0 - share) / 0.8
 
 
 class Ghost:
@@ -72,6 +115,11 @@ class Ghost:
         self.clock_s = 0.0
         self.bob_phase = 0.0
         self.bob_mix = 0.0              # 0 the still bob, 1 the drifting one
+        self.mist: List[Puff] = []      # the puffs of mist round him as he comes and goes
+        self.mist_rng = random.Random(self.rng.random())
+        self.mist_due = 0.0             # puffs owed to MIST_PER_S
+        self.banished = False           # laid for the night by the player walking through him
+        self.banished_night: object = None
 
     # --- where ----------------------------------------------------------
 
@@ -108,9 +156,16 @@ class Ghost:
 
     # --- each frame -----------------------------------------------------
 
-    def update(self, dt: float, sun: float, fog: float) -> None:
-        """Move him on by `dt` real seconds, at the sun hour `sun` in fog `fog` (Weather.fog)."""
-        wanted = is_haunting(sun, fog)
+    def update(self, dt: float, sun: float, fog: float, player: Optional[Point] = None,
+               night: object = None) -> None:
+        """Move him on by `dt` real seconds, at the sun hour `sun` in fog `fog` (Weather.fog).
+
+        `player` is where the player's feet are (world pixels), if they are about: walking through him
+        lays him until `night` (the same all of one night) changes."""
+        self._step_mist(dt)
+        if self.banished and night != self.banished_night:
+            self.banished = False
+        wanted = is_haunting(sun, fog) and not self.banished
         if not self.visible and not wanted:
             return
         if not self.visible and wanted:
@@ -120,11 +175,46 @@ class Ghost:
             self.way = []
             self.linger_s = self._linger()
             self.facing = "front"
-        step = dt / FADE_S
+            self._burst(MIST_BURST)
+        if (wanted and player is not None and self.opacity >= TOUCH_FROM
+                and math.hypot(player[0] - self.x, player[1] - self.y) <= TOUCH_PX):
+            self.banished = True
+            self.banished_night = night
+            wanted = False
+            self._burst(BANISH_BURST)
+        was = self.opacity
+        step = dt / (BANISH_FADE_S if self.banished else FADE_S)
         self.opacity = min(1.0, self.opacity + step) if wanted else max(0.0, self.opacity - step)
+        if self.opacity != was:
+            self.mist_due += MIST_PER_S * dt
+            while self.mist_due >= 1.0:
+                self.mist_due -= 1.0
+                self._puff()
+            if self.opacity == 0.0 and not self.banished:
+                self._burst(MIST_BURST // 2)        # the last of him goes up as mist
         self.clock_s += dt
         self._drift(dt)
         self._bob(dt)
+
+    # --- the mist -------------------------------------------------------
+
+    def _puff(self) -> None:
+        rng = self.mist_rng
+        self.mist.append(Puff(
+            self.x + rng.uniform(-MIST_SPREAD_PX, MIST_SPREAD_PX),
+            self.y - rng.uniform(0.0, MIST_SPREAD_PX * 2.5),
+            rng.uniform(*MIST_SIZE_PX), rng.uniform(*MIST_LIFE_S), rng.uniform(-3.0, 3.0)))
+
+    def _burst(self, count: int) -> None:
+        for _ in range(count):
+            self._puff()
+
+    def _step_mist(self, dt: float) -> None:
+        for puff in self.mist:
+            puff.age_s += dt
+            puff.y -= MIST_RISE_PX_S * dt
+            puff.x += puff.drift * dt
+        self.mist = [puff for puff in self.mist if puff.age_s < puff.life_s]
 
     def _drift(self, dt: float) -> None:
         if self.target is None:

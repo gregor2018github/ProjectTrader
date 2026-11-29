@@ -75,3 +75,26 @@ def test_lights_himself_only_where_nothing_in_front_hides_him():
     assert lit_pixels(entry, queue) == whole         # what stands behind him hides nothing
     queue = sorted([entry, front], key=lambda o: o['y_sort'])
     assert lit_pixels(entry, queue) == whole // 2    # a stone in front hides his lower half
+
+
+class Screen:
+    def __init__(self):
+        self.blits = []
+
+    def blit(self, surface, pos, *args, **kwargs):
+        self.blits.append((surface, pos))
+
+
+def test_his_mist_is_drawn_round_him_and_nothing_without_it():
+    ghost = Ghost((100.0, 100.0, 200.0, 200.0), random.Random(1))
+    screen = Screen()
+    ghost_view.draw_ghost_mist(screen, ghost, Camera(), 0, 0, (40, 40, 60))
+    ghost_view.draw_ghost_mist(screen, None, Camera(), 0, 0, (40, 40, 60))
+    assert screen.blits == []
+    ghost.update(0.05, 23.0, 0.9)
+    ghost.update(0.3, 23.0, 0.9)
+    ghost_view.draw_ghost_mist(screen, ghost, Camera(), 0, 0, (40, 40, 60))
+    assert screen.blits
+    for surface, (left, top) in screen.blits:
+        assert abs(left + surface.get_width() / 2 - ghost.x) < 40
+        assert surface.get_flags() & pygame.SRCALPHA

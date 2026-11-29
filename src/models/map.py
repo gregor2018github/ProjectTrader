@@ -1148,10 +1148,14 @@ class TMXMap:
             seen = view.colliderect(pygame.Rect(left, top, right - left, bottom - top))
             hoist.update(dt, seen, working, day, wind)
 
-    def update_ghost(self, dt: float, moment: datetime.datetime, fog: float) -> None:
-        """Move the churchyard ghost on (each frame the map runs): he comes and goes with the night and fog."""
+    def update_ghost(self, dt: float, moment: datetime.datetime, fog: float,
+                     player: Optional[Tuple[float, float]] = None) -> None:
+        """Move the churchyard ghost on (each frame the map runs): he comes and goes with the night and fog,
+        and the player's feet (`player`) walking through him lay him for the night."""
         if self.ghost is not None:
-            self.ghost.update(dt, sun_hour(moment), fog)
+            # A night is named by the day it began on: noon to noon, so it never splits at midnight
+            night = (moment - datetime.timedelta(hours=12)).date()
+            self.ghost.update(dt, sun_hour(moment), fog, player, night)
 
     def update_mills(self, dt: float) -> None:
         """Advance blade rotation for all mills (call once per frame when not paused)."""

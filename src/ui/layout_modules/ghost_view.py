@@ -9,6 +9,10 @@ The night would darken him like everything else, so he lights himself: ``ghost_l
 lighting overlay (map_view._apply_lighting's ``glows``) his own pale light, exactly where he is still to
 be seen after what was drawn in front of him, and a soft cold glow round him on the ground, as a window's
 light does. Each sprite is scaled once per zoom.
+
+The mist he comes and goes in (``Ghost.mist``) is drawn over the lit map like the fog (``draw_ghost_mist``,
+after ``Fog.draw``), each puff a soft pale blob lit by the scene's light, never darker than ``MIST_NIGHT_MIN``
+of it, as he lights it himself.
 """
 
 import os
@@ -29,6 +33,13 @@ LEVELS = 16                       # an added blit ignores a surface's alpha: lig
 _sources: Optional[Dict[str, pygame.Surface]] = None
 _scaled: Dict[Tuple[str, int], pygame.Surface] = {}
 _glows: Dict[Tuple[int, int], pygame.Surface] = {}
+_puffs: Dict[Tuple[int, int, int], pygame.Surface] = {}
+
+MIST_COLOUR = (226, 232, 236)     # a puff of mist in full light
+MIST_ALPHA = 200                  # a puff's middle at its thickest
+MIST_NIGHT_MIN = 0.5              # the light on it never below this share
+PUFF_STEP_PX = 3                  # puff widths are made in steps of this
+MAX_PUFF_SURFACES = 600
 
 Glow = Tuple[pygame.Surface, Tuple[int, int]]
 
@@ -135,3 +146,45 @@ def ghost_lights(entry: Optional[Dict[str, Any]], render_queue: Sequence[Dict[st
     glow = _glow(max(8, round(sprite.get_width() * GLOW_SCALE)), level)
     centre = (left + sprite.get_width() // 2, top + sprite.get_height() * 3 // 5)
     return [(glow, glow.get_rect(center=centre).topleft), (light, (left, top))]
+
+
+def _puff_surface(width: int, level: int, bright: int) -> pygame.Surface:
+    """A soft round puff `width` across, at `level` of LEVELS thick and `bright` of LEVELS light."""
+    key = (width, level, bright)
+    surface = _puffs.get(key)
+    if surface is None:
+        if len(_puffs) > MAX_PUFF_SURFACES:
+            _puffs.clear()
+        colour = tuple(round(c * bright / LEVELS) for c in MIST_COLOUR)
+        surface = pygame.Surface((width, width), pygame.SRCALPHA)
+        surface.fill(colour + (0,))
+        steps = 10
+        centre = width // 2
+        for i in range(steps):                            # the rim first, each disc over the last
+            share = (i + 1) / steps                       # to 1 in the middle
+            alpha = round(MIST_ALPHA * share * share * level / LEVELS)
+            radius = max(1, round(width / 2 * (1 - i / steps)))
+            pygame.draw.circle(surface, colour + (alpha,), (centre, centre), radius)
+        _puffs[key] = surface
+    return surface
+
+
+def draw_ghost_mist(screen: pygame.Surface, ghost: Optional[Ghost], camera, offset_x: int, offset_y: int,
+                    ambient: Tuple[int, int, int]) -> None:
+    """Draw the puffs of mist he comes and goes in, over the lit map, lit by `ambient`."""
+    if ghost is None or not ghost.mist:
+        return
+    light = max(MIST_NIGHT_MIN, sum(ambient) / (3 * 255))
+    bright = max(1, min(LEVELS, round(LEVELS * light)))
+    for puff in ghost.mist:
+        level = round(LEVELS * puff.strength())
+        if level <= 0:
+            continue
+        width = max(PUFF_STEP_PX, round(puff.width() * camera.zoom / PUFF_STEP_PX) * PUFF_STEP_PX)
+        centre_x, centre_y = camera.apply(puff.x, puff.y)
+        left = round(centre_x - width / 2 + offset_x)
+        top = round(centre_y - width / 2 + offset_y)
+        if (left + width < offset_x or left > camera.screen_width + offset_x
+                or top + width < offset_y or top > camera.screen_height + offset_y):
+            continue
+        screen.blit(_puff_surface(width, level, bright), (left, top))
