@@ -11,24 +11,28 @@ python build_tools/Figure_Restyler/konrad.py --preview out.png   # contact sheet
 python build_tools/Figure_Restyler/konrad.py                     # writes the 28 frames
 ```
 
-How it works:
+It works on the figure as the small pixel art it is meant to be, not on the
+noisy 208 x 336 picture the image model gave:
 
-1. `segment.py` splits every frame into materials (skin, eyes, cap, coat,
-   fur collar, buckle, hair, belt, boots, outline) by colour, and by place
-   where colour cannot tell (cap above the collar, coat below; hair, belt and
-   boots by height).
-2. The body is repainted material by material through new colour ramps, by
-   each pixel's brightness, so the original shading and texture stay. The
-   collar becomes a woollen cape with a dagged hem, the coat gets a hem band
-   and cuffs, and outlines take the tint of what they border.
-3. The head is drawn once per direction on the standing frame: the cap taken
-   off, a bowl-cut dome of hair drawn on the sprites' 4-pixel grid, a beard
-   over the lower face. On every frame, Bartholomew's head is found by the
-   shift that best matches his standing head, removed, and the new head is
-   pasted at that shift. The heads are rigid in his walk cycles, so they
-   follow the bob exactly. Right is left mirrored, as it is in his frames.
+1. `pixel_grid.py` reduces every frame to its grid of 4 x 4 logical pixels
+   (52 x 84 cells; the grid's phase is found per frame), and each cell is
+   matched to Bartholomew's palette of named colours (`BART`, one character
+   per colour, by material).
+2. The body is recoloured by a lookup (`BODY`), the dark greys by place
+   (`BELT` in the middle, `BOOTS` below the coat), and the coat's last
+   `HEM_ROWS` cells per column become a hem band (`HEM`).
+3. The head is drawn by hand: `heads/front.txt`, `left.txt`, `back.txt`,
+   one character per logical pixel (`HEAD` the colours: `D d h g G y` the
+   ginger hair from ink to highlight, `1 2 3` skin, `w v b` eyes, `4 5 6`
+   the ears' shading, `k o n` inks, `M` the mouth). Above the row `CUT[dir]`
+   a `.` clears Bartholomew's head; below it a `.` keeps the body, so the
+   beard may hang over the collar. Each frame pastes it at the shift
+   Bartholomew's face has there, so it bobs with his walk.
+4. The grid is scaled back up x4 at the frame's phase. Right is left
+   mirrored, as in his frames.
 
-For another variant, copy `konrad.py` and change `PAL` (the colours), `HEADS`
-(the hair dome's centre, size and fringe per direction), and the folder and
-file names. A source figure other than Bartholomew needs its own colour
-thresholds in `segment.py`.
+To change a pixel, edit the text file and run it again. For another variant,
+copy `konrad.py` and the `heads/` folder, change `BODY`, `BELT`, `BOOTS`,
+`HEM` and the heads. A source figure other than Bartholomew needs its own
+named palette: fit one with `pixel_grid.fit_palette` over its frames, look
+at it, and name the colours by material.

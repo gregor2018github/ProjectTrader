@@ -1,6 +1,6 @@
 ---
 name: paint-pixel-sprite
-description: Paint a map sprite for Merchant's Rise by code, pixel by pixel, instead of asking the image model, e.g. fence and wall pieces (build_tools/Sprite_Manager/stone_wall_painter.py) and gates, and later other regular, repetitive sprites (paving, railings, crates, roofs' details). Also how to design and lay the fences the user drew in the Placing Helper's fence mode (build_tools/Placing_Helper/fence_plans.json). Use when the user asks to build, design or place the fences they drew, when the user asks Claude to draw/design/paint a sprite itself, when Gemini's answers for a sprite keep coming back crooked, in perspective or inconsistent, or when a new fence/wall style should get painted pieces.
+description: Paint a map sprite for Merchant's Rise by code, pixel by pixel, instead of asking the image model, e.g. fence and wall pieces (build_tools/Sprite_Manager/stone_wall_painter.py) and gates, and later other regular, repetitive sprites (paving, railings, crates, roofs' details). Also how to design and lay the fences the user drew in the Placing Helper's fence mode (build_tools/Placing_Helper/fence_plans.json), and how to change a sprite the image model made (a townsperson variant such as Konrad from Bartholomew, build_tools/Figure_Restyler) as small pixel art on its logical grid. Use when the user asks to build, design or place the fences they drew, when the user asks Claude to draw/design/paint a sprite itself, when Gemini's answers for a sprite keep coming back crooked, in perspective or inconsistent, or when a new fence/wall style should get painted pieces.
 ---
 
 # Paint a sprite by code
@@ -156,3 +156,44 @@ Give it a `paint_<kind>(raster, rng, pal)` next to the wall's, sharing
 `paint()` by the style's material. Metal railings or wooden fences follow the
 same rules: measure a reference, paint on the raster, post centres from
 `raster.posts()`.
+
+## Changing a sprite the image model made (figures, variants)
+
+The townsfolk and most map sprites come from Gemini. They look like pixel
+art on a grid (the figures: 208 x 336 on 4 x 4 "pseudo pixels", so 52 x 84),
+but every block is noisy and a frame has some 10,000 colours. Editing them
+at full size (masks by colour thresholds, ramps by brightness, shapes pasted
+in 4-pixel blocks) tears them apart: blocks off the grid's phase, outlines
+broken where the noise crosses a threshold, stray pixels everywhere. Konrad's
+first version was made that way and had to be redone. Instead:
+
+1. **Reduce to the logical grid** (`build_tools/Figure_Restyler/pixel_grid.py`):
+   `phase()` finds the grid's offset per frame (it differs between frames),
+   `reduce()` gives each 4 x 4 cell the median of its pixels, drawn if half of
+   it is. Check the reduction scaled back up against the original first.
+2. **Quantise to a small named palette.** Fit one palette over all frames
+   (`fit_palette`, k = 24 was enough for Bartholomew), look at it, and write
+   it down as named characters by material (`BART` in `konrad.py`: the reds
+   `R r q Q z Z`, skin `1 2 3`, eyes `w v b`, fur, inks, greys). Every cell is
+   then one character; materials are told apart by character plus place (the
+   dark greys are hair above the collar, belt in the middle, boots below).
+3. **Recolour by lookup**, not by brightness ramps: one new colour per
+   character (`BODY`), position rules where a character means two things.
+   A band (the coat's hem) is the last few cells of each column.
+4. **Draw what is new as text**, one character per logical pixel
+   (`Figure_Restyler/heads/<dir>.txt`): a first draft may be made by code
+   (ellipses, quantised shading), then fix it pixel by pixel in the text.
+   Print the grid with a column ruler, change cells with a small script that
+   asserts the row length, render, look at 2x, repeat. Watch for holes where
+   the old part was cleared and the new one does not reach (see-through
+   cells beside the face), and for the old figure showing just under the cut
+   (`NAPE_ROWS`).
+5. **Rigid parts follow the walk by a shift**: match a part that does not
+   change (the face's skin and eyes) between the standing frame and each
+   frame on the grid (`best_shift`) and paste the drawn part there.
+6. **Scale back up** x4 nearest at each frame's own phase (`upscale`), so the
+   frame stays where the original was.
+
+Preview the whole sheet (all directions and frames) before writing; right is
+the left mirrored. The same approach suits any image-model sprite that needs
+a small change: reduce, edit the characters, scale up.
