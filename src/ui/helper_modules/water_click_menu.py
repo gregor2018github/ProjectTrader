@@ -85,7 +85,7 @@ def open_fishing(game_state: 'GameState', spot: Optional['FishingSpot'] = None) 
     game_state.info_window = None
     game_state.active_house_menu = None
     if not fishing_available(game_state):
-        game_state.show_warning("You already went fishing today! Come back tomorrow.")
+        game_state.show_hint("You already went fishing today! Come back tomorrow.")
         return False
     from ...models.minigames.fishing import FishingMinigame
     game_state.game.depot.stats.last_fishing_day = game_state.date.date().isoformat()

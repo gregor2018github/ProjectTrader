@@ -152,3 +152,15 @@ def test_a_hint_is_drawn_over_the_bottom_of_the_map_and_cut_to_its_width():
     drawn = screen.get_bounding_rect()
     assert area.left <= drawn.left and drawn.right <= area.right
     assert area.bottom - map_hint.BOTTOM_GAP - 40 <= drawn.top and drawn.bottom <= area.bottom - map_hint.BOTTOM_GAP
+
+
+def test_a_hint_given_while_a_window_is_open_remembers_it_to_be_drawn_over_it():
+    from src.game_state import GameState
+    window = object()
+    state = SimpleNamespace(hint=None, info_window=window)
+    show = GameState.show_hint.__get__(state)
+    show("You cannot pay the 10 coins for the room.")
+    assert state.hint.window is window
+    state.info_window = None
+    show("Step up to the tree to fell it.")
+    assert state.hint.window is None                     # hidden under a window opened after it

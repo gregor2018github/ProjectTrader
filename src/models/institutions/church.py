@@ -42,7 +42,7 @@ class Church(House):
             else:
                 # Show warning and keep menu open
                 if hasattr(game_state, 'show_warning'):
-                    game_state.show_warning("Not enough money!")
+                    game_state.show_hint("Not enough money!")
         
         # Replace current info window with new one
         game_state.info_window = DonationMenu(
@@ -75,7 +75,7 @@ class Church(House):
         missing = game.depot.missing_goods(needed)
         if missing:
             short = ", ".join(f"{quantity} {good}" for good, quantity in missing.items())
-            game_state.show_warning(f"Not enough goods in stock for the {name}: {short} missing.")
+            game_state.show_hint(f"Not enough goods in stock for the {name}: {short} missing.")
             return False
 
         value = game.depot.donate_goods(needed, game.goods, CHURCH_FEAST_CATEGORY)

@@ -274,7 +274,7 @@ class ContractView:
             depot.license_expenditures += self.contract_cost
         else:
             # Shouldn't happen — affordability is checked before opening
-            state.show_warning("Not enough money!")
+            state.show_hint("Not enough money!")
             return
 
         # Grant the trading license

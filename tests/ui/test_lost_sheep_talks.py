@@ -57,7 +57,7 @@ def world():
                             menu_fade_window=None, menu_fade_timer=0, menu_fade_duration=0.2,
                             left_side_mode="map", right_side_mode="map",
                             warnings=warnings, events=events, coin_popups=[],
-                            show_warning=warnings.append, log_event=lambda c, t: events.append((c, t)))
+                            show_warning=warnings.append, show_hint=warnings.append, log_event=lambda c, t: events.append((c, t)))
     state.game = SimpleNamespace(depot=depot, play_sound=lambda name: None, sheep_sounds=[],
                                  player=Player(name="Tester", cost_of_living=0),
                                  lost_sheep=quest, lost_sheep_map=on_map,

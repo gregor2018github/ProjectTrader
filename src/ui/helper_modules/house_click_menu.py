@@ -290,7 +290,7 @@ def open_woodhacking(game_state: 'GameState') -> bool:
     game_state.info_window = None
     game_state.active_house_menu = None
     if not woodhacking_available(game_state):
-        game_state.show_warning("You already chopped wood today! Come back tomorrow.")
+        game_state.show_hint("You already chopped wood today! Come back tomorrow.")
         return False
     from ...models.minigames.woodhacking import WoodhackingMinigame
     game_state.game.depot.stats.last_woodhacking_day = game_state.date.date().isoformat()
@@ -410,7 +410,7 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
     # With the shepherdess's sheep on the leash, the buildings wait (models/lost_sheep.py)
     if blocks_buildings(game_state):
         from ...models.lost_sheep import WARN_BUILDINGS
-        game_state.show_warning(WARN_BUILDINGS)
+        game_state.show_hint(WARN_BUILDINGS)
         return
 
     # The player's own chicken farm has menus of its own (farm_menus.py)
@@ -525,7 +525,7 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
                 host = minigame_host(game_state, WOODHACKING)
                 game_state.info_window = None
                 game_state.active_house_menu = None
-                game_state.show_warning(f"The axe belongs to {host.display_name}, the old woodcutter. "
+                game_state.show_hint(f"The axe belongs to {host.display_name}, the old woodcutter. "
                                         f"Ask him first; he is about the wood shed by day.")
                 return
             open_woodhacking(game_state)
@@ -584,11 +584,11 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
             from .water_bucket import WELL, use_on
             bucket = getattr(getattr(game_state.game, "player", None), "bucket", None)
             if bucket is not None and bucket.full:
-                game_state.show_warning("Your bucket is full.")
+                game_state.show_hint("Your bucket is full.")
             else:
                 message = use_on(game_state, house, WELL)
                 if message:
-                    game_state.show_warning(message)
+                    game_state.show_hint(message)
             return
 
         if option_text == "Throw Coin" and isinstance(house, Well):
@@ -833,7 +833,7 @@ class HouseMenu:
             if rect.collidepoint(pos):
                 if option in self.disabled_options:
                     if not self._is_market_open():
-                        self.game_state.show_warning(
+                        self.game_state.show_hint(
                             f"The {self.house.name} is closed. Its traders have gone home "
                             f"for the night and will be back in the morning.")
                     return True  # absorb click, do nothing

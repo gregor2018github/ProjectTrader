@@ -42,6 +42,10 @@ class FakeGameState:
     def show_warning(self, text: str) -> None:
         self.warnings.append(text)
 
+    def show_hint(self, text: str) -> None:
+        """The quiet line takes what used to be warnings; the tests read both in ``warnings``."""
+        self.warnings.append(text)
+
     def log_event(self, category: str, text: str) -> None:
         self.events.append((category, text))
 

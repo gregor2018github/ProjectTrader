@@ -38,7 +38,7 @@ class Well(House):
             return
 
         if not depot.book_miscellaneous(COIN_THROW_COST):
-            game_state.show_warning("Not enough money!")
+            game_state.show_hint("Not enough money!")
             return
 
         game_state.log_event("SYSTEM", f"Threw a coin in the magic well ({COIN_THROW_COST}g)")

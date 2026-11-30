@@ -41,7 +41,7 @@ def state():
     warnings = []
     state = SimpleNamespace(date=TODAY, screen=screen, coin_popups=[], log_event=lambda *a: None, time_level=3,
                             previous_time_level=None, minigame=None, info_window=None, active_house_menu=None,
-                            font=pygame.font.Font(None, 24), warnings=warnings, show_warning=warnings.append)
+                            font=pygame.font.Font(None, 24), warnings=warnings, show_warning=warnings.append, show_hint=warnings.append)
     depot = SimpleNamespace(stats=Statistics(), book_labor_income=lambda *a: None)
     player = SimpleNamespace(x=SPOT.x, y=SPOT.y, width=0, height=0)
     game_map = SimpleNamespace(map_player=player, tmx_map=FakeMap())

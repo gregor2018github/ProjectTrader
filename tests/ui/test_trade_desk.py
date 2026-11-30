@@ -140,7 +140,7 @@ def trading(state, monkeypatch, depot):  # noqa: F811
     """The real GameState made to trade like the fake one: every booth open, warnings kept, no coin popups."""
     from src.models import depot as depot_module
     state.warnings = []
-    monkeypatch.setattr(state, "show_warning", state.warnings.append)
+    monkeypatch.setattr(state, "show_hint", state.warnings.append)
     monkeypatch.setattr(state, "is_good_tradable", lambda name: True)
     monkeypatch.setattr(state, "is_good_sold_here", lambda name: True)
     monkeypatch.setattr(depot_module, "on_money_spent", lambda gs, amount=0.0: None)

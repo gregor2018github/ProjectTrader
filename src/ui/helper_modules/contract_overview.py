@@ -379,7 +379,7 @@ class ContractOverview:
 
         # Check if the player can afford the license
         if gs.game.depot.money < cost:
-            gs.show_warning("Not enough money!")
+            gs.show_hint("Not enough money!")
             return
 
         # Clear the term selection state

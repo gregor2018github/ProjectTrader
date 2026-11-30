@@ -195,7 +195,7 @@ def _receive(game_state: 'GameState', npc: 'NPC', goods: Dict[str, int], why: st
     depot = game_state.game.depot
     if any(depot.room_to_receive(name) < quantity for name, quantity in goods.items()):
         what = ", ".join(f"{quantity} {name}" for name, quantity in goods.items())
-        game_state.show_warning(f"No room for {what} in your storage or your pack. Make some room first.")
+        game_state.show_hint(f"No room for {what} in your storage or your pack. Make some room first.")
         return False
     for name, quantity in goods.items():
         depot.receive_goods(name, quantity, game_state.date)

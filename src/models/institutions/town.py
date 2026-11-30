@@ -108,7 +108,7 @@ class Town(House):
             else:
                 # Show warning and keep menu open
                 if hasattr(game_state, 'show_warning'):
-                    game_state.show_warning("Not enough money!")
+                    game_state.show_hint("Not enough money!")
         
         # Replace current info window with new one
         game_state.info_window = DonationMenu(

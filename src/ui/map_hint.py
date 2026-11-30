@@ -9,7 +9,9 @@ fades in, stays long enough to be read (``hold_seconds``: longer for more
 words) and fades out; a new hint takes its place at once, and the same text
 again only keeps it up. Drawn by ``Game`` over the map's rect
 (``GameState.map_view_rect``, set by ``draw_map_view``), or over the bottom of
-the content area while the map is hidden.
+the content area while the map is hidden. A hint is hidden under a window
+opened after it, but one given while a window is open (a purchase the purse
+cannot pay, a full slot) is drawn over that window (``MapHint.window``).
 """
 from typing import Optional
 
@@ -37,8 +39,10 @@ def hold_seconds(text: str) -> float:
 class MapHint:
     """One hint on its way in, staying or fading out."""
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, window: object = None) -> None:
         self.text = text
+        #: The window open when it was given, which it is drawn over
+        self.window = window
         self.age = 0.0
         self.hold = hold_seconds(text)
         self._picture: Optional[pygame.Surface] = None

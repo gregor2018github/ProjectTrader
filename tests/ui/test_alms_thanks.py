@@ -61,7 +61,7 @@ def state():
     state = SimpleNamespace(
         screen=screen, coins=10, coin_popups=[], info_window=None, active_house_menu=None,
         is_map_visible=True, menu_fade_window=None, menu_fade_timer=0, menu_fade_duration=0.2,
-        font=pygame.font.Font(None, 24), warnings=warnings, show_warning=warnings.append,
+        font=pygame.font.Font(None, 24), warnings=warnings, show_warning=warnings.append, show_hint=warnings.append,
         donations=donations, sounds=sounds, log_event=lambda *a: None,
     )
     state.game = SimpleNamespace(

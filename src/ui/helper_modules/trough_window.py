@@ -143,7 +143,7 @@ def refill(game_state: 'GameState', trough: 'Trough') -> None:
     state = game_state.game.troughs[trough.name]
     why = pour_water(game_state, trough) if state.kind == WATER else fill_grain(game_state, trough)
     if why:
-        game_state.show_warning(why)
+        game_state.show_hint(why)
 
 
 def _play(game, family: str) -> None:

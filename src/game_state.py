@@ -347,7 +347,8 @@ class GameState:
             depot.stats.ledger_entries += 1
 
     def show_warning(self, text: str) -> None:
-        """Display a transient warning message on the UI.
+        """Display a transient warning message on the UI, a box dimming the screen: only for what must not be
+        missed (a failed save, a hen dead of neglect); everything else is a ``show_hint``.
         
         Args:
             text: The message content.
@@ -361,10 +362,12 @@ class GameState:
         if not text:
             return
         from .ui.map_hint import MapHint
+        window = getattr(self, "info_window", None)
         if self.hint is not None and self.hint.text == text and not self.hint.done:
             self.hint.renew()
+            self.hint.window = window
         else:
-            self.hint = MapHint(text)
+            self.hint = MapHint(text, window)
 
     def update(self) -> TimeChanges:
         """Update game state timers and check for time interval changes.

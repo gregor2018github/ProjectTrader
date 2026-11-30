@@ -90,7 +90,7 @@ def order_dish(game_state: 'GameState', dish: Dish) -> bool:
     """The player orders a dish: paid as cost of living and booked as tried. False if they cannot pay."""
     depot = game_state.game.depot
     if depot.money < dish.price:
-        game_state.show_warning(f"You cannot pay the {dish.price:.2f} coins for the {dish.name}.")
+        game_state.show_hint(f"You cannot pay the {dish.price:.2f} coins for the {dish.name}.")
         return False
     depot.book_cost_of_living(dish.price, FOOD_CATEGORY)
     on_money_spent(game_state, dish.price)

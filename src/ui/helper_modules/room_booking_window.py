@@ -38,7 +38,7 @@ def book(game_state: 'GameState', house: 'House', stay: str) -> bool:
     price = inn_rooms.room_price(house.tavern_class, stay)
     depot = game_state.game.depot
     if depot.money < price:
-        game_state.show_warning(f"You cannot pay the {price} coins for the room.")
+        game_state.show_hint(f"You cannot pay the {price} coins for the room.")
         return False
     depot.book_cost_of_living(price, INN_ROOM_CATEGORY)
     on_money_spent(game_state, price)
@@ -53,7 +53,7 @@ def open_rest_in_room(game_state: 'GameState', house: 'House') -> bool:
     """The rest clock for the player's room here, limited to its booking; False if none is held."""
     until = inn_rooms.room_until(game_state.game.player, house, game_state.date)
     if until is None or not can_rest_until(game_state.date, until):
-        game_state.show_warning("You have no room booked here. Book one first.")
+        game_state.show_hint("You have no room booked here. Book one first.")
         return False
     from .rest_window import open_rest_window
     game_state.active_house_menu = None

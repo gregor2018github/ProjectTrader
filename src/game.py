@@ -1274,8 +1274,8 @@ class Game:
                     self.state.hint.update(delta_time)
                     if self.state.hint.done:
                         self.state.hint = None
-                    elif not (self.state.minigame or self.state.contract_acquisition or self.state.info_window
-                              or self.state.dialogue):
+                    elif not (self.state.minigame or self.state.contract_acquisition or self.state.dialogue
+                              or self.state.info_window not in (None, self.state.hint.window)):
                         self.state.hint.draw(self.screen, self._hint_area(), self.small_font)
                 # Draw message only if no warning is active
                 if self.state.message and not self.state.warning:

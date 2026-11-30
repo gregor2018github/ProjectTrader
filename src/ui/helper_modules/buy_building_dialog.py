@@ -41,12 +41,12 @@ class BuyBuildingDialog(_BaseDialog):
         if self.buy_btn.collidepoint(pos):
             depot = self.game_state.game.depot
             if not self._rank_allows():
-                self.game_state.show_warning(f"Only a {self._rank_needed()} or higher may buy this building.")
+                self.game_state.show_hint(f"Only a {self._rank_needed()} or higher may buy this building.")
             elif depot.money >= self.warehouse.buy_price:
                 depot.buy_warehouse(self.warehouse, self.game_state)
                 _close_dialog(self.game_state)
             else:
-                self.game_state.show_warning("Not enough money to purchase this building.")
+                self.game_state.show_hint("Not enough money to purchase this building.")
         return True
 
     def _unlock(self) -> str:

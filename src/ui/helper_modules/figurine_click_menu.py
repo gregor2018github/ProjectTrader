@@ -328,7 +328,7 @@ def _give_coin(game_state: 'GameState', npc: 'NPC') -> bool:
     """
     depot = game_state.game.depot
     if not depot.book_donation(ALMS_COIN, category=ALMS_CATEGORY):
-        game_state.show_warning("You have not a coin to spare.")
+        game_state.show_hint("You have not a coin to spare.")
         return False
     on_money_donated(game_state, ALMS_COIN)
     gain = game_state.game.merchant_rank.record_gift(ALMS_COIN)

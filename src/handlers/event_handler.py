@@ -235,7 +235,7 @@ class EventHandler:
             try:
                 game_state.game.write_save(slot, save_name, screenshot)
                 game_state.info_window = None
-                game_state.show_warning(f"Game saved to Slot {slot}.")
+                game_state.show_hint(f"Game saved to Slot {slot}.")
             except Exception as e:
                 game_state.info_window = None
                 game_state.show_warning(f"Save failed: {e}")
@@ -259,7 +259,7 @@ class EventHandler:
                     game_state.game.reset_autosave_timer()
                     game_state.info_window = None
                     game_state._pending_load_slot = None
-                    game_state.show_warning("Game loaded.")
+                    game_state.show_hint("Game loaded.")
                 except Exception as e:
                     game_state.info_window = None
                     game_state._pending_load_slot = None

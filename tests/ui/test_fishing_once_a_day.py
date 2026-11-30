@@ -25,7 +25,7 @@ def state():
     state = SimpleNamespace(date=TODAY, screen=screen, coin_popups=[], log_event=lambda *a: None,
                             time_level=3, previous_time_level=None, minigame=None,
                             info_window=object(), active_house_menu=object(),
-                            warnings=warnings, show_warning=warnings.append)
+                            warnings=warnings, show_warning=warnings.append, show_hint=warnings.append)
     depot = SimpleNamespace(stats=Statistics(), book_labor_income=lambda *a: None)
     state.game = SimpleNamespace(state=state, sounds={}, weather=SimpleNamespace(), depot=depot)
     return state

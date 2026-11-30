@@ -295,22 +295,22 @@ class WarehouseInventory(InventoryWindow):
                 name = self._bird_name(slot["bird"]).lower()
                 if kind == WAREHOUSE:
                     if self.depot.carry_from_warehouse(self.key, index, 1) == 0:
-                        self.game_state.show_warning(f"Your hands are full: there is no room for the {name}.")
+                        self.game_state.show_hint(f"Your hands are full: there is no room for the {name}.")
                 elif self.depot.store_in_warehouse(self.key, index, 1) == 0:
                     if any(s["good"] is None for s in self.depot.warehouse_slots(self.key)):
-                        self.game_state.show_warning(f"No free slot here for the {name}: the empty ones are "
+                        self.game_state.show_hint(f"No free slot here for the {name}: the empty ones are "
                                                      f"kept for goods.")
                     else:
-                        self.game_state.show_warning(f"There is no room for the {name} here.")
+                        self.game_state.show_hint(f"There is no room for the {name} here.")
                 return
             good_name, wanted = slot["good"], 1 if one else slot["qty"]
             if kind == WAREHOUSE:
                 if self.depot.carry_from_warehouse(self.key, index, wanted) == 0:
-                    self.game_state.show_warning(f"Your hands are full: there is no room for {good_name}.")
+                    self.game_state.show_hint(f"Your hands are full: there is no room for {good_name}.")
             elif self.depot.store_in_warehouse(self.key, index, wanted) == 0:
                 if self.depot.room_in_warehouse(self.key, good_name, filtered=False) > 0:
-                    self.game_state.show_warning(
+                    self.game_state.show_hint(
                         f"No room for {good_name} here: this warehouse's free slots are reserved for other goods.")
                 else:
-                    self.game_state.show_warning(f"There is no room for {good_name} in this warehouse.")
+                    self.game_state.show_hint(f"There is no room for {good_name} in this warehouse.")
             return

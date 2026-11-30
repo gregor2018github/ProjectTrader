@@ -72,7 +72,7 @@ def open_gravestone(game_state: 'GameState', house: 'House') -> bool:
     """Show what is carved on a gravestone; False if its `Epitaph` names no known inscription."""
     found = epitaph(house.epitaph)
     if found is None:
-        game_state.show_warning("The inscription is worn away; nothing can be read.")
+        game_state.show_hint("The inscription is worn away; nothing can be read.")
         return False
     game_state.info_window = GravestoneWindow(game_state.screen, game_state, house, found)
     game_state.active_house_menu = house

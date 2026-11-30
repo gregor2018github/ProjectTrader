@@ -248,14 +248,14 @@ class Depot:
         if quantity_to_buy <= 0:
             return False
         if not game_state.is_good_sold_here(good.name):
-            game_state.show_warning(game_state.not_sold_here_message(good.name))
+            game_state.show_hint(game_state.not_sold_here_message(good.name))
             return False
         if not game_state.is_good_tradable(good.name):
-            game_state.show_warning(game_state.good_closed_message(good.name))
+            game_state.show_hint(game_state.good_closed_message(good.name))
             return False
 
         if good.get_quantity() < quantity_to_buy:
-            game_state.show_warning("Market cannot fulfill the order.")
+            game_state.show_hint("Market cannot fulfill the order.")
             return False
 
         # Each unit costs a little more than the last as the market empties
@@ -264,22 +264,22 @@ class Depot:
 
         fee = self.trading_fee(total_cost, good.name, game_state.date)
         if self.money < total_cost + fee:
-            game_state.show_warning("Not enough money.")
+            game_state.show_hint("Not enough money.")
             return False
 
         room = self.room_for(good.name)
         if quantity_to_buy > room:
             in_storage = sum(self.good_stock.values()) - self.pack_total()
             if quantity_to_buy <= self.room_for(good.name, filtered=False):
-                game_state.show_warning(
+                game_state.show_hint(
                     f"No room for {quantity_to_buy} {good.name}: your free storage is reserved for "
                     f"other goods. Your warehouses' filters decide what goes where.")
             elif in_storage + quantity_to_buy <= self.storage_capacity:
-                game_state.show_warning(
+                game_state.show_hint(
                     f"No room for {quantity_to_buy} {good.name}: each slot holds one good only, "
                     f"and only {room} more {good.name} fit.")
             else:
-                game_state.show_warning("Not enough storage capacity.")
+                game_state.show_hint("Not enough storage capacity.")
             return False
 
         self.money -= (total_cost + fee)
@@ -325,16 +325,16 @@ class Depot:
         if quantity_to_sell <= 0:
             return False
         if not game_state.is_good_sold_here(good.name):
-            game_state.show_warning(game_state.not_sold_here_message(good.name))
+            game_state.show_hint(game_state.not_sold_here_message(good.name))
             return False
         if not game_state.is_good_tradable(good.name):
-            game_state.show_warning(game_state.good_closed_message(good.name))
+            game_state.show_hint(game_state.good_closed_message(good.name))
             return False
         if good.name not in self.good_stock:
-            game_state.show_warning(f"No {good.name} in stock.")
+            game_state.show_hint(f"No {good.name} in stock.")
             return False
         if self.good_stock[good.name] < quantity_to_sell:
-            game_state.show_warning(f"Not enough {good.name} in stock.")
+            game_state.show_hint(f"Not enough {good.name} in stock.")
             return False
 
         # Each unit fetches a little less than the last as the market fills
@@ -895,7 +895,7 @@ class Depot:
             bool: True if the purchase succeeded, False if insufficient funds.
         """
         if self.money < warehouse.buy_price:
-            game_state.show_warning("Not enough money to purchase this building.")
+            game_state.show_hint("Not enough money to purchase this building.")
             return False
         self.money -= warehouse.buy_price
         self.expenditures += warehouse.buy_price
@@ -1388,7 +1388,7 @@ class Depot:
         loan = self.active_loans[loan_index]
         remaining = loan.get("remaining_principal", loan.get("amount", 0.0))
         if self.money < remaining:
-            game_state.show_warning("Not enough money to repay loan.")
+            game_state.show_hint("Not enough money to repay loan.")
             return False
         self.money -= remaining
         self.active_loans.pop(loan_index)

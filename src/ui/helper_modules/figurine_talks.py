@@ -165,7 +165,7 @@ def _take_gift(game_state: 'GameState', npc: 'NPC', thanks: Thanks) -> bool:
     goods = list(thanks.gift.items())
     if any(depot.room_to_receive(name) < quantity for name, quantity in goods):
         what = ", ".join(f"{quantity} {name}" for name, quantity in goods)
-        game_state.show_warning(f"No room for {what} in your storage or your pack. Make some room first.")
+        game_state.show_hint(f"No room for {what} in your storage or your pack. Make some room first.")
         return False
     for name, quantity in goods:
         depot.receive_goods(name, quantity, game_state.date)
