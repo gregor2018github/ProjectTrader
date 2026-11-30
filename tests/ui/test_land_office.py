@@ -33,6 +33,7 @@ def _state(plots=()):
                             active_house_menu="town hall", farm_build=None, menu_fade_window=None,
                             menu_fade_timer=0, menu_fade_duration=0.2)
     state.show_warning = state.warnings.append
+    state.show_hint = state.warnings.append
     game.state = state
     return state
 

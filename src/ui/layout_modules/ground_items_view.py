@@ -200,7 +200,7 @@ def pick_up(game_state: 'GameState', items: List['GroundItem']) -> int:
         from ..transaction_feedback import on_goods_received
         on_goods_received(game_state, taken)
     if full:
-        game_state.show_warning("Your hands are full: put something away at a storage first."
+        game_state.show_hint("Your hands are full: put something away at a storage first."
                                 if not taken else "Your hands are full: the rest is left lying.")
     return sum(taken.values())
 

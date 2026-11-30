@@ -41,6 +41,7 @@ def _game():
                            player=SimpleNamespace(bucket=Bucket()))
     state = SimpleNamespace(game=game, date=later, warnings=[])
     state.show_warning = state.warnings.append
+    state.show_hint = state.warnings.append
     return state, tmx
 
 

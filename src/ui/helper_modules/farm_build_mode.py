@@ -57,26 +57,18 @@ BAR_HEIGHT = 58
 BUTTON_GAP = 4
 #: How far, in screen px, a press must move to pan the map rather than click
 DRAG_PX = 6
-#: The boxes explaining the mode as it opens, until OK
-LAND_HELP = ("**Choosing Land**\n"
-             "Click the plots you want to buy. Each must border your land or another plot you chose;\n"
-             "click a chosen plot again to drop it.\n"
-             "Then press Buy (or Enter) to buy them together.\n"
-             "Drag the map to look around. The red Close button or Escape ends it.")
-BUILD_HELP = ("**Building on Your Farm**\n"
-              "Choose a tool on the bar above the map (keys 1 to 0), then click where it should go.\n"
-              "What you place is a plan, for nothing. To raise it, take the building hammer out of your\n"
-              "inventory (I), carry its Wood and Stone, stand by it and hold the left button on it.\n"
-              "Drag the map to look around. The red Close button or Escape ends it.")
 BUY = "buy"
 CLEAR = "clear"
 CLOSE = "close"
+HOW_TO = "how_to"
 #: How much of the land, in tiles each way, must stay in view while the map is panned
 LAND_IN_VIEW_TILES = 4
 #: The Close button at the right end of the tool row
 CLOSE_WIDTH = 92
 CLOSE_FILL = (170, 40, 32)
 CLOSE_HOVER = (205, 55, 42)
+#: The "How to" button left of it, opening the mode's how-to sheet again
+HOW_TO_WIDTH = 86
 #: How near an edge the pointer must be, in tiles, for Take Down to pick the fence rather than a building
 EDGE_PICK_TILES = 0.25
 #: The player's feet box (width, height) in world px, kept clear of what is built (as MapPlayer moves)
@@ -120,7 +112,8 @@ def open_build_mode(game_state: 'GameState', choose_land: bool = False, site: Op
     mode.site = site or site_near_player(game_state.game)
     if choose_land and game_map is not None:
         mode.look_at_land(game_state.game, game_map)
-    _explain(game_state, LAND_HELP if choose_land else BUILD_HELP)
+    from .how_to_sheet import show_once
+    show_once(game_state, mode.how_to_key)       # the first time, how it works (how_to_sheet.py)
 
 
 def site_near_player(game) -> Optional[str]:
@@ -141,16 +134,6 @@ def site_near_player(game) -> Optional[str]:
 
     owning = [s for s in land.sites if land.owned_in(s)]
     return min(owning or land.sites, key=distance).key
-
-
-def _explain(game_state: 'GameState', text: str) -> None:
-    """How the mode works, in a box that stays until OK (the mode takes no input meanwhile)."""
-    from .info_window import InfoWindow
-    screen = getattr(game_state, "screen", None)
-    font = getattr(game_state, "font", None)
-    if screen is None or font is None:
-        return
-    game_state.info_window = InfoWindow(screen, text, ["OK"], font, getattr(game_state, "game", None))
 
 
 def close_build_mode(game_state: 'GameState') -> None:
@@ -180,6 +163,12 @@ class FarmBuildMode:
         self._dragging = False
         self._hovered_chosen = False
         self._game = None
+
+    @property
+    def how_to_key(self) -> str:
+        """The how-to sheet of what the mode is open for: choosing land, or building."""
+        from .how_to_sheet import BUILD_MODE, LAND
+        return LAND if self.choose_land else BUILD_MODE
 
     def site_rect_tiles(self, game) -> Tuple[int, int, int, int]:
         """(x, y, width, height) in tiles of the site the mode keeps to."""
@@ -311,6 +300,9 @@ class FarmBuildMode:
                     self.chosen.clear()
                 elif action == CLOSE:
                     self.close(game_state)
+                elif action == HOW_TO:
+                    from .how_to_sheet import open_how_to
+                    open_how_to(game_state, self.how_to_key)
                 return True
         if self._world(event.pos) is None:
             return False
@@ -365,7 +357,7 @@ class FarmBuildMode:
     def buy_chosen(self, game_state: 'GameState') -> None:
         """Buy the plots chosen, after the deed if it is the first land."""
         if not self.chosen:
-            game_state.show_warning("Click the plots you want to buy first.")
+            game_state.show_hint("Click the plots you want to buy first.")
             return
         self._buy(game_state, list(self.chosen))
 
@@ -375,7 +367,7 @@ class FarmBuildMode:
         order = farm.land.buying_order(plots)
         total = farm.land.price_of(len(order))
         if owner.money < total:
-            game_state.show_warning(f"The {describe_plots(len(order))} cost {total:.0f} coins; "
+            game_state.show_hint(f"The {describe_plots(len(order))} cost {total:.0f} coins; "
                                     f"you have {owner.money:.0f}.")
             return
         if needs_deed(farm):
@@ -389,7 +381,7 @@ class FarmBuildMode:
         owner = game.farm_owner
         money = owner.money
         outcome = game.farm.buy_plots(plots, owner)
-        game_state.show_warning(outcome.message)
+        game_state.show_hint(outcome.message)
         if owner.money < money:
             on_money_spent(game_state, money - owner.money)
         if outcome.ok:
@@ -405,16 +397,16 @@ class FarmBuildMode:
         if where is None:
             return                  # off the land, or nothing to take down there: a click does nothing
         if why:
-            game_state.show_warning(why)
+            game_state.show_hint(why)
             return
         if what not in (PLOT, DEMOLISH) and self._under_player(game, what, where):
-            game_state.show_warning("Step out of the way first: you stand where it would go.")
+            game_state.show_hint("Step out of the way first: you stand where it would go.")
             return
         if what == PLOT:
             if self.choose_land:
                 why = self.choose(game, where)
                 if why:
-                    game_state.show_warning(why)
+                    game_state.show_hint(why)
             else:
                 self._buy(game_state, [where])
             return
@@ -425,7 +417,7 @@ class FarmBuildMode:
             outcome = farm.plan(what, where[:2], where[2])
         else:
             outcome = farm.plan(what, where)
-        game_state.show_warning(outcome.message)
+        game_state.show_hint(outcome.message)
         if owner.money < money:
             on_money_spent(game_state, money - owner.money)
         game.farm_map.sync(now)
@@ -450,7 +442,6 @@ class FarmBuildMode:
         if game_map is not None:
             game_map.camera_focus = None            # back over the player
             game_map.follow_camera()
-        game_state.show_warning("Done building.")
 
     # -- drawing -----------------------------------------------------------------------------
 
@@ -567,8 +558,9 @@ class FarmBuildMode:
         screen.blit(surface, bar.topleft)
         self._buttons = []
         close_rect = self._draw_close_button(screen, bar, font)
+        how_to_rect = self._draw_how_to_button(screen, close_rect, font)
         x = bar.x + 6
-        width = (close_rect.left - BUTTON_GAP - x - BUTTON_GAP * (len(TOOLS) - 1)) // len(TOOLS)
+        width = (how_to_rect.left - BUTTON_GAP - x - BUTTON_GAP * (len(TOOLS) - 1)) // len(TOOLS)
         for index, (tool, label) in enumerate(TOOLS):
             rect = pygame.Rect(x, bar.y + 5, width, 24)
             pygame.draw.rect(screen, BUTTON_ON if tool == self.tool else BUTTON_OFF, rect, border_radius=4)
@@ -580,12 +572,12 @@ class FarmBuildMode:
             x += width + BUTTON_GAP
         farm = game.farm
         status_right = bar.right - 8
-        self._actions = [(close_rect, CLOSE)]
+        self._actions = [(close_rect, CLOSE), (how_to_rect, HOW_TO)]
         if self.choose_land:
             status_right = self._draw_buy_buttons(screen, bar, game, font)
         pens = farm.layout.pens(built_only=False)
         problems = [r.problem() for r in pens.regions if r.fenced and r.problem()]
-        status = self.message or "Escape or right-click to stop building; drag the map to look around."
+        status = self.message or "Drag the map to look around; Escape or a right-click ends it."
         if problems:
             status += "   |   " + problems[0]
         depot = game.depot
@@ -620,6 +612,16 @@ class FarmBuildMode:
         screen.blit(clear, clear.get_rect(center=clear_rect.center))
         self._actions += [(buy_rect, BUY), (clear_rect, CLEAR)]
         return buy_rect.left
+
+    def _draw_how_to_button(self, screen, close_rect: pygame.Rect, font) -> pygame.Rect:
+        """The "How to" button left of Close, opening the mode's how-to sheet again."""
+        rect = pygame.Rect(0, close_rect.y, HOW_TO_WIDTH, close_rect.height)
+        rect.right = close_rect.left - BUTTON_GAP
+        hovered = rect.collidepoint(pygame.mouse.get_pos())
+        pygame.draw.rect(screen, BUTTON_ON if hovered else BUTTON_OFF, rect, border_radius=4)
+        label = font.render("How to", True, BAR_TEXT)
+        screen.blit(label, label.get_rect(center=rect.center))
+        return rect
 
     def _draw_close_button(self, screen, bar: pygame.Rect, font) -> pygame.Rect:
         """The red Close button at the right end of the tool row."""

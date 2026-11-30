@@ -43,8 +43,8 @@ TOOL = "bucket"
 TOOL_NAME = "Bucket"
 TOOL_PICTURE = "tool_bucket.png"
 TOOL_PICTURE_FULL = "tool_bucket_full.png"
-#: Remembered in ``Statistics.minigame_tips_seen`` once the bucket's help has been shown
-TIP_SEEN = "bucket_help"
+#: Remembered in ``Statistics.minigame_tips_seen`` once the bucket's how-to sheet has been shown
+TIP_SEEN = "bucket_howto"
 #: How far from the player's feet water may be poured onto the ground, in tiles
 POUR_REACH_TILES = 2.5
 POUR_VOLUME = 0.55
@@ -58,11 +58,6 @@ TEXT = (250, 240, 215)
 TEXT_SHADOW = (30, 20, 12)
 TEXT_RED = (240, 150, 130)
 
-HELP = ("**Bucket**\n"
-        "Click a well, or a water barrel on your farm, to fill it: it holds 10 litres.\n"
-        "Click a trough (20 litres) or a barrel (40 litres) to pour the water in,\n"
-        "or the ground beside you to pour it out.\n"
-        "Escape or a right-click puts the bucket away.")
 
 # What a click is on, for the bucket
 WELL = "well"
@@ -88,16 +83,8 @@ def take_in_hand(game_state: 'GameState') -> None:
         put_away(game_state)
         return
     game_state.tool = TOOL
-    stats = getattr(getattr(game_state.game, "depot", None), "stats", None)
-    seen = getattr(stats, "minigame_tips_seen", None)
-    if seen is not None and TIP_SEEN not in seen:
-        seen.append(TIP_SEEN)
-        from .info_window import InfoWindow
-        game_state.info_window = InfoWindow(game_state.screen, HELP, ["OK"], game_state.font, game_state.game)
-    else:
-        bucket = bucket_of(game_state.game)
-        held = bucket.describe() if bucket is not None else "empty"
-        game_state.show_warning(f"Bucket in hand ({held}): click a well to fill it, a trough to pour it in.")
+    from .how_to_sheet import BUCKET, show_once
+    show_once(game_state, BUCKET)               # the first time, how it works
 
 
 def put_away(game_state: 'GameState') -> None:
@@ -359,7 +346,6 @@ class WaterBucket:
             return False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             put_away(game_state)
-            game_state.show_warning("You put the bucket down.")
             return True
         if event.type != pygame.MOUSEBUTTONDOWN or event.button not in (1, 3):
             return False
@@ -370,17 +356,16 @@ class WaterBucket:
             return False
         if event.button == 3:
             put_away(game_state)
-            game_state.show_warning("You put the bucket down.")
             return True
         game = game_state.game
         house, kind = self.target_at(game, world)
         if house is not None:
             if not self._near(house):
-                game_state.show_warning(f"Step up to the {getattr(house, 'display_name', None) or kind} first.")
+                game_state.show_hint(f"Step up to the {getattr(house, 'display_name', None) or kind} first.")
                 return True
             message = use_on(game_state, house, kind)
             if message:
-                game_state.show_warning(message)
+                game_state.show_hint(message)
             self._splash(house.collision_rect.centerx, house.collision_rect.top + 4,
                          house.collision_rect.centery)
             self._turn_to(house.collision_rect.center)
@@ -396,9 +381,9 @@ class WaterBucket:
         if bucket is None or bucket.empty:
             return False
         if not self._in_reach(world):
-            game_state.show_warning("Pour it out nearer to you.")
+            game_state.show_hint("Pour it out nearer to you.")
             return True
-        game_state.show_warning(self.pour_out(game_state, world))
+        game_state.show_hint(self.pour_out(game_state, world))
         return True
 
     def pour_out(self, game_state: 'GameState', world: Tuple[float, float]) -> str:

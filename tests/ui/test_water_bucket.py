@@ -18,7 +18,7 @@ from src.models.puddles import Puddles
 from src.models.trough import Trough
 from src.ui import cursor
 from src.ui.helper_modules import figurine_click_menu, house_click_menu, water_bucket
-from src.ui.helper_modules.water_bucket import TOOL, TOOL_PICTURE, TOOL_PICTURE_FULL, WaterBucket
+from src.ui.helper_modules.water_bucket import TIP_SEEN, TOOL, TOOL_PICTURE, TOOL_PICTURE_FULL, WaterBucket
 from tests.fakes import START_DATE
 
 TILE = 32
@@ -74,7 +74,7 @@ def _setup(feet=(11 * TILE, 10 * TILE + 30), water=()):
     game_map = SimpleNamespace(camera=camera, tmx_map=tmx, map_player=player, puddles=Puddles(tmx))
     owner = Player("Test", 1.0)
     game = SimpleNamespace(player=owner, troughs=Troughs([trough.name]), sounds={"splash_1": 1}, played=[],
-                           depot=SimpleNamespace(stats=SimpleNamespace(minigame_tips_seen=["bucket_help"]),
+                           depot=SimpleNamespace(stats=SimpleNamespace(minigame_tips_seen=[TIP_SEEN]),
                                                  good_stock={}),
                            flock=SimpleNamespace(hens=[]), font=pygame.font.SysFont("arial", 12), game_map=game_map)
     game.play_sound = lambda name, volume=1.0: game.played.append(name)
@@ -83,6 +83,7 @@ def _setup(feet=(11 * TILE, 10 * TILE + 30), water=()):
                             is_map_visible=True, warnings=[], screen=pygame.Surface((10, 10)), font=game.font,
                             active_house_menu=None)
     state.show_warning = state.warnings.append
+    state.show_hint = state.warnings.append
     bucket = WaterBucket()
     bucket.draw(pygame.Surface(VIEW.size), VIEW, game_map, state)
     game.water_bucket = bucket
@@ -228,4 +229,4 @@ def test_the_inventory_has_the_bare_hand_first_and_a_light_round_what_is_in_hand
     gap = boxes[1].left - boxes[0].right
     assert gap >= 2 * 12
     assert window.handle_click(boxes[0].center) and state.tool is None
-    assert state.warnings[-1] == "You put the bucket away."
+    assert state.warnings == []                                  # put away without a word

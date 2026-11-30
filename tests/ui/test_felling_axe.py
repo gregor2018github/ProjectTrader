@@ -12,7 +12,9 @@ from src.models.spatial_index import SpatialIndex
 from src.models.tree import Tree
 from src.models.tree_felling import FelledTrees
 from src.ui.helper_modules import felling_axe
-from src.ui.helper_modules.felling_axe import MESSAGES, REACH_TILES, TOOL, FellingAxe, lean_tree, take_in_hand
+from src.ui.helper_modules.felling_axe import (
+    MESSAGES, REACH_TILES, TIP_SEEN, TOOL, FellingAxe, lean_tree, take_in_hand,
+)
 from tests.fakes import START_DATE
 
 TILE = 32
@@ -88,7 +90,7 @@ def _setup(owned=True, feet=None):
     tmx = FakeMap([tree])
     player = FakePlayer(feet or (tx - 50, ty + 4))
     game = SimpleNamespace(farm=SimpleNamespace(land=land, set_trees=lambda tiles: setattr(game, "farm_trees", tiles)),
-                           depot=SimpleNamespace(stats=SimpleNamespace(minigame_tips_seen=["felling_axe_help"],
+                           depot=SimpleNamespace(stats=SimpleNamespace(minigame_tips_seen=[TIP_SEEN],
                                                                        trees_felled=0)),
                            sounds={"chop_1": 1, "sack_drop_1": 1}, played=[],
                            ground_items=GroundItems(), felled_trees=FelledTrees(),
@@ -97,6 +99,7 @@ def _setup(owned=True, feet=None):
     state = SimpleNamespace(game=game, date=START_DATE, tool=TOOL, farm_build=None, info_window=None,
                             is_map_visible=True, warnings=[], events=[], screen=pygame.Surface((10, 10)), font=game.font)
     state.show_warning = state.warnings.append
+    state.show_hint = state.warnings.append
     state.log_event = lambda kind, text: state.events.append((kind, text))
     camera = SimpleNamespace(zoom=1.0, x=0, y=0, screen_width=VIEW.width, screen_height=VIEW.height,
                              apply=lambda x, y: (x, y))
@@ -129,7 +132,7 @@ def test_taking_the_axe_in_hand_and_putting_it_away():
     state, axe, _ = _setup()
     state.tool = None
     take_in_hand(state)
-    assert state.tool == TOOL and state.warnings
+    assert state.tool == TOOL and state.warnings == []           # nothing said: the pointer shows it
     take_in_hand(state)
     assert state.tool is None
 

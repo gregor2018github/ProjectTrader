@@ -46,6 +46,7 @@ def _state():
     state = SimpleNamespace(game=game, date=later, warnings=[], info_window=None, active_house_menu=None,
                             screen=pygame.Surface((1920, 1080)), font=pygame.font.SysFont("arial", 16))
     state.show_warning = state.warnings.append
+    state.show_hint = state.warnings.append
     game.state = state
     return state
 

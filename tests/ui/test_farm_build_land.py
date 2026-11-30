@@ -32,6 +32,7 @@ def _state(money=1_000, plots=()):
                             contract_acquisition=None, screen=pygame.Surface((1920, 1080)),
                             left_side_mode="map", right_side_mode="map", events=[])
     state.show_warning = state.warnings.append
+    state.show_hint = state.warnings.append
     state.log_event = lambda category, text: state.events.append((category, text))
     game.state = state
     return state
@@ -198,18 +199,25 @@ def test_the_red_close_button_at_the_bars_end_closes_the_mode():
     assert state.farm_build is None
 
 
-@pytest.mark.parametrize("choose_land, heading", [(True, "Choosing Land"), (False, "Building on Your Farm")])
-def test_the_mode_opens_with_its_explanation_in_a_box_that_waits_for_ok(choose_land, heading):
-    from src.ui.helper_modules.info_window import InfoWindow
+@pytest.mark.parametrize("choose_land, key", [(True, "land"), (False, "build_mode")])
+def test_the_mode_opens_with_its_how_to_sheet_only_the_first_time(choose_land, key):
+    from src.ui.helper_modules.how_to_sheet import HOW_TOS, HowToSheet
     state = _state()
-    state.font = state.game.font
+    state.game.depot.stats = SimpleNamespace(minigame_tips_seen=[])
     state.info_window = None
     farm_build_mode.open_build_mode(state, choose_land=choose_land)
-    box = state.info_window
-    assert isinstance(box, InfoWindow) and box.options == ["OK"] and heading in box.message
-    assert state.warnings == []                          # nothing fading away instead
+    sheet = state.info_window
+    assert isinstance(sheet, HowToSheet) and sheet.key == key and HOW_TOS[key].tip in state.game.depot.stats.minigame_tips_seen
+    assert state.time_level == 1                         # the game waits behind it
+    assert state.warnings == []
     # While it is up, the mode takes nothing (event_handler only routes to the mode without an info window)
     assert isinstance(state.farm_build, FarmBuildMode)
+    sheet.close()
+    assert state.info_window is None and state.time_level == 3
+    farm_build_mode.close_build_mode(state)
+    assert state.warnings == []                          # closed without a word
+    farm_build_mode.open_build_mode(state, choose_land=choose_land)
+    assert state.info_window is None                     # seen: not again
 
 
 def test_a_click_off_the_land_does_nothing_and_says_nothing():

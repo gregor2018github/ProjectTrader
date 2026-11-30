@@ -131,16 +131,16 @@ def take_bird(game_state: 'GameState', what: str, act: Callable[[], Any],
     def carry_out(key: Any) -> None:
         outcome = act()
         if not outcome:
-            game_state.show_warning(outcome.message)
+            game_state.show_hint(outcome.message)
             return
         bird_id = int(outcome.amount)
         if key is None:
             depot.carry_bird(bird_id)
-            game_state.show_warning(f"You carry the {what} in your hands. Let it out in one of your pens "
+            game_state.show_hint(f"You carry the {what} in your hands. Let it out in one of your pens "
                                     f"before it goes thirsty.")
         else:
             depot.store_bird(bird_id, key)
-            game_state.show_warning(f"The {what} is put away in {storage_name(game, key)}. Carry it out "
+            game_state.show_hint(f"The {what} is put away in {storage_name(game, key)}. Carry it out "
                                     f"from there and let it out in a pen before it goes thirsty.")
         game.farm_map.sync(game_state.date)
         if on_done is not None:
@@ -151,7 +151,7 @@ def take_bird(game_state: 'GameState', what: str, act: Callable[[], Any],
         return
     key = depot.storage_for_bird()
     if key is None:
-        game_state.show_warning(f"Your hands are full, and there is no free slot in your storages for a {what}.")
+        game_state.show_hint(f"Your hands are full, and there is no free slot in your storages for a {what}.")
         return
     name = storage_name(game, key)
 

@@ -333,15 +333,17 @@ def _draw_words(page: pygame.Surface, font: pygame.font.Font, words: str, x: int
     cx = x
     red = False
     for word in words.split():
-        opens = word.startswith("*")
-        red = red or opens
         bare = word.replace("*", "")
         if cx > x and cx + font.size(bare)[0] > x + width:
             cx, y = x, y + _LINE_H
-        page.blit(font.render(bare, True, RUBRIC if red else INK), (cx, y))
-        cx += font.size(bare)[0] + space
-        if word.rstrip(".,:;!?").endswith("*"):
-            red = False
+        # Each star switches the ink, wherever it is in the word: "(*I*)," has only its I in red
+        for index, piece in enumerate(word.split("*")):
+            if index:
+                red = not red
+            if piece:
+                page.blit(font.render(piece, True, RUBRIC if red else INK), (cx, y))
+                cx += font.size(piece)[0]
+        cx += space
 
 
 def draw_button(canvas: pygame.Surface, rect: pygame.Rect, label: str, font: pygame.font.Font, hovered: bool) -> None:

@@ -48,7 +48,7 @@ BIN_STEP = 10
 
 
 def _say(game_state: 'GameState', outcome) -> bool:
-    game_state.show_warning(outcome.message)
+    game_state.show_hint(outcome.message)
     return bool(outcome)
 
 
@@ -161,14 +161,14 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
         _say(game_state, farm.demolish(structure.id, owner))
     elif option == COLLECT_OPTION:
         if region is None:
-            game_state.show_warning("This stands in no pen.")
+            game_state.show_hint("This stands in no pen.")
             return
         eggs_before = owner.holds("Eggs")
         if _say(game_state, farm.collect_eggs(region, owner)) and owner.holds("Eggs") > eggs_before:
             on_goods_received(game_state, {"Eggs": owner.holds("Eggs") - eggs_before})
     elif option == PEN_OPTION:
         if region is None:
-            game_state.show_warning("This coop stands in no pen.")
+            game_state.show_hint("This coop stands in no pen.")
             return
         game_state.info_window = InfoWindow(game_state.screen, pen_report(game, region, now), ["OK"],
                                             game_state.font, game)
@@ -181,7 +181,7 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
         _say(game_state, farm.dismiss_herder())
     elif option in (HERDER_SELLS_OPTION, HERDER_KEEPS_OPTION) and farm.herder is not None:
         farm.herder.sells_eggs = option == HERDER_SELLS_OPTION
-        game_state.show_warning("Your herder will take the eggs to market." if farm.herder.sells_eggs
+        game_state.show_hint("Your herder will take the eggs to market." if farm.herder.sells_eggs
                                 else "Your herder will leave the eggs in your basket.")
     elif option in (POUR_OPTION, FETCH_OPTION):
         from .water_bucket import BARREL, TROUGH as TROUGH_TARGET, WELL, use_on
@@ -189,21 +189,21 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
                   else WELL)
         bucket = game.player.bucket
         if option == POUR_OPTION and bucket.empty:
-            game_state.show_warning("Your bucket is empty. Fill it at a well.")
+            game_state.show_hint("Your bucket is empty. Fill it at a well.")
         elif option == FETCH_OPTION and bucket.full:
-            game_state.show_warning("Your bucket is full.")
+            game_state.show_hint("Your bucket is full.")
         elif option == POUR_OPTION and target == BARREL and farm.barrel_room(structure.id) <= 1e-6:
-            game_state.show_warning("The barrel is full to the brim.")
+            game_state.show_hint("The barrel is full to the brim.")
         elif option == FETCH_OPTION and target == BARREL and not bucket.empty:
             # Topping the bucket up from the barrel, not pouring it in
             drawn = farm.draw_water(structure.id, bucket.room)
             if drawn:
                 bucket.fill("water", drawn.amount)
-            game_state.show_warning(drawn.message)
+            game_state.show_hint(drawn.message)
         else:
             message = use_on(game_state, house, target)
             if message:
-                game_state.show_warning(message)
+                game_state.show_hint(message)
     elif option.startswith(FILL_PREFIX):
         _say(game_state, farm.fill_food(structure.id, option[len(FILL_PREFIX):], owner))
     elif option == TIP_OPTION:
@@ -236,7 +236,7 @@ def do_farmer_option(game_state: 'GameState', option: str) -> bool:
         sex = HEN if option.startswith(BUY_HEN_OPTION) else ROOSTER
         price = farm.bird_price(sex)
         if owner.money + 1e-9 < price:
-            game_state.show_warning(f"A {sex} costs {price:.0f} coins; you have {owner.money:.0f}.")
+            game_state.show_hint(f"A {sex} costs {price:.0f} coins; you have {owner.money:.0f}.")
             return True
         take_bird(game_state, sex, lambda: farm.buy_bird(sex, owner, game_state.date, limit_crate=False),
                   on_done=lambda _: on_money_spent(game_state, price))
@@ -246,7 +246,7 @@ def do_farmer_option(game_state: 'GameState', option: str) -> bool:
         for bird_id in _in_hands(game):
             if farm.sell_bird(bird_id, owner, now):
                 game.depot.remove_bird(bird_id)
-        game_state.show_warning(f"The farmer gave you {owner.money - money:.1f} coins for the chickens "
+        game_state.show_hint(f"The farmer gave you {owner.money - money:.1f} coins for the chickens "
                                 f"in your hands.")
         on_money_received(game_state, owner.money - money)
         return True
@@ -264,7 +264,7 @@ def release_where_standing(game_state: 'GameState') -> None:
     tile = game.farm_map.tile_of(*feet)
     carried = _in_hands(game)
     if not carried:
-        game_state.show_warning("You carry no chickens in your hands.")
+        game_state.show_hint("You carry no chickens in your hands.")
         return
     if _say(game_state, game.farm.release(tile, game_state.date, carried)):
         for bird_id in carried:

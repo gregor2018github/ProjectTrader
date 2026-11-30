@@ -53,6 +53,7 @@ def _state(wheat=5, bucket=None):
                             menu_fade_window=None, menu_fade_timer=0, menu_fade_duration=0.2,
                             font=pygame.font.SysFont("arial", 20), warnings=warnings, date=None)
     state.show_warning = warnings.append
+    state.show_hint = warnings.append
     game = SimpleNamespace(troughs=Troughs([trough.name]), depot=FakeDepot(wheat),
                            flock=SimpleNamespace(hens=[object()] * 5), sounds={},
                            player=SimpleNamespace(bucket=bucket if bucket is not None else _full_bucket()))

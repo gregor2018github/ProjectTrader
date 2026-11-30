@@ -1139,6 +1139,7 @@ class Game:
                     )
                 )
 
+                self.state.map_view_rect = None             # set again by the map, if it is drawn
                 def render_module(mode, rect):
                     if mode == 'map':
                         draw_map_view(self.screen, self.game_map, rect, self.state)
@@ -1268,6 +1269,14 @@ class Game:
                     self.state.warning.draw()
                     if self.state.warning.timer <= 0:
                         self.state.warning = None
+                # The quiet line at the bottom of the map (ui/map_hint.py)
+                if self.state.hint is not None:
+                    self.state.hint.update(delta_time)
+                    if self.state.hint.done:
+                        self.state.hint = None
+                    elif not (self.state.minigame or self.state.contract_acquisition or self.state.info_window
+                              or self.state.dialogue):
+                        self.state.hint.draw(self.screen, self._hint_area(), self.small_font)
                 # Draw message only if no warning is active
                 if self.state.message and not self.state.warning:
                     self._draw_message(self.state.message)
@@ -1386,6 +1395,13 @@ class Game:
         self.screen.blit(bg, (x, y))
         pygame.draw.rect(self.screen, (180, 150, 100, 180), pygame.Rect(x, y, w, h), 1)
         self.screen.blit(text_surf, (x + pad_x, y + pad_y))
+
+    def _hint_area(self) -> pygame.Rect:
+        """Where the quiet hint goes: over the map's bottom while it is shown, else the content area's."""
+        if self.state.map_view_rect is not None:
+            return self.state.map_view_rect
+        top, bottom = 60, 60                      # the top and bottom bars
+        return pygame.Rect(0, top, SCREEN_WIDTH, SCREEN_HEIGHT - top - bottom)
 
     def _draw_message(self, message):
         # Draw message in center of screen

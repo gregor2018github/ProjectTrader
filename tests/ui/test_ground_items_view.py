@@ -29,6 +29,7 @@ def state(monkeypatch):
     st = SimpleNamespace(game=SimpleNamespace(game_map=game_map, depot=depot), date=START_DATE, warnings=[],
                          received=received)
     st.show_warning = st.warnings.append
+    st.show_hint = st.warnings.append
     return st
 
 

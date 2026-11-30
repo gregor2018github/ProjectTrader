@@ -39,8 +39,8 @@ if TYPE_CHECKING:
 TOOL = "felling_axe"
 TOOL_NAME = "Felling Axe"
 TOOL_PICTURE = "tool_felling_axe.png"
-#: Remembered in ``Statistics.minigame_tips_seen`` once the axe's help has been shown
-TIP_SEEN = "felling_axe_help"
+#: Remembered in ``Statistics.minigame_tips_seen`` once the axe's how-to sheet has been shown
+TIP_SEEN = "felling_axe_howto"
 #: How near the player's feet must be to a trunk to chop it, in tiles
 REACH_TILES = 2.5
 #: How far in front of the trunk's foot the player stands, in world pixels, so they are drawn in front of it
@@ -68,10 +68,6 @@ TEXT = (250, 240, 215)
 TEXT_SHADOW = (30, 20, 12)
 TEXT_RED = (240, 150, 130)
 
-HELP = ("**Felling Axe**\n"
-        "Click a tree on land you own and hold the left button to chop it down.\n"
-        "A felled tree leaves Wood on the ground: click it and pick it up.\n"
-        "Escape or a right-click puts the axe away.")
 
 MESSAGES = {
     "not_own": "This tree is not on your land: you may only fell trees on land you own.",
@@ -85,14 +81,8 @@ def take_in_hand(game_state: 'GameState') -> None:
         put_away(game_state)
         return
     game_state.tool = TOOL
-    stats = getattr(getattr(game_state.game, "depot", None), "stats", None)
-    seen = getattr(stats, "minigame_tips_seen", None)
-    if seen is not None and TIP_SEEN not in seen:
-        seen.append(TIP_SEEN)
-        from .info_window import InfoWindow
-        game_state.info_window = InfoWindow(game_state.screen, HELP, ["OK"], game_state.font, game_state.game)
-    else:
-        game_state.show_warning("Felling axe in hand: click a tree on your land and hold the button to chop.")
+    from .how_to_sheet import FELLING_AXE, show_once
+    show_once(game_state, FELLING_AXE)          # the first time, how it works
 
 
 def put_away(game_state: 'GameState') -> None:
@@ -241,7 +231,6 @@ class FellingAxe:
             return False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             put_away(game_state)
-            game_state.show_warning("You put the felling axe away.")
             return True
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self.holding = False
@@ -255,7 +244,6 @@ class FellingAxe:
             return False
         if event.button == 3:
             put_away(game_state)
-            game_state.show_warning("You put the felling axe away.")
             return True
         # Something to click on in front of the tree (wood lying there, a chicken) takes the click as ever
         from .figurine_click_menu import get_hovered_map_object
@@ -268,7 +256,7 @@ class FellingAxe:
             return True
         why = self.why_not(game_state.game, tree)
         if why:
-            game_state.show_warning(why)
+            game_state.show_hint(why)
             return True
         self.start(tree)
         return True

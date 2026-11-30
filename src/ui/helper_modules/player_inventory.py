@@ -58,6 +58,8 @@ TOOL_INFO = {
                         "then click a well to fill it and a trough, a barrel or the ground to pour it",
                         water_bucket),
 }
+#: Each tool's how-to sheet (how_to_sheet.py)
+HOW_TO_OF = {building_hammer.TOOL: "building_hammer", felling_axe.TOOL: "felling_axe", water_bucket.TOOL: "bucket"}
 HAND_INFO = ("Bare Hand", "cursor_1.png", "", _BareHand)
 #: The frame of the tool in hand
 IN_HAND = (205, 160, 50)
@@ -172,9 +174,10 @@ class PlayerInventory(InventoryWindow):
             if slot["good"] is None:
                 return "No tools"
             name, _, use = TOOL_INFO.get(slot["good"], (slot["good"], None, "", None))[:3]
+            how_to = "  ·  right-click: how to use it" if slot["good"] in HOW_TO_OF else ""
             if getattr(self.game_state, "tool", None) == slot["good"]:
-                return f"{name}  ·  in hand: click to put it away"
-            return f"{name}  ·  click to take it in hand, {use}"
+                return f"{name}  ·  in hand: click to put it away{how_to}"
+            return f"{name}  ·  click to take it in hand, {use}{how_to}"
         if slot["good"] is None:
             return "Free hand  ·  fill it at a warehouse you own"
         if slot.get("bird") is not None:
@@ -187,7 +190,8 @@ class PlayerInventory(InventoryWindow):
             return
         heading = self.body_font.render(section.label, True, DARK_BROWN)
         surf.blit(heading, (SIDE_PAD, section.heading_y))
-        hint = self.small_font.render("Click a tool to take it in hand", True, DARK_GRAY)
+        hint = self.small_font.render("Click a tool to take it in hand, right-click: how to use it", True,
+                                      DARK_GRAY)
         surf.blit(hint, hint.get_rect(right=self.panel_rect.width - SIDE_PAD, top=section.heading_y + 3))
         in_hand = self._in_hand()
         for (box, _), slot in zip(section.slot_rects, slots):
@@ -238,7 +242,6 @@ class PlayerInventory(InventoryWindow):
                 held = getattr(self.game_state, "tool", None)
                 if held in TOOL_INFO:
                     _BareHand.take_in_hand(self.game_state)
-                    self.game_state.show_warning(f"You put the {TOOL_INFO[held][0].lower()} away.")
                 return True
             info = TOOL_INFO.get(tool)
             if info is None:
@@ -247,7 +250,6 @@ class PlayerInventory(InventoryWindow):
             held = getattr(self.game_state, "tool", None)
             if held == tool:
                 module.put_away(self.game_state)
-                self.game_state.show_warning(f"You put the {name.lower()} away.")
                 return True
             if held in TOOL_INFO:
                 TOOL_INFO[held][3].put_away(self.game_state)     # one tool in hand at a time
@@ -261,8 +263,21 @@ class PlayerInventory(InventoryWindow):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_i:
             if self._shown:
                 self._close()
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+            self.open_how_to_at(event.pos)
         else:
             super().handle_event(event)
+
+    def open_how_to_at(self, pos: Tuple[int, int]) -> bool:
+        """A right-click on a tool opens its how-to sheet over the inventory, which comes back when it closes."""
+        section = self.sections.get(TOOLS)
+        index = section.slot_at(pos) if section is not None else None
+        tools = self._tools()
+        if index is None or index >= len(tools) or tools[index] not in HOW_TO_OF:
+            return False
+        from .how_to_sheet import open_how_to
+        game_state = self.game_state
+        return open_how_to(game_state, HOW_TO_OF[tools[index]], then=lambda: open_player_inventory(game_state))
 
     def draw(self, alpha_scale: float = 1.0) -> None:
         self._shown = True

@@ -81,6 +81,7 @@ def _setup(depot, feet=(3 * TILE, 5 * TILE + 8)):
     state = SimpleNamespace(game=game, date=START_DATE, tool=TOOL, farm_build=None, info_window=None,
                             is_map_visible=True, warnings=[], screen=pygame.Surface((1920, 1080)), font=game.font)
     state.show_warning = state.warnings.append
+    state.show_hint = state.warnings.append
     game.state = state
     game_map = SimpleNamespace(camera=SimpleNamespace(zoom=1.0, x=0, y=0, apply=lambda x, y: (x, y)),
                                tmx_map=SimpleNamespace(tile_size=TILE, is_standable=lambda x, y: True),
@@ -168,11 +169,13 @@ def test_taken_in_hand_the_first_time_it_explains_itself_once(depot):
     take_in_hand(state)
     assert state.tool == TOOL and state.info_window is not None
     assert TIP_SEEN in depot.stats.minigame_tips_seen
+    from src.ui.helper_modules.how_to_sheet import HowToSheet
+    assert isinstance(state.info_window, HowToSheet) and state.info_window.key == "building_hammer"
     state.info_window = None
-    take_in_hand(state)                                        # in hand already: put away
-    assert state.tool is None
-    take_in_hand(state)
-    assert state.tool == TOOL and state.info_window is None and state.warnings
+    take_in_hand(state)                                        # in hand already: put away, nothing said
+    assert state.tool is None and state.warnings == []
+    take_in_hand(state)                                        # the sheet only the first time, and no word
+    assert state.tool == TOOL and state.info_window is None and state.warnings == []
 
 
 def test_the_pointer_is_the_hammer_only_over_the_map_and_its_face_is_the_hotspot(depot, monkeypatch):

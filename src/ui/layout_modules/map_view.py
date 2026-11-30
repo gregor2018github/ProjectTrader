@@ -65,6 +65,7 @@ def draw_map_view(
     
     # Draw the actual map content area (slightly inset)
     map_content_rect = view_rect.inflate(-10, -10)
+    game_state.map_view_rect = map_content_rect     # for the quiet hint along its bottom (ui/map_hint.py)
     pygame.draw.rect(screen, BLACK, map_content_rect)
     
     # Set up clipping rectangle to prevent drawing outside the view

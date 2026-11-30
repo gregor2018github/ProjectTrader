@@ -40,8 +40,8 @@ if TYPE_CHECKING:
 TOOL = "building_hammer"
 TOOL_NAME = "Building Hammer"
 TOOL_PICTURE = "tool_building_hammer.png"
-#: Remembered in ``Statistics.minigame_tips_seen`` once the hammer's help has been shown
-TIP_SEEN = "building_hammer_help"
+#: Remembered in ``Statistics.minigame_tips_seen`` once the hammer's how-to sheet has been shown
+TIP_SEEN = "building_hammer_howto"
 #: Real seconds of holding the button for an hour of a plan's work (a fence's 2 hours: a second)
 HAMMER_SECONDS_PER_HOUR = 0.5
 #: How near the player must stand to a plan to work on it, in tiles from its edge
@@ -64,11 +64,6 @@ BAR_LINE = (250, 230, 170)
 TEXT = (250, 240, 215)
 TEXT_SHADOW = (30, 20, 12)
 
-HELP = ("**Building Hammer**\n"
-        "Plan buildings in the build mode, then stand next to a plan and hold the left button on it.\n"
-        "Its coin is paid from your purse at the first blow; its Wood and Stone must be in your hands.\n"
-        "Escape or a right-click puts the hammer away.")
-
 
 def has_tool(game, tool: str = TOOL) -> bool:
     player = getattr(game, "player", None)
@@ -81,15 +76,9 @@ def take_in_hand(game_state: 'GameState', tool: str = TOOL) -> None:
         put_away(game_state)
         return
     game_state.tool = tool
-    # The first time, how it works, in a box that waits for OK (remembered with the minigames' tips)
-    stats = getattr(getattr(game_state.game, "depot", None), "stats", None)
-    seen = getattr(stats, "minigame_tips_seen", None)
-    if seen is not None and TIP_SEEN not in seen:
-        seen.append(TIP_SEEN)
-        from .info_window import InfoWindow
-        game_state.info_window = InfoWindow(game_state.screen, HELP, ["OK"], game_state.font, game_state.game)
-    else:
-        game_state.show_warning("Building hammer in hand: hold the left button on a plan next to you.")
+    if tool == TOOL:                         # the first time, how it works (how_to_sheet.py)
+        from .how_to_sheet import BUILDING_HAMMER, show_once
+        show_once(game_state, BUILDING_HAMMER)
 
 
 def put_away(game_state: 'GameState') -> None:
@@ -250,7 +239,6 @@ class BuildingHammer:
             return False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             put_away(game_state)
-            game_state.show_warning("You put the building hammer away.")
             return True
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self.holding = False                       # the swing in hand is finished, then the work stops
@@ -264,7 +252,6 @@ class BuildingHammer:
             return False                       # off the map: the bars and sidebar work as ever
         if event.button == 3:
             put_away(game_state)
-            game_state.show_warning("You put the building hammer away.")
             return True
         game = game_state.game
         farm = getattr(game, "farm", None)
@@ -275,13 +262,13 @@ class BuildingHammer:
             return False                       # nothing planned there: a click on the map as ever
         name = farm.config.structure(plan.kind).name
         if not self.near_enough(game, plan):
-            game_state.show_warning(f"Step up to the {name} to build it.")
+            game_state.show_hint(f"Step up to the {name} to build it.")
             return True
         why = farm.why_not_hammer(plan.id, HandsOwner(game))
         if not why and self.in_the_way(game, plan):
             why = f"Step out of the way first: you stand where the {name} goes."
         if why:
-            game_state.show_warning(why)
+            game_state.show_hint(why)
             return True
         self.start(game, plan)
         return True
@@ -306,7 +293,7 @@ class BuildingHammer:
             self.holding = False
         if not self.work.stepping and (not self.near_enough(game, plan) or self.in_the_way(game, plan)):
             name = farm.config.structure(plan.kind).name
-            game_state.show_warning(f"Step out of the way of the {name} to build it." if self.near_enough(game, plan)
+            game_state.show_hint(f"Step out of the way of the {name} to build it." if self.near_enough(game, plan)
                                     else f"You stepped away from the {name}.")
             self.stop()
             return
@@ -329,7 +316,7 @@ class BuildingHammer:
             from ..transaction_feedback import on_money_spent
             on_money_spent(game_state, money - game.depot.money)
         if not outcome.ok or outcome.message:
-            game_state.show_warning(outcome.message)
+            game_state.show_hint(outcome.message)
             self.stop()
             self.work.face(self._game_map.map_player)
         farm_map = getattr(game, "farm_map", None)

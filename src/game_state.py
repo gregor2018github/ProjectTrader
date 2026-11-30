@@ -143,6 +143,10 @@ class GameState:
         self.tool: Optional[str] = None
         self.dialogue: Optional[Any] = None  # A story dialogue with a portrait (ui/helper_modules/dialogue.py), e.g. the intro's
         self.warning: Optional[WarningMessage] = None      # For warning messages
+        #: A quiet line at the bottom of the map (ui/map_hint.py), for the small answers of working on the map
+        self.hint: Optional[Any] = None
+        #: Where the map was drawn this frame (draw_map_view), for the hint; None while it is hidden
+        self.map_view_rect: Optional[pygame.Rect] = None
         self.cursor_visible: bool = True
         self.cursor_timer: int = 0
         self.cursor_blink_rate: int = 30
@@ -351,6 +355,17 @@ class GameState:
         if self.screen and self.font:
             self.warning = WarningMessage(self.screen, text, self.font, self.game)
         
+    def show_hint(self, text: str) -> None:
+        """Say something quietly at the bottom of the map (ui/map_hint.py): what a click on the map did, or
+        why it could not, without dimming the screen or standing in the way. Nothing for an empty text."""
+        if not text:
+            return
+        from .ui.map_hint import MapHint
+        if self.hint is not None and self.hint.text == text and not self.hint.done:
+            self.hint.renew()
+        else:
+            self.hint = MapHint(text)
+
     def update(self) -> TimeChanges:
         """Update game state timers and check for time interval changes.
         
