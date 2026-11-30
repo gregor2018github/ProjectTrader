@@ -559,7 +559,7 @@ class PlanPicture(Picture):
         owned_land(surf, land)
         tree_foot = (w - 56, h - 26)
         tree(surf, tree_foot, 110)
-        bar_buttons(surf, self.small, ("Fence", "Trough", "Coop", "Well"), 2 if t >= 0.6 or not self.choose else 0)
+        bar_buttons(surf, self.small, ("Land", "Fences", "Coops", "Water"), 2 if t >= 0.6 or not self.choose else 0)
         size = (78, 58)
         path = ((0.6, (w - 60, h - 50)), (1.8, (w - 60, h - 50)), (3.0, (110, h - 62)), (4.6, (110, h - 62)))
         cx, cy = glide(path, t)
@@ -581,36 +581,58 @@ class PlanPicture(Picture):
 
 
 class ChooseToolPicture(Picture):
-    """The build mode's bar: a tool chosen by a click on it or by its number key."""
+    """The build mode's categories: one chosen by a click on its tile opens its drawer of cards; its number
+    key pressed again goes on to the next card."""
     length = 6.0
-    LABELS = ("1 Land", "2 Fence", "3 Gate", "4 Coop", "5 Trough")
+    LABELS = ("1 Land", "2 Fences", "3 Coops", "4 Water")
+    DRAWERS = {2: ("coop_small", "coop_medium", "coop_large"), 1: ("fence", "gate")}
+    NAMES = {"coop_small": "Small", "coop_medium": "Medium", "coop_large": "Large", "fence": "Fence",
+             "gate": "Gate"}
+    # Each step: the category chosen, the card chosen in it, and how it was chosen
+    STEPS = ((2, 0, "click"), (2, 1, "key"), (2, 2, "key"), (1, 0, "click"))
 
     def draw(self, surf, t):
+        from .farm_build_menu import picture_of
         w, h = surf.get_size()
         surf.blit(grass((w, h)), (0, 0))
         owned_land(surf, pygame.Rect(8, 44, w - 16, h - 52))
-        step = int(t // 1.5) % 4
-        chosen = (1, 3, 4, 0)[step]
-        rects = bar_buttons(surf, self.small, self.LABELS, chosen)
-        by_key = step % 2 == 1
-        if by_key:
-            key = pygame.Rect(0, 0, 44, 40)
-            key.center = (w // 2, h // 2 + 14)
-            pressed = (t % 1.5) < 0.35
+        step = int(t // 1.5) % len(self.STEPS)
+        local = t % 1.5
+        category, card, how = self.STEPS[step]
+        tiles = bar_buttons(surf, self.small, self.LABELS, category)
+        tools = self.DRAWERS[category]
+        drawer = pygame.Rect(tiles[category].left - 4, tiles[category].bottom + 6, 0, 62)
+        card_w = 76
+        drawer.width = len(tools) * (card_w + 4) + 4
+        drawer.right = min(drawer.right, w - 6)
+        pygame.draw.rect(surf, (234, 218, 178), drawer, border_radius=5)
+        pygame.draw.rect(surf, BRASS, drawer, 2, border_radius=5)
+        cards = []
+        for index, tool in enumerate(tools):
+            rect = pygame.Rect(drawer.left + 4 + index * (card_w + 4), drawer.top + 4, card_w, drawer.height - 8)
+            chosen = index == card
+            pygame.draw.rect(surf, (255, 236, 176) if chosen else (244, 232, 200), rect, border_radius=4)
+            pygame.draw.rect(surf, BRASS if chosen else (196, 176, 136), rect, 2 if chosen else 1, border_radius=4)
+            picture = picture_of(tool, (40, 28))
+            if picture is not None:
+                surf.blit(picture, picture.get_rect(center=(rect.centerx, rect.top + 19)))
+            label = self.small.render(self.NAMES[tool], True, INK)
+            surf.blit(label, label.get_rect(midbottom=(rect.centerx, rect.bottom - 2)))
+            cards.append(rect)
+        if how == "key":
+            key = pygame.Rect(0, 0, 40, 36)
+            key.center = (w // 2, h - 38)
+            pressed = local < 0.35
+            face = key.move(0, 2 if pressed else 0)
             pygame.draw.rect(surf, INK, key.move(0, 3), border_radius=6)
-            pygame.draw.rect(surf, (236, 222, 186) if not pressed else BRASS_LIGHT, key.move(0, 2 if pressed else 0),
-                             border_radius=6)
-            pygame.draw.rect(surf, INK, key.move(0, 2 if pressed else 0), 2, border_radius=6)
-            digit = self.big.render(self.LABELS[chosen][0], True, INK)
-            surf.blit(digit, digit.get_rect(center=key.move(0, 2 if pressed else 0).center))
-            note(surf, self.small, "or press its key", (w // 2, key.bottom + 18))
+            pygame.draw.rect(surf, BRASS_LIGHT if pressed else (236, 222, 186), face, border_radius=6)
+            pygame.draw.rect(surf, INK, face, 2, border_radius=6)
+            digit = self.big.render(str(category + 1), True, INK)
+            surf.blit(digit, digit.get_rect(center=face.center))
+            note(surf, self.small, "again: the next", (w // 2, key.bottom + 14))
         else:
-            target = rects[chosen].center
-            local = t % 1.5
-            at = lerp((w // 2, h - 30), target, local / 0.5)
+            at = lerp((w // 2, h - 20), tiles[category].center, local / 0.5)
             pointer(surf, "hand", at, pressed=0.5 <= local < 0.8)
-        names = ("Fence", "Coop", "Trough", "Land")
-        verdict(surf, self.big, names[step], True, (w // 2, h - 22))
 
 
 class MaterialsPicture(Picture):

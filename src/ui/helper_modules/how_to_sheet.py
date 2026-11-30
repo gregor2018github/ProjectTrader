@@ -80,8 +80,8 @@ HOW_TOS: Dict[str, HowTo] = {
         )),
     BUILD_MODE: HowTo(
         "Building on Your Farm", "Start building", "build_mode_howto", (
-            ("Choose", "Choose what to build on the bar above the map, or press its *number key*.",
-             pictures.ChooseToolPicture),
+            ("Choose", "Pick a *kind* on the bar, then what to build. Its *number key* works too, again "
+                       "for the next.", pictures.ChooseToolPicture),
             ("Place a plan", "Click on your land: *green* means it fits, *red* that it does not. A plan costs "
                              "nothing.", pictures.PlanPicture),
             ("Raise it", "Take the *building hammer* from your inventory (*I*), carry its goods and *hold* "

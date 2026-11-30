@@ -3,8 +3,11 @@
 Opened from the sidebar's Build pictogram or a site chosen in the town hall's
 land office (``choose_land``, land_office.py), or a farm building's "Build on
 Your Farm" (``open_build_mode``), it
-lays a toolbar over the top of the Explore map and shows, under the pointer,
-what the chosen tool would do there:
+lays a menu over the top of the Explore map (``farm_build_menu.py``: the tools in
+five categories, Land, Fences, Coops, Water & Feed and Take Down, the chosen
+one's drawer of cards with their pictures and costs, the purse and hands) and
+shows, under the pointer, what the chosen tool would do there, saying it in a
+tag beside the pointer:
 
 - **Land**: the plots of every site of land, the player's outlined, those
   for sale tinted green with their price. From the sidebar a click chooses a
@@ -23,8 +26,9 @@ and carrying its Wood and Stone to it.
 
 Every pen laid out is outlined, gold when it is a pen and red with the gap
 marked when it is not (a gap, or no gate), and why is written on the bar.
-Keys: 1 to 0 choose a tool, Enter buys the chosen plots, Escape, a
-right-click or the red Close button at the bar's right end closes it.
+Keys: 1 to 5 choose a category, the same key again or Tab the next tool in
+it, Enter buys the chosen plots, Escape, a right-click or the red Close
+button at the bar's right end closes it.
 Dragging the map pans its own camera (``GameMap.camera_focus``), but never so
 far that the land leaves the view: at least ``LAND_IN_VIEW_TILES`` of it stay
 on screen (``keep_in_view``, also after a zoom); the sidebar's mode starts it
@@ -40,39 +44,25 @@ import pygame
 from ...sim.farm.config import EDGE_KINDS
 from ...sim.farm.land import Plot
 from ...sim.farm.layout import Edge
+from .farm_build_menu import (
+    BAR_HEIGHT, BUY, CATEGORIES, CLEAR, CLOSE, CLOSE_FILL, CLOSE_HOVER, DEMOLISH, HOW_TO, PLOT,
+    BuildMenu, Category, category_of, draw_tag,
+)
 from .land_deed import describe_plots, needs_deed, open_land_deed
 
 if TYPE_CHECKING:
     from ...game_state import GameState
 
-PLOT = "plot"
-DEMOLISH = "demolish"
-#: (tool, label) in the toolbar's order; keys 1 to 0
-TOOLS: Tuple[Tuple[str, str], ...] = (
-    (PLOT, "Land"), ("fence", "Fence"), ("gate", "Gate"), ("coop_small", "Small Coop"),
-    ("coop_medium", "Medium Coop"), ("coop_large", "Large Coop"), ("trough", "Trough"),
-    ("water_barrel", "Barrel"), ("well", "Well"), (DEMOLISH, "Take Down"),
-)
-BAR_HEIGHT = 58
-BUTTON_GAP = 4
 #: How far, in screen px, a press must move to pan the map rather than click
 DRAG_PX = 6
-BUY = "buy"
-CLEAR = "clear"
-CLOSE = "close"
-HOW_TO = "how_to"
 #: How much of the land, in tiles each way, must stay in view while the map is panned
 LAND_IN_VIEW_TILES = 4
-#: The Close button at the right end of the tool row
-CLOSE_WIDTH = 92
-CLOSE_FILL = (170, 40, 32)
-CLOSE_HOVER = (205, 55, 42)
-#: The "How to" button left of it, opening the mode's how-to sheet again
-HOW_TO_WIDTH = 86
 #: How near an edge the pointer must be, in tiles, for Take Down to pick the fence rather than a building
 EDGE_PICK_TILES = 0.25
 #: The player's feet box (width, height) in world px, kept clear of what is built (as MapPlayer moves)
 PLAYER_FEET = (20, 14)
+#: The keys choosing a category, in the menu's order; pressed again (or Tab), the next in it
+CATEGORY_KEYS = (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
 
 OK_FILL = (90, 200, 90, 70)
 BAD_FILL = (220, 70, 60, 80)
@@ -82,12 +72,6 @@ CHOSEN_FILL = (235, 180, 60, 110)
 CHOSEN_LINE = (250, 205, 90)
 PEN_LINE = (230, 190, 70)
 GAP_LINE = (230, 70, 60)
-BAR_BG = (40, 30, 20, 215)
-BAR_TEXT = (240, 225, 190)
-BUTTON_ON = (150, 110, 60)
-BUTTON_OFF = (80, 60, 40)
-BUTTON_DIM = (70, 62, 55)
-BUY_ON = (70, 120, 50)
 
 
 def open_build_mode(game_state: 'GameState', choose_land: bool = False, site: Optional[str] = None) -> None:
@@ -155,14 +139,48 @@ class FarmBuildMode:
         #: The plots chosen to buy, in the order chosen
         self.chosen: List[Plot] = []
         self._view: Optional[pygame.Rect] = None
-        self._buttons: List[Tuple[pygame.Rect, str]] = []
-        self._actions: List[Tuple[pygame.Rect, str]] = []
+        #: The menu over the map (farm_build_menu.py), and the tool each category had chosen last
+        self.menu = BuildMenu()
+        self._last_in = {}
+        #: Whether what a click on the map would do can be done (the tag's colour)
+        self._message_ok = True
+        self._tag_shown = False
         self._game_map = None
         #: Where the left button went down on the map, and whether it has been dragged since
         self._press: Optional[Tuple[int, int]] = None
         self._dragging = False
         self._hovered_chosen = False
         self._game = None
+
+    @property
+    def _buttons(self) -> List[Tuple[pygame.Rect, str]]:
+        return self.menu.buttons
+
+    @property
+    def _actions(self) -> List[Tuple[pygame.Rect, str]]:
+        return self.menu.actions
+
+    def remembered(self, category: Category) -> str:
+        """The tool a category had chosen last (its first, before any)."""
+        return self._last_in.get(category.key, category.tools[0])
+
+    def pick_tool(self, tool: str) -> None:
+        """Choose a tool, and remember it for its category."""
+        self.tool = tool
+        self._last_in[category_of(tool).key] = tool
+
+    def next_in_category(self) -> None:
+        """The next tool of the category in hand, round again after its last."""
+        tools = category_of(self.tool).tools
+        self.pick_tool(tools[(tools.index(self.tool) + 1) % len(tools)])
+
+    def press_category(self, index: int) -> None:
+        """A category's key: choose it, or if it is chosen already, the next in it."""
+        category = CATEGORIES[index]
+        if category_of(self.tool) is category:
+            self.next_in_category()
+        else:
+            self.pick_tool(self.remembered(category))
 
     @property
     def how_to_key(self) -> str:
@@ -265,10 +283,11 @@ class FarmBuildMode:
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and self.choose_land:
                 self.buy_chosen(game_state)
                 return True
-            keys = [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5, pygame.K_6, pygame.K_7,
-                    pygame.K_8, pygame.K_9, pygame.K_0]
-            if event.key in keys and keys.index(event.key) < len(TOOLS):
-                self.tool = TOOLS[keys.index(event.key)][0]
+            if event.key in CATEGORY_KEYS:
+                self.press_category(CATEGORY_KEYS.index(event.key))
+                return True
+            if event.key == pygame.K_TAB:
+                self.next_in_category()
                 return True
             return False
         if event.type == pygame.MOUSEMOTION:
@@ -290,7 +309,7 @@ class FarmBuildMode:
             return False
         for rect, tool in self._buttons:
             if rect.collidepoint(event.pos):
-                self.tool = tool
+                self.pick_tool(tool)
                 return True
         for rect, action in self._actions:
             if rect.collidepoint(event.pos):
@@ -304,6 +323,8 @@ class FarmBuildMode:
                     from .how_to_sheet import open_how_to
                     open_how_to(game_state, self.how_to_key)
                 return True
+        if self.menu.covers(event.pos):
+            return True                 # on the menu, between its buttons: not the map's
         if self._world(event.pos) is None:
             return False
         # A click acts when the button comes up unmoved; moved, it pans the map
@@ -367,7 +388,8 @@ class FarmBuildMode:
         order = farm.land.buying_order(plots)
         total = farm.land.price_of(len(order))
         if owner.money < total:
-            game_state.show_hint(f"The {describe_plots(len(order))} cost {total:.0f} coins; "
+            verb = "costs" if len(order) == 1 else "cost"
+            game_state.show_hint(f"The {describe_plots(len(order))} {verb} {total:.0f} coins; "
                                     f"you have {owner.money:.0f}.")
             return
         if needs_deed(farm):
@@ -456,10 +478,13 @@ class FarmBuildMode:
         self._draw_pens(overlay, game, tile)
         mouse = pygame.mouse.get_pos()
         world = self._world(mouse)
-        if world is not None and not any(r.collidepoint(mouse) for r, _ in self._buttons):
+        over_map = world is not None and not self.menu.covers(mouse)
+        if over_map:
             self._draw_target(overlay, game, world, tile, zoom_tile)
         screen.blit(overlay, view.topleft)
         self._draw_bar(screen, view, game)
+        if over_map and self._press is None and self._tag_shown:
+            draw_tag(screen, view, mouse, self.message, self._message_ok)
 
     def _rect(self, x: int, y: int, w: int, h: int, tile: int) -> pygame.Rect:
         sx, sy = self._game_map.camera.apply(x * tile, y * tile)
@@ -514,6 +539,8 @@ class FarmBuildMode:
         what, where, why = self._target(game, world)
         self._hovered_chosen = what == PLOT and where in self.chosen
         self.message = why or self._describe(game, what)
+        self._message_ok = not why
+        self._tag_shown = where is not None          # off the land, or nothing there: no tag
         fill = BAD_FILL if why else OK_FILL
         if where is None:
             return
@@ -551,95 +578,8 @@ class FarmBuildMode:
                 f"and {definition.build_hours:g} hours of work{extra}.")
 
     def _draw_bar(self, screen, view, game) -> None:
-        font = game.small_font if hasattr(game, "small_font") else game.font
-        bar = pygame.Rect(view.x, view.y, view.width, BAR_HEIGHT)
-        surface = pygame.Surface(bar.size, pygame.SRCALPHA)
-        surface.fill(BAR_BG)
-        screen.blit(surface, bar.topleft)
-        self._buttons = []
-        close_rect = self._draw_close_button(screen, bar, font)
-        how_to_rect = self._draw_how_to_button(screen, close_rect, font)
-        x = bar.x + 6
-        width = (how_to_rect.left - BUTTON_GAP - x - BUTTON_GAP * (len(TOOLS) - 1)) // len(TOOLS)
-        for index, (tool, label) in enumerate(TOOLS):
-            rect = pygame.Rect(x, bar.y + 5, width, 24)
-            pygame.draw.rect(screen, BUTTON_ON if tool == self.tool else BUTTON_OFF, rect, border_radius=4)
-            text = font.render(f"{(index + 1) % 10} {label}", True, BAR_TEXT)
-            if text.get_width() > rect.width - 6:
-                text = font.render(label, True, BAR_TEXT)
-            screen.blit(text, text.get_rect(center=rect.center))
-            self._buttons.append((rect, tool))
-            x += width + BUTTON_GAP
-        farm = game.farm
-        status_right = bar.right - 8
-        self._actions = [(close_rect, CLOSE), (how_to_rect, HOW_TO)]
-        if self.choose_land:
-            status_right = self._draw_buy_buttons(screen, bar, game, font)
-        pens = farm.layout.pens(built_only=False)
-        problems = [r.problem() for r in pens.regions if r.fenced and r.problem()]
-        status = self.message or "Drag the map to look around; Escape or a right-click ends it."
-        if problems:
-            status += "   |   " + problems[0]
-        depot = game.depot
-        status += (f"   |   Coins {depot.money:.0f}, in hand Wood {depot.carried('Wood')}, "
-                   f"Stone {depot.carried('Stone')}")
-        width = status_right - (bar.x + 8) - 8
-        while status and font.size(status)[0] > width:
-            status = status[:-2].rstrip() + "…"
-            if status == "…":
-                break
-        screen.blit(font.render(status, True, BAR_TEXT), (bar.x + 8, bar.y + 34))
-
-    def _draw_buy_buttons(self, screen, bar: pygame.Rect, game, font) -> int:
-        """The chosen plots' Buy and Clear buttons at the bar's right end; the x left of them."""
-        count = len(game.farm.land.buying_order(self.chosen))
-        total = self.chosen_price(game)
-        affordable = count > 0 and game.farm_owner.money >= total
-        label = (f"Buy {describe_plots(count)}: {total:.0f} coins" if count else "Choose plots to buy")
-        buy = font.render(label, True, BAR_TEXT)
-        clear = font.render("Clear", True, BAR_TEXT)
-        clear_rect = pygame.Rect(0, bar.y + 32, clear.get_width() + 16, 22)
-        clear_rect.right = bar.right - 6
-        buy_rect = pygame.Rect(0, bar.y + 32, buy.get_width() + 20, 22)
-        buy_rect.right = clear_rect.left - BUTTON_GAP
-        mouse = pygame.mouse.get_pos()
-        colour = BUY_ON if affordable else BUTTON_DIM
-        if affordable and buy_rect.collidepoint(mouse):
-            colour = tuple(min(255, c + 25) for c in colour)
-        pygame.draw.rect(screen, colour, buy_rect, border_radius=4)
-        screen.blit(buy, buy.get_rect(center=buy_rect.center))
-        pygame.draw.rect(screen, BUTTON_OFF if self.chosen else BUTTON_DIM, clear_rect, border_radius=4)
-        screen.blit(clear, clear.get_rect(center=clear_rect.center))
-        self._actions += [(buy_rect, BUY), (clear_rect, CLEAR)]
-        return buy_rect.left
-
-    def _draw_how_to_button(self, screen, close_rect: pygame.Rect, font) -> pygame.Rect:
-        """The "How to" button left of Close, opening the mode's how-to sheet again."""
-        rect = pygame.Rect(0, close_rect.y, HOW_TO_WIDTH, close_rect.height)
-        rect.right = close_rect.left - BUTTON_GAP
-        hovered = rect.collidepoint(pygame.mouse.get_pos())
-        pygame.draw.rect(screen, BUTTON_ON if hovered else BUTTON_OFF, rect, border_radius=4)
-        label = font.render("How to", True, BAR_TEXT)
-        screen.blit(label, label.get_rect(center=rect.center))
-        return rect
-
-    def _draw_close_button(self, screen, bar: pygame.Rect, font) -> pygame.Rect:
-        """The red Close button at the right end of the tool row."""
-        rect = pygame.Rect(0, bar.y + 5, CLOSE_WIDTH, 24)
-        rect.right = bar.right - 6
-        hovered = rect.collidepoint(pygame.mouse.get_pos())
-        pygame.draw.rect(screen, CLOSE_HOVER if hovered else CLOSE_FILL, rect, border_radius=4)
-        pygame.draw.rect(screen, (90, 20, 16), rect, 1, border_radius=4)
-        label = font.render("Close", True, (255, 240, 225))
-        cross = 5
-        width = label.get_width() + 2 * cross + 8
-        left = rect.centerx - width // 2
-        cx, cy = left + cross, rect.centery
-        for a, b in (((cx - cross, cy - cross), (cx + cross, cy + cross)),
-                     ((cx - cross, cy + cross), (cx + cross, cy - cross))):
-            pygame.draw.line(screen, (255, 240, 225), a, b, 2)
-        screen.blit(label, label.get_rect(midleft=(left + 2 * cross + 8, cy)))
-        return rect
+        """The menu over the top of the map (farm_build_menu.py)."""
+        self.menu.draw(screen, view, self, game)
 
 
 def keep_in_view(focus: Tuple[float, float], half: Tuple[float, float],

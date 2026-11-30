@@ -235,12 +235,13 @@ class Farm:
             return Outcome(False, "Choose a plot to buy first.")
         total = self.land.price_of(len(order))
         if owner.money < total:
-            return Outcome(False, f"The {_plots(len(order))} cost {total:.0f} coins; you have {owner.money:.0f}.")
+            what = "The plot costs" if len(order) == 1 else f"The {len(order)} plots cost"
+            return Outcome(False, f"{what} {total:.0f} coins; you have {owner.money:.0f}.")
         for plot in order:
             outcome = self.buy_plot(plot, owner)
             if not outcome:
                 return outcome
-        return Outcome(True, f"You bought {_plots(len(order))} for {total:.0f} coins.")
+        return Outcome(True, f"You bought {'a plot' if len(order) == 1 else _plots(len(order))} for {total:.0f} coins.")
 
     # -- building ----------------------------------------------------------------------
 
