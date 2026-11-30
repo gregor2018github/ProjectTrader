@@ -5,7 +5,10 @@ sheet like the chicken's with the trough drawn large as it looks now, and
 beside it what it holds, how full it is, how long that lasts the flock and how
 much Wheat the player has; under them the buttons:
 
-- "Pour in Water": fills it to the brim, free (it needs to be empty or hold water);
+- "Pour in Your Bucket": pours the water in the player's bucket in (models/bucket.py:
+  10 litres to a bucket, 20 to a trough), as much as fits; it needs to be empty or
+  hold water, and the bucket filled at a well (with the bucket in hand a click on
+  the trough does the same, water_bucket.py);
 - "Fill with Grain": as many units of Wheat as it has room for, out of the stock
   (it needs to be empty or hold grain, and the Wheat);
 - "Tip It Out": empties it, so it can take the other.
@@ -22,6 +25,7 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 import pygame
 
 from ...config.constants import FONTS_PATH, SCREEN_HEIGHT, SCREEN_WIDTH, SIDEBAR_WIDTH
+from ...models.bucket import TROUGH_LITRES, WATER as BUCKET_WATER, litres_words
 from ...models.chicken_troughs import (FEED, FEED_GOOD, WATER, contents_name, describe_fill,
                                        trough_title)
 from ...models.minigames.tutorial_sheet import INK, RUBRIC, draw_divider, framed_sheet
@@ -71,15 +75,34 @@ def _days(days: Optional[float]) -> str:
 
 # -- what the buttons and the menu's "Refill" do ----------------------------------
 
-def pour_water(game_state: 'GameState', trough: 'Trough') -> Optional[str]:
-    """Fill it with water; None if done, else why not."""
-    game = game_state.game
+def _bucket(game):
+    return getattr(getattr(game, "player", None), "bucket", None)
+
+
+def water_block(game, trough: 'Trough') -> Optional[str]:
+    """Why the player's bucket cannot be poured into it, or None."""
     state = game.troughs[trough.name]
     if state.full:
         return "It is full to the brim."
     if not state.takes(WATER):
         return "There is grain in it. Tip it out first."
-    game.troughs.pour_water(trough.name)
+    bucket = _bucket(game)
+    if bucket is None or bucket.empty:
+        return "Your bucket is empty. Fill it at a well."
+    if bucket.fluid != BUCKET_WATER:
+        return "Chickens drink only water."
+    return None
+
+
+def pour_water(game_state: 'GameState', trough: 'Trough') -> Optional[str]:
+    """Pour the player's bucket in, as much as fits; None if done, else why not."""
+    game = game_state.game
+    why = water_block(game, trough)
+    if why:
+        return why
+    bucket = _bucket(game)
+    poured = game.troughs.pour_water(trough.name, bucket.litres)
+    bucket.pour(poured)
     game.show_troughs()
     _play(game, WATER_SOUND)
     return None
@@ -157,13 +180,19 @@ class TroughWindow:
         game = self.game_state.game
         state = game.troughs[self.trough.name]
         hens = len(game.flock.hens)
-        lines = [("Holds", contents_name(state)), ("Fill", describe_fill(state))]
+        fill = describe_fill(state)
+        if state.kind == WATER and not state.empty:
+            fill += f" ({litres_words(game.troughs.litres(self.trough.name))} of {litres_words(TROUGH_LITRES)})"
+        lines = [("Holds", contents_name(state)), ("Fill", fill)]
         if not state.empty:
             lasts = _days(game.troughs.days_left(self.trough.name, hens))
             if state.kind == WATER:
                 lasts += ", longer when it rains"
             lines.append(("Lasts", f"{lasts} for the {hens} hens"))
         lines.append(("Your wheat", f"{game.depot.good_stock.get(FEED_GOOD, 0)} units"))
+        bucket = _bucket(game)
+        if bucket is not None:
+            lines.append(("Your bucket", bucket.describe().capitalize()))
         return lines
 
     def buttons(self) -> List[Tuple[str, str, Callable[[], Optional[str]], Optional[str]]]:
@@ -174,11 +203,6 @@ class TroughWindow:
         units = game.troughs.grain_needed(name)
         held = game.depot.good_stock.get(FEED_GOOD, 0)
 
-        def water_block() -> Optional[str]:
-            if state.full:
-                return "It is full to the brim."
-            return None if state.takes(WATER) else "There is grain in it. Tip it out first."
-
         def grain_block() -> Optional[str]:
             if state.full:
                 return "It is full to the brim."
@@ -188,7 +212,8 @@ class TroughWindow:
 
         grain_label = f"Fill with Grain ({min(units, held) or units} {FEED_GOOD})" if units else "Fill with Grain"
         return [
-            ("water", "Pour in Water", lambda: pour_water(self.game_state, self.trough), water_block()),
+            ("water", "Pour in Your Bucket", lambda: pour_water(self.game_state, self.trough),
+             water_block(game, self.trough)),
             ("grain", grain_label, lambda: fill_grain(self.game_state, self.trough), grain_block()),
             ("tip", "Tip It Out", lambda: tip_out(self.game_state, self.trough),
              "It is empty already." if state.empty else None),

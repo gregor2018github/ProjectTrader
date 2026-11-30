@@ -139,8 +139,7 @@ def test_the_troughs_show_what_is_in_them():
     on_map.sync(later)
     assert trough.shown.startswith("trough_meat_")        # its own picture, trough_painter.py
     farm.tip_out(trough_id)
-    farm.buckets = 1
-    farm.pour_water(trough_id)
+    farm.pour_water(trough_id, 10)
     on_map.sync(later)
     assert trough.shown.startswith("trough_water_")
 

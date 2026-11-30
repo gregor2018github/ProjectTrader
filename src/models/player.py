@@ -1,5 +1,6 @@
 from typing import Optional, Tuple
 from ..config.constants import START_X_POSITION, START_Y_POSITION
+from .bucket import Bucket
 from .figurines.humans.hair import DEFAULT_HAIR
 
 class Player:
@@ -26,8 +27,10 @@ class Player:
         # Rooms booked at the inns: the tavern's Tiled name to when the room is up (models/inn_rooms.py)
         self.rooms = {}
         # The tools the player owns, shown in their inventory: the building hammer (ui/helper_modules/building_hammer.py)
-        # and the felling axe (ui/helper_modules/felling_axe.py)
-        self.tools = ["building_hammer", "felling_axe"]
+        # the felling axe (ui/helper_modules/felling_axe.py) and the bucket (ui/helper_modules/water_bucket.py)
+        self.tools = ["building_hammer", "felling_axe", "bucket"]
+        # What is in the bucket, in litres (models/bucket.py)
+        self.bucket = Bucket()
         self.daily_cost_of_living: float = cost_of_living
         self.position: Tuple[int, int] = (START_X_POSITION, START_Y_POSITION)  # Starting position from constants
         self.in_market_area: bool = False

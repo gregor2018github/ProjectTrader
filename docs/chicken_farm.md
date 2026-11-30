@@ -77,11 +77,18 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   built where the player stands, and no fence can come down while it would let chickens out. A save
   from before the hammer has whatever was still going up standing. `Farm.build` plans and hammers at
   once, for the headless runner and the tests.
-- **Chickens.** The farmer sells hens and roosters into a crate (6 at most). Standing in their own
-  pen, the player lets them out from their own figure's menu; anywhere else it is refused. A
-  chicken's menu offers **Pick Up** (not a hen sitting on eggs); the farmer buys carried birds back.
-- **Care.** At the barrel or well **Fetch Water** fills two buckets; a trough takes a bucket
-  (**Pour in Water**) or a food from the stock (**Fill with …**), or is tipped out. A trough holds
+- **Chickens.** A bird bought from the farmer, or picked up out of a pen, is carried in a hand of
+  its own, a slot of the pack showing that very chicken (`chicken_carrying.py`). With the hands full
+  the player is asked whether to put it in a storage instead (the first in the priority list with
+  a free slot not kept for a good) or call it off; with no room anywhere it is refused. Stored, it
+  is carried out at the warehouse like a good. Standing in their own pen, the player lets the birds
+  in their hands out from their own figure's menu; anywhere else it is refused. A chicken's menu
+  offers **Pick Up** (not a hen sitting on eggs); the farmer buys the birds in the hands back. The
+  headless runner keeps the old crate of `crate_size`.
+- **Care.** Water is carried in the player's one bucket, by the litre (`src/models/bucket.py`):
+  at the barrel or well **Fill Your Bucket** (or a click with the bucket in hand) fills its 10
+  litres; a trough holds 20 (two buckets) and takes what fits (**Pour in Your Bucket**), a barrel
+  40 (four), or a food from the stock (**Fill with …**), or is tipped out. A trough holds
   water or one food at a time and shows which. **Collect Eggs** at a coop or trough gathers the pen's
   eggs; whole dozens go into the stock as Eggs, loose ones stay in a basket. **Look at the Pen** sums
   it up.
@@ -135,7 +142,7 @@ else is priced against that:
 | Plot (3 × 3 tiles) | 4, ×1.1 each | a 4-plot farm about 19 coins |
 | Fence / gate | 1 coin + 1 Wood / 1 coin + 2 Wood | a 6 × 6 pen about 26 Wood |
 | Coop small / medium / large | 2+3W / 5+7W / 9+12W+6 Stone; 8 / 25 / 50 places | about 0.5 coin a place |
-| Trough, barrel, well | 1+1W, 1+2W, 8+4W+8 Stone | the well never runs dry; the barrel holds 6 buckets and refills with rain and 4 a day |
+| Trough, barrel, well | 1+1W, 1+2W, 8+4W+8 Stone | the well never runs dry; the barrel holds 40 litres (four buckets) and refills with rain (5 l an hour) and 30 l a day |
 | Hen / rooster | 1 / 1.5 | under a year's eggs |
 | Herder | 0.3 a day | pays from about 20 hens |
 | Wheat / Flour / Bread | 100 / 110 / 130 hen-days a unit | Bread is the cheapest per day, but lays 85 % |

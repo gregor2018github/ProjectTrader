@@ -3,18 +3,24 @@
 Opened with I, or from the menu of a click on the player's figure. Goods
 are only put into the hands and taken out of them at a warehouse the
 player owns (warehouse_inventory), so this window just shows them. Under
-them are the player's tools (``Player.tools``): a click on one takes it in
-hand and closes the window, a click on the one in hand puts it away (so far
-the building hammer, building_hammer.py).
+them are the player's tools: first the bare hand (``HAND``, no tool at all),
+then ``Player.tools`` (the building hammer, building_hammer.py, the felling
+axe, felling_axe.py, and the bucket, water_bucket.py, whose picture shows
+whether there is water in it). A click on a tool takes it in hand and closes
+the window, a click on the one in hand or on the hand puts it away. Whatever
+is in hand, the bare hand too, has a soft golden light breathing round it
+(``_draw_glow``).
 """
 
+import math
 import os
+import time
 import pygame
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from ...config.colors import BEIGE, DARK_BROWN, DARK_GRAY, LIGHT_GRAY
 from ...config.constants import PACK_SLOT_SIZE, PICTURES_PATH
-from . import building_hammer, felling_axe
+from . import building_hammer, felling_axe, water_bucket
 from .inventory_window import EMPTY_SLOT, FIRST_SECTION_Y, HAND_ICON_SIZE, SIDE_PAD, InventoryWindow, SlotSection
 
 if TYPE_CHECKING:
@@ -23,35 +29,102 @@ if TYPE_CHECKING:
 
 PACK = "pack"
 TOOLS = "tools"
+#: The bare hand: no tool in it (``GameState.tool`` None). Always first among the tools, never in Player.tools
+HAND = "hand"
+
+
+class _BareHand:
+    """The bare hand as a tool: taking it in hand puts whatever tool there was away."""
+
+    @staticmethod
+    def take_in_hand(game_state: 'GameState') -> None:
+        held = getattr(game_state, "tool", None)
+        if held in TOOL_INFO:
+            TOOL_INFO[held][3].put_away(game_state)
+        game_state.tool = None
+
+    @staticmethod
+    def put_away(game_state: 'GameState') -> None:
+        pass
+
+
 #: Each tool's name, picture (in assets/pictures), what it is for, and its module (taken in hand, put away)
 TOOL_INFO = {
     building_hammer.TOOL: (building_hammer.TOOL_NAME, building_hammer.TOOL_PICTURE,
                            "then hold the left button on a plan on your farm", building_hammer),
     felling_axe.TOOL: (felling_axe.TOOL_NAME, felling_axe.TOOL_PICTURE,
                        "then click a tree on your land and hold the left button", felling_axe),
+    water_bucket.TOOL: (water_bucket.TOOL_NAME, water_bucket.TOOL_PICTURE,
+                        "then click a well to fill it and a trough, a barrel or the ground to pour it",
+                        water_bucket),
 }
+HAND_INFO = ("Bare Hand", "cursor_1.png", "", _BareHand)
 #: The frame of the tool in hand
 IN_HAND = (205, 160, 50)
-#: The gap between the hands' section and the tools'
+#: The light round the tool in hand, added to the parchment: its colour, how far it reaches out of the slot,
+#: and its breath (its strength between breaths, in GLOW_STEPS steps, each made once)
+GLOW_COLOUR = (255, 214, 120)
+GLOW_REACH = 12
+GLOW_STRENGTH = (0.45, 0.85)
+GLOW_STEPS = 8
+GLOW_BREATH_S = 1.8
+#: The gap between the hands' section and the tools', and between two tools (room for the light)
 TOOLS_GAP = 40
+TOOL_GAP = 2 * GLOW_REACH
 
 _tool_pictures: Dict[Tuple[str, int], Optional[pygame.Surface]] = {}
 
 
-def tool_picture(tool: str, size: int) -> Optional[pygame.Surface]:
-    """A tool's picture, scaled once to fit `size`."""
-    key = (tool, size)
+def picture_name(tool: str, game=None) -> Optional[str]:
+    """The picture a tool shows now (the bucket's full or empty, by what is in it)."""
+    if tool == HAND:
+        return HAND_INFO[1]
+    if tool == water_bucket.TOOL:
+        return water_bucket.picture(game)
+    info = TOOL_INFO.get(tool)
+    return info[1] if info is not None else None
+
+
+def tool_picture(tool: str, size: int, game=None) -> Optional[pygame.Surface]:
+    """A tool's picture as it is now, scaled once to fit `size` (keeping its shape)."""
+    name = picture_name(tool, game)
+    key = (name, size)
     if key not in _tool_pictures:
         picture = None
-        info = TOOL_INFO.get(tool)
-        if info is not None:
+        if name is not None:
             try:
-                picture = pygame.image.load(os.path.join(PICTURES_PATH, info[1])).convert_alpha()
-                picture = pygame.transform.smoothscale(picture, (size, size))
+                picture = pygame.image.load(os.path.join(PICTURES_PATH, name)).convert_alpha()
+                w, h = picture.get_size()
+                fit = size / max(w, h)
+                picture = pygame.transform.smoothscale(picture, (max(1, round(w * fit)), max(1, round(h * fit))))
             except (pygame.error, FileNotFoundError):
                 picture = None
         _tool_pictures[key] = picture
     return _tool_pictures[key]
+
+
+_glows: Dict[Tuple[int, int, int], pygame.Surface] = {}
+
+
+def glow_picture(size: Tuple[int, int], level: int = GLOW_STEPS) -> pygame.Surface:
+    """A soft light round a box of `size`, fading out over GLOW_REACH, to be added to what is under it
+    (black adds nothing, so the box itself is left alone); `level` of GLOW_STEPS is its strength."""
+    key = (size[0], size[1], level)
+    if key not in _glows:
+        w, h = size
+        reach = GLOW_REACH
+        strength = GLOW_STRENGTH[0] + (GLOW_STRENGTH[1] - GLOW_STRENGTH[0]) * level / GLOW_STEPS
+        glow = pygame.Surface((w + 2 * reach, h + 2 * reach))
+        glow.fill((0, 0, 0))
+        for step in range(reach, 0, -1):
+            # From the outside in: each ring a rounded rect a little brighter than the last
+            share = strength * (1 - step / (reach + 1)) ** 1.6
+            colour = tuple(round(c * share) for c in GLOW_COLOUR)
+            rect = pygame.Rect(reach - step, reach - step, w + 2 * step, h + 2 * step)
+            pygame.draw.rect(glow, colour, rect, border_radius=step + 3)
+        glow.fill((0, 0, 0), pygame.Rect(reach + 3, reach + 3, w - 6, h - 6))
+        _glows[key] = glow
+    return _glows[key]
 
 
 def open_player_inventory(game_state: 'GameState') -> None:
@@ -67,23 +140,29 @@ class PlayerInventory(InventoryWindow):
         self._shown = False
         pack = SlotSection(PACK, len(self.depot.pack_slots), PACK_SLOT_SIZE, FIRST_SECTION_Y,
                            "Carried by hand", "Carrying")
-        tools = SlotSection(TOOLS, max(1, len(self._tools())), 1, pack.bottom + TOOLS_GAP, "Tools", "")
+        tools = SlotSection(TOOLS, len(self._tools()), 1, pack.bottom + TOOLS_GAP, "Tools", "")
+        tools.col_gap = TOOL_GAP
         self._place_panel([pack, tools])
 
     def _tools(self) -> List[str]:
+        """The bare hand, then the player's tools."""
         player = getattr(self.game_state.game, "player", None)
-        return list(getattr(player, "tools", []))
+        return [HAND] + list(getattr(player, "tools", []))
+
+    def _in_hand(self) -> str:
+        held = getattr(self.game_state, "tool", None)
+        return held if held in self._tools() else HAND
 
     def _titles(self) -> Tuple[str, str]:
         player = getattr(self.game_state.game, "player", None)
         return "Inventory", getattr(player, "name", "") or "What you carry"
 
     def _read_slots(self) -> Dict[str, List[Dict[str, Any]]]:
-        tools = [{"good": tool, "qty": 1} for tool in self._tools()] or [{"good": None, "qty": 0}]
+        tools = [{"good": tool, "qty": 1} for tool in self._tools()]
         return {PACK: [dict(slot) for slot in self.depot.pack_slots], TOOLS: tools}
 
     def _extra_key(self) -> tuple:
-        return (getattr(self.game_state, "tool", None),)
+        return getattr(self.game_state, "tool", None), water_bucket.picture(self.game_state.game)
 
     def _footer(self, slots: Dict[str, List[Dict[str, Any]]]) -> str:
         return f"Value carried:  {self._worth(slots[PACK]):,.0f}g"
@@ -98,6 +177,8 @@ class PlayerInventory(InventoryWindow):
             return f"{name}  ·  click to take it in hand, {use}"
         if slot["good"] is None:
             return "Free hand  ·  fill it at a warehouse you own"
+        if slot.get("bird") is not None:
+            return self._bird_tooltip(slot["bird"], "let it out in one of your pens")
         return f"{slot['good']}  ·  worth {self._price(slot['good']) * slot['qty']:,.0f}g"
 
     def _draw_section(self, surf: pygame.Surface, section: SlotSection, slots: List[Dict[str, Any]]) -> None:
@@ -108,7 +189,7 @@ class PlayerInventory(InventoryWindow):
         surf.blit(heading, (SIDE_PAD, section.heading_y))
         hint = self.small_font.render("Click a tool to take it in hand", True, DARK_GRAY)
         surf.blit(hint, hint.get_rect(right=self.panel_rect.width - SIDE_PAD, top=section.heading_y + 3))
-        in_hand = getattr(self.game_state, "tool", None)
+        in_hand = self._in_hand()
         for (box, _), slot in zip(section.slot_rects, slots):
             box = box.move(-self.panel_rect.x, -self.panel_rect.y)
             if slot["good"] is None:
@@ -116,13 +197,35 @@ class PlayerInventory(InventoryWindow):
                 pygame.draw.rect(surf, LIGHT_GRAY, box, 1)
                 continue
             pygame.draw.rect(surf, BEIGE, box)
-            picture = tool_picture(slot["good"], HAND_ICON_SIZE)
+            picture = tool_picture(slot["good"], HAND_ICON_SIZE, self.game_state.game)
             if picture is not None:
                 surf.blit(picture, picture.get_rect(center=box.center))
             if slot["good"] == in_hand:
                 pygame.draw.rect(surf, IN_HAND, box, 4)
             else:
                 pygame.draw.rect(surf, DARK_BROWN, box, 2)
+
+    def _draw_overlay(self, mouse_pos: Tuple[int, int]) -> bool:
+        self._draw_glow()
+        return False
+
+    def in_hand_box(self) -> Optional[pygame.Rect]:
+        """The slot of what is in hand (the bare hand's while no tool is), in screen space."""
+        section = self.sections.get(TOOLS)
+        tools = self._tools()
+        in_hand = self._in_hand()
+        if section is None or in_hand not in tools or tools.index(in_hand) >= len(section.slot_rects):
+            return None
+        return section.slot_rects[tools.index(in_hand)][0]
+
+    def _draw_glow(self) -> None:
+        """The soft golden light round what is in hand, breathing slowly."""
+        box = self.in_hand_box()
+        if box is None:
+            return
+        breath = 0.5 + 0.5 * math.sin(time.monotonic() * 2 * math.pi / GLOW_BREATH_S)
+        glow = glow_picture(box.size, round(breath * GLOW_STEPS))
+        self.screen.blit(glow, (box.x - GLOW_REACH, box.y - GLOW_REACH), special_flags=pygame.BLEND_RGB_ADD)
 
     def handle_click(self, pos: Tuple[int, int]) -> bool:
         section = self.sections.get(TOOLS)
@@ -131,6 +234,12 @@ class PlayerInventory(InventoryWindow):
         if index is not None and index < len(tools):
             tool = tools[index]
             self._close()
+            if tool == HAND:
+                held = getattr(self.game_state, "tool", None)
+                if held in TOOL_INFO:
+                    _BareHand.take_in_hand(self.game_state)
+                    self.game_state.show_warning(f"You put the {TOOL_INFO[held][0].lower()} away.")
+                return True
             info = TOOL_INFO.get(tool)
             if info is None:
                 return True

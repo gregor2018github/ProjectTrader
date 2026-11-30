@@ -71,9 +71,8 @@ def test_without_a_rooster_no_egg_is_fertile_and_nothing_hatches(owner):
     stock_troughs(farm, owner)
     for _ in range(30):
         farm.update(farm.clock + DAY, owner)
-        farm.buckets = 2
         for tid in sorted(farm.troughs):
-            farm.pour_water(tid) if farm.troughs[tid].kind in (None, "water") else farm.fill_food(tid, "Wheat", owner)
+            farm.pour_water(tid, farm.config.troughs.water_litres) if farm.troughs[tid].kind in (None, "water") else farm.fill_food(tid, "Wheat", owner)
     assert farm.stats["eggs_laid"] > 30
     assert not any(e.fertile for e in farm.eggs)
     assert farm.stats["chicks_hatched"] == 0 and len(farm.birds) == 4
@@ -89,10 +88,9 @@ def _breeding_farm(owner, **changes):
 
 def _keep_fed(farm, owner, days):
     for _ in range(days):
-        farm.buckets = 2
         for tid in sorted(farm.troughs):
             if farm.troughs[tid].kind in (None, "water"):
-                farm.pour_water(tid)
+                farm.pour_water(tid, farm.config.troughs.water_litres)
             else:
                 farm.fill_food(tid, "Wheat", owner)
         farm.update(farm.clock + DAY, owner)

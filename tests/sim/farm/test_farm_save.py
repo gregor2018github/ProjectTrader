@@ -23,7 +23,6 @@ def _busy_farm(owner):
     farm.hammer(max(farm.layout.structures), owner, 1.5, farm.clock)
     assert planned
     farm.basket.laid.append(farm.clock)
-    farm.buckets = 1
     return config, farm
 
 
@@ -59,3 +58,16 @@ def test_a_loaded_farm_plays_on_as_the_saved_one_would(owner):
 def test_a_save_without_a_farm_or_a_broken_one_starts_with_none(config):
     assert Farm.from_dict(None, config, 1, START).land.owned == set()
     assert Farm.from_dict({"land": "nonsense", "birds": [{"id": "x"}]}, config, 1, START).birds == {}
+
+
+def test_a_farm_saved_before_litres_has_its_barrels_water_in_litres(owner):
+    config, farm = _busy_farm(owner)
+    barrel = farm.layout.of_kind("water_barrel")[0].id
+    data = json.loads(json.dumps(farm.to_dict()))
+    data["farm_version"] = 1
+    data["barrels"][str(barrel)] = 3                 # three buckets of water, as it was kept
+    data["buckets"] = 2                              # the buckets the farm used to carry: dropped
+    loaded = Farm.from_dict(data, config, farm.seed, farm.clock)
+    assert loaded.barrels[barrel] == 30
+    data["barrels"][str(barrel)] = 6                 # a full barrel of old held more than one holds now
+    assert Farm.from_dict(data, config, farm.seed, farm.clock).barrels[barrel] == loaded.barrel_capacity()

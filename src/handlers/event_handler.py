@@ -84,6 +84,11 @@ class EventHandler:
         if (axe is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
                 and axe.handle_event(event, game_state)):
             return self.running
+        # And the bucket the clicks on wells, barrels, troughs and the ground (water_bucket.py)
+        bucket = getattr(game_state.game, 'water_bucket', None)
+        if (bucket is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
+                and bucket.handle_event(event, game_state)):
+            return self.running
 
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_q and not game_state.info_window:

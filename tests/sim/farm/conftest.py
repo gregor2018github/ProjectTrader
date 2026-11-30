@@ -82,6 +82,5 @@ def add_birds(farm, owner, hens=0, roosters=0, tile=(3, 5)):
 def stock_troughs(farm, owner, food="Wheat"):
     """Fill the first trough with water and the second with `food`."""
     first, second = troughs_of(farm)[:2]
-    farm.buckets = farm.config.troughs.buckets_carried
-    farm.pour_water(first)
+    farm.pour_water(first, farm.config.troughs.water_litres)
     farm.fill_food(second, food, owner)

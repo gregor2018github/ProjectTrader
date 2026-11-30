@@ -199,7 +199,7 @@ def test_the_inventory_shows_the_hammer_and_a_click_takes_it_in_hand(depot):
     state.menu_fade_duration = 10
     window = PlayerInventory(state.screen, state)
     window.draw()
-    box = window.sections[TOOLS].slot_rects[0][0]
+    box = window.sections[TOOLS].slot_rects[window._tools().index(TOOL)][0]
     assert window.handle_click(box.center) and state.tool == TOOL
 
 

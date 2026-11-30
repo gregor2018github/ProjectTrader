@@ -3,8 +3,8 @@
 A trough holds water or one food (a good of the data file's ``foods``), whichever
 goes in first, until it runs dry or is tipped out; it is measured in rations, a
 hen's food or water for a day. A full one holds ``water_rations`` of water or
-``food_rations`` of food. Water is free (a bucket fills it, carried from the
-farm's water); a food comes out of the owner's stock, ``FoodDef.rations`` to a
+``food_rations`` of food. Water is free (carried from the farm's water in the
+player's bucket, by the litre: ``water_litres`` fill a trough); a food comes out of the owner's stock, ``FoodDef.rations`` to a
 unit, as many whole units as there is room for (the last one spilt in if it
 does not quite fit).
 

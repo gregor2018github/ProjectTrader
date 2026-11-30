@@ -24,6 +24,10 @@ _HAMMER_FACE = (0.84, 0.57)
 _AXE = os.path.join(PICTURES_PATH, "tool_felling_axe.png")
 #: Where the felling axe's edge is in its picture (build_tools/Sprite_Manager/axe_painter.py)
 _AXE_EDGE = (0.06, 0.5)
+_BUCKET = os.path.join(PICTURES_PATH, "tool_bucket.png")
+_BUCKET_FULL = os.path.join(PICTURES_PATH, "tool_bucket_full.png")
+#: Where the bucket's pouring lip, the left of its rim, is in its pictures (build_tools/Sprite_Manager/bucket_painter.py)
+_BUCKET_LIP = (0.19, 0.36)
 _POINTERS = {
     "hand": (os.path.join(PICTURES_PATH, "cursor_1.png"), 41, (0.0, 0.0)),
     "quill": (os.path.join(PICTURES_PATH, "contracts", "cursor_quill.png"), 80, (0.0, 1.0)),
@@ -33,6 +37,9 @@ _POINTERS = {
     # The felling axe in hand, and swung down as a blow lands (its edge stays on the point struck)
     "axe": (_AXE, 50, _AXE_EDGE),
     "axe_strike": (_AXE, 50, _AXE_EDGE, -30),
+    # The bucket in hand, empty and with water in it (water_bucket.py)
+    "bucket": (_BUCKET, 46, _BUCKET_LIP),
+    "bucket_full": (_BUCKET_FULL, 46, _BUCKET_LIP),
 }
 
 _images: dict[str, Optional[pygame.Surface]] = {}
@@ -80,8 +87,8 @@ def _tip(pointer: str):
 
 
 def use(pointer: Optional[str]) -> None:
-    """Show *pointer* ("hand", "quill", "hammer", "hammer_strike", "axe" or "axe_strike"), or no pointer at all
-    for None."""
+    """Show *pointer* ("hand", "quill", "hammer", "hammer_strike", "axe", "axe_strike", "bucket" or
+    "bucket_full"), or no pointer at all for None."""
     global _shown
     if pointer is None:
         if _shown is not None:

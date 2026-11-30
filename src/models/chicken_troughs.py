@@ -4,7 +4,9 @@ A trough is a building of Tiled type "Trough" (models/trough.py draws it). It
 is made empty and holds either water or grain, whichever the player puts in
 first; it has to run dry, or be tipped out, before it takes the other.
 
-- Water is free: "Pour in Water" fills it to the brim (carried from the well).
+- Water is free, carried from a well in the player's bucket (models/bucket.py):
+  a trough holds TROUGH_LITRES (20), so a bucket of 10 litres fills half of it
+  (``pour_water`` takes what fits and leaves the rest in the bucket).
   Rain tops up a trough with water in it by RAIN_FILL_PER_HOUR at full rain
   (not an empty one, so it stays free for grain).
 - Grain is the player's Wheat: a full trough holds FEED_WHEAT_FULL units, and
@@ -29,6 +31,8 @@ import math
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Dict, Iterable, List, Optional
+
+from .bucket import TROUGH_LITRES
 
 WATER = "water"
 FEED = "feed"
@@ -122,13 +126,31 @@ class Troughs:
 
     # -- what the player does -----------------------------------------------
 
-    def pour_water(self, name: str) -> bool:
-        """Fill it to the brim with water; False if it holds grain or is full already."""
+    def water_room(self, name: str) -> float:
+        """The litres of water it can still take; 0 if it holds grain or is full."""
         state = self[name]
         if not state.takes(WATER):
-            return False
-        state.kind, state.amount = WATER, 1.0
-        return True
+            return 0.0
+        return (1.0 - (0.0 if state.empty else state.amount)) * TROUGH_LITRES
+
+    def litres(self, name: str) -> float:
+        """The litres of water in it (0 if it holds grain or nothing)."""
+        state = self[name]
+        return state.amount * TROUGH_LITRES if state.kind == WATER and not state.empty else 0.0
+
+    def pour_water(self, name: str, litres: float = TROUGH_LITRES) -> float:
+        """Pour `litres` of water in (by default enough to fill it to the brim).
+
+        Returns:
+            The litres it took, as much as had room; 0 (falsy) if it holds grain or is full already.
+        """
+        taken = min(max(0.0, litres), self.water_room(name))
+        if taken <= 0.0:
+            return 0.0
+        state = self[name]
+        state.kind = WATER
+        state.amount = min(1.0, (0.0 if state.empty else state.amount) + taken / TROUGH_LITRES)
+        return taken
 
     def grain_needed(self, name: str) -> int:
         """The whole units of Wheat filling it up takes (at least one while it has room); 0 if it cannot

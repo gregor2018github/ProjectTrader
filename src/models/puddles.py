@@ -37,6 +37,16 @@ screen and handed to the lighting overlay, so they shine in it at night. Each is
 drawn once per zoom and size step (GROWTH_STEPS) and kept; it lies flat on
 the ground, under every walker, and the day/night lighting darkens it with
 the rest.
+
+Poured puddles: water poured out of the player's bucket onto open ground
+(``pour``, ui/helper_modules/water_bucket.py) leaves a big puddle there,
+whatever the weather, POURED_WIDTH_TILES across for a bucket of
+POURED_FULL_LITRES (less for less), kept clear of buildings and trees like
+the others (it shrinks to fit, or soaks away unseen when even a small one
+does not). It has its own water (``Puddle.own``, 1 just poured): it stays
+full for the first POURED_FULL_SHARE of POURED_DRY_HOURS of game time and
+then shrinks away, drying slower under cloud and not at all in rain
+(``dry``); pouring more onto it fills it up again. They are not saved.
 """
 
 import datetime
@@ -84,11 +94,20 @@ REFLECTION_TINT = (222, 234, 248)    # what stands over a puddle, mirrored in it
 REFLECTION_ALPHA = 115               # ...and this see-through (255 is a perfect mirror)
 LIGHT_REFLECTION = 0.55              # how bright a lit window is in a puddle, for its own brightness
 
+POURED_FULL_LITRES = 10.0            # a bucket poured out makes a puddle this big...
+POURED_WIDTH_TILES = (2.3, 2.9)      # ...this wide, the narrowest and the widest
+POURED_MIN_SHARE = 0.4               # it shrinks to fit down to this share of its size, or soaks away unseen
+POURED_DRY_HOURS = 3.0               # game hours a poured puddle takes to dry up in sunshine
+POURED_FULL_SHARE = 0.4              # it keeps its full size for this share of that, then shrinks away
+POURED_CLOUD_SLOWDOWN = 0.5          # under full cloud it dries this much slower
+POURED_CLEARANCE = 0.15              # tiles it keeps clear of buildings and trees
+POURED_MERGE_TILES = 1.0             # water poured this near a poured puddle's middle goes into it
+
 
 class Puddle:
     """One puddle: where it is, its shape (ellipses in tiles, relative to its centre) and when it shows."""
 
-    __slots__ = ('x', 'y', 'lobes', 'width', 'height', 'threshold')
+    __slots__ = ('x', 'y', 'lobes', 'width', 'height', 'threshold', 'own')
 
     def __init__(self, x: float, y: float, rng: random.Random) -> None:
         self.x = x
@@ -124,10 +143,24 @@ class Puddle:
             self.lobes = [(cx, cy * squash, w, h * squash) for cx, cy, w, h in self.lobes]
             self.height = MAX_HEIGHT_TILES
         self.threshold = rng.uniform(*THRESHOLDS)
+        #: A poured puddle's own water, 1 just poured to 0 dried up (the weather's puddles have none)
+        self.own = 0.0
 
     def growth(self, wetness: float) -> float:
-        """How grown it is (0 not there, 1 full) at a wetness."""
-        return min(1.0, max(0.0, (wetness - self.threshold) / PUDDLE_GROW_SPAN))
+        """How grown it is (0 not there, 1 full) at a wetness, or by its own water if it was poured."""
+        rained = min(1.0, max(0.0, (wetness - self.threshold) / PUDDLE_GROW_SPAN))
+        if self.own <= 0.0:
+            return rained
+        return max(rained, min(1.0, self.own / (1.0 - POURED_FULL_SHARE)))
+
+    def scale_to(self, width: float) -> None:
+        """Make it `width` tiles wide, keeping its shape (no taller than MAX_HEIGHT_TILES)."""
+        factor = width / self.width
+        squash = min(1.0, MAX_HEIGHT_TILES / (self.height * factor))
+        self.lobes = [(cx * factor, cy * factor * squash, w * factor, h * factor * squash)
+                      for cx, cy, w, h in self.lobes]
+        self.width *= factor
+        self.height *= factor * squash
 
     def covers(self, x: float, y: float, growth: float) -> bool:
         """Whether a world point is in it, grown so far."""
@@ -262,6 +295,9 @@ class Puddles:
         self._blockers = _Blockers(tmx_map)
         self._trodden: Set[Tuple[int, int]] = set()
         self._placing: Optional[Iterator[None]] = None
+        #: Puddles of water poured out of the bucket, drying by themselves (see the module's docstring)
+        self.poured: List[Puddle] = []
+        self._poured_clock: Optional[datetime.datetime] = None
 
     def set_trodden(self, tiles: Set[Tuple[int, int]]) -> None:
         """The tiles of road and paving, where puddles gather."""
@@ -298,6 +334,8 @@ class Puddles:
         self.puddles = []
         self._by_tile = {}
         self._by_chunk = {}
+        for puddle in self.poured:          # the poured ones lie on, filed again
+            self._file(puddle)
         self._over = {}
         self._sprites.clear()
         trodden = self._trodden
@@ -351,14 +389,119 @@ class Puddles:
             placed[on_path] += 1
             taken.setdefault(home, []).append(puddle)
             self.puddles.append(puddle)
-            chunk = CHUNK_TILES * TILE_SIZE
-            self._by_chunk.setdefault((int(puddle.x // chunk), int(puddle.y // chunk)), []).append(puddle)
-            for ty in range(int((puddle.y - puddle.height * TILE_SIZE / 2) // TILE_SIZE),
-                            int((puddle.y + puddle.height * TILE_SIZE / 2) // TILE_SIZE) + 1):
-                for tx in range(int((puddle.x - puddle.width * TILE_SIZE / 2) // TILE_SIZE),
-                                int((puddle.x + puddle.width * TILE_SIZE / 2) // TILE_SIZE) + 1):
-                    self._by_tile.setdefault((tx, ty), []).append(puddle)
+            self._file(puddle)
         self.placed = list(self.puddles)
+
+    def _tiles_of(self, puddle: Puddle) -> Iterator[Tuple[int, int]]:
+        for ty in range(int((puddle.y - puddle.height * TILE_SIZE / 2) // TILE_SIZE),
+                        int((puddle.y + puddle.height * TILE_SIZE / 2) // TILE_SIZE) + 1):
+            for tx in range(int((puddle.x - puddle.width * TILE_SIZE / 2) // TILE_SIZE),
+                            int((puddle.x + puddle.width * TILE_SIZE / 2) // TILE_SIZE) + 1):
+                yield tx, ty
+
+    def _chunk_of(self, puddle: Puddle) -> Tuple[int, int]:
+        chunk = CHUNK_TILES * TILE_SIZE
+        return int(puddle.x // chunk), int(puddle.y // chunk)
+
+    def _file(self, puddle: Puddle) -> None:
+        """File a puddle by its chunk (to find those in view) and its tiles (to find the one at a point)."""
+        self._by_chunk.setdefault(self._chunk_of(puddle), []).append(puddle)
+        for tile in self._tiles_of(puddle):
+            self._by_tile.setdefault(tile, []).append(puddle)
+
+    def _unfile(self, puddle: Puddle) -> None:
+        """Take a dried-up poured puddle off the map, and forget what was drawn of it."""
+        listed = self._by_chunk.get(self._chunk_of(puddle))
+        if listed and puddle in listed:
+            listed.remove(puddle)
+        for tile in self._tiles_of(puddle):
+            listed = self._by_tile.get(tile)
+            if listed and puddle in listed:
+                listed.remove(puddle)
+        self._over.pop(puddle, None)
+        for key in [key for key in self._sprites if key[0] == id(puddle)]:
+            del self._sprites[key]
+        self.ripples = [ripple for ripple in self.ripples if ripple[0] is not puddle]
+
+    # -- water poured out of the bucket ------------------------------------------------
+
+    def _fits(self, puddle: Puddle) -> bool:
+        """Whether a poured puddle lies on open ground: on the map, off water, bridges and fields, clear of every
+        building and tree."""
+        tmx = self.tmx_map
+        half_w = (puddle.width / 2 + POURED_CLEARANCE) * TILE_SIZE
+        half_h = (puddle.height / 2 + POURED_CLEARANCE) * TILE_SIZE
+        left, right = puddle.x - half_w, puddle.x + half_w
+        top, bottom = puddle.y - half_h, puddle.y + half_h
+        x0, x1 = int(left // TILE_SIZE), int(right // TILE_SIZE)
+        y0, y1 = int(top // TILE_SIZE), int(bottom // TILE_SIZE)
+        if x0 < 0 or y0 < 0 or x1 >= tmx.width or y1 >= tmx.height:
+            return False
+        water = tmx.water_tiles
+        if any((x, y) in water for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)):
+            return False
+        if any(f.x < right and left < f.x + f.width and f.y < bottom and top < f.y + f.height for f in tmx.fields):
+            return False
+        area = pygame.Rect(round(left), round(top), round(right - left), round(bottom - top))
+        return not (any(b.rect.colliderect(area) for b in tmx.bridges) or self._blockers.hit(area))
+
+    def poured_near(self, x: float, y: float) -> Optional[Puddle]:
+        """The poured puddle whose middle is within POURED_MERGE_TILES of a world point, if any."""
+        reach = POURED_MERGE_TILES * TILE_SIZE
+        near = [p for p in self.poured if (p.x - x) ** 2 + (p.y - y) ** 2 <= reach * reach or p.covers(x, y, 1.0)]
+        return min(near, key=lambda p: (p.x - x) ** 2 + (p.y - y) ** 2) if near else None
+
+    def pour(self, x: float, y: float, litres: float) -> Optional[Puddle]:
+        """Pour `litres` of water out onto the ground at a world point: a puddle there, or more water in the
+        poured one there already. None if it soaked away unseen (no room for even a small one)."""
+        if litres <= 0:
+            return None
+        share = min(1.0, litres / POURED_FULL_LITRES)
+        there = self.poured_near(x, y)
+        if there is not None:
+            there.own = min(1.0, there.own + share)
+            return there
+        puddle = Puddle(x, y, self.rng)
+        puddle.threshold = 2.0                 # never grown by the rain, only by its own water
+        width = self.rng.uniform(*POURED_WIDTH_TILES) * (0.55 + 0.45 * share)
+        puddle.scale_to(width)
+        fitted = False
+        size = 1.0
+        while size >= POURED_MIN_SHARE - 1e-9:
+            if self._fits(puddle):
+                fitted = True
+                break
+            puddle.scale_to(puddle.width * 0.85)
+            size *= 0.85
+        if not fitted:
+            return None
+        puddle.own = share
+        self.poured.append(puddle)
+        self._file(puddle)
+        return puddle
+
+    def dry(self, now: datetime.datetime, rain: float = 0.0, clouds: float = 0.0) -> None:
+        """Let the poured puddles dry from the last call to `now` (none in rain, slower under cloud)."""
+        last, self._poured_clock = self._poured_clock, now
+        if last is None or now <= last or not self.poured:
+            return
+        hours = min(24.0, (now - last).total_seconds() / 3600.0)
+        if rain > 0.05:
+            return
+        speed = 1.0 - POURED_CLOUD_SLOWDOWN * max(0.0, min(1.0, clouds))
+        drying = hours / POURED_DRY_HOURS * speed
+        for puddle in list(self.poured):
+            puddle.own -= drying
+            if puddle.own <= 0.0:
+                self.poured.remove(puddle)
+                self._unfile(puddle)
+
+    def clear_poured(self) -> None:
+        """Every poured puddle gone (a save loaded)."""
+        for puddle in self.poured:
+            self._unfile(puddle)
+        self.poured = []
+        self._poured_clock = None
 
     def puddle_under(self, x: float, y: float) -> Optional[Puddle]:
         """The puddle at a world point, if it is grown enough for anything to ring on it."""
@@ -393,7 +536,7 @@ class Puddles:
         self.ripples = [ripple for ripple in self.ripples if ripple[3] + dt < RIPPLE_SECONDS]
         for ripple in self.ripples:
             ripple[3] += dt
-        if self.wetness <= 0:
+        if self.wetness <= 0 and not self.poured:
             self._walked.clear()
             return
         walked = {}
@@ -491,12 +634,12 @@ class Puddles:
         windows themselves through, or the night would darken it away.
         """
         glows: List[Tuple[pygame.Surface, Tuple[int, int]]] = []
-        if self.wetness <= 0 or not self.puddles:
+        if (self.wetness <= 0 and not self.poured) or not self._by_chunk:
             return glows
         scale = round(TILE_SIZE * camera.zoom) / float(TILE_SIZE)
         cam_x, cam_y = round(camera.x * scale), round(camera.y * scale)
         view_w, view_h = camera.screen_width, camera.screen_height
-        reach = max(PUDDLE_SIZE_TILES[1], PUDDLE_WIDE_TILES[1]) * TILE_SIZE * scale
+        reach = max(PUDDLE_SIZE_TILES[1], PUDDLE_WIDE_TILES[1], POURED_WIDTH_TILES[1]) * TILE_SIZE * scale
         if len(self._sprites) > 4000:
             self._sprites.clear()
         chunk = CHUNK_TILES * TILE_SIZE * scale

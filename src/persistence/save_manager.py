@@ -25,6 +25,7 @@ import os
 import threading
 from typing import Any, Dict, List, Optional
 
+from ..models.bucket import Bucket
 from ..models.meal_effects import MealEffect
 from ..models import inn_rooms
 from ..models.player_names import name_of_save
@@ -172,6 +173,7 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
             "meal": player.meal.to_save() if getattr(player, "meal", None) is not None else None,
             "rooms": inn_rooms.to_save(player),
             "tools": list(getattr(player, "tools", [])),
+            "bucket": player.bucket.to_save() if getattr(player, "bucket", None) is not None else None,
             "daily_cost_of_living": player.daily_cost_of_living,
             "position": list(player.position),
             "in_market_area": player.in_market_area,
@@ -589,8 +591,10 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     player.meal = MealEffect.from_save(p.get("meal"))    # a save from before meals' effects: none
     player.rooms = inn_rooms.from_save(p.get("rooms"))   # a save from before the inns' rooms: none booked
     player.tools = list(p.get("tools", ["building_hammer"]))   # a save from before the tools: the hammer
-    if "felling_axe" not in player.tools:                         # and from before the axe: it too
-        player.tools.append("felling_axe")
+    for tool in ("felling_axe", "bucket"):                        # and from before the axe or the bucket: they too
+        if tool not in player.tools:
+            player.tools.append(tool)
+    player.bucket = Bucket.from_save(p.get("bucket"))             # a save from before the bucket: it is empty
     player.daily_cost_of_living = p["daily_cost_of_living"]
     player.position = tuple(p["position"])
     player.in_market_area = p["in_market_area"]

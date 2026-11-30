@@ -11,6 +11,7 @@ import pygame
 import pytest
 
 from src.models import chicken_troughs as ct
+from src.models.bucket import Bucket
 from src.models.chicken_troughs import FEED, WATER, Troughs, trough_title
 from src.models.trough import Trough
 from src.ui.helper_modules import house_click_menu
@@ -37,7 +38,13 @@ class FakeDepot:
         return True
 
 
-def _state(wheat=5):
+def _full_bucket():
+    bucket = Bucket()
+    bucket.fill("water")
+    return bucket
+
+
+def _state(wheat=5, bucket=None):
     trough = Trough(x=400, y=400, file_name="troughs/trough_empty.png", tiles_to_right=2, tiles_up=1,
                     collision_to_right=2, collision_up=1, tile_size=32, name="Trough_Test", house_class="Trough")
     trough.tavern_class = trough.fishing_spot = trough.epitaph = ""
@@ -47,7 +54,8 @@ def _state(wheat=5):
                             font=pygame.font.SysFont("arial", 20), warnings=warnings, date=None)
     state.show_warning = warnings.append
     game = SimpleNamespace(troughs=Troughs([trough.name]), depot=FakeDepot(wheat),
-                           flock=SimpleNamespace(hens=[object()] * 5), sounds={})
+                           flock=SimpleNamespace(hens=[object()] * 5), sounds={},
+                           player=SimpleNamespace(bucket=bucket if bucket is not None else _full_bucket()))
 
     def show_troughs():
         s = game.troughs[trough.name]
@@ -72,21 +80,36 @@ def test_the_menu_offers_to_look_in_and_to_refill_what_it_holds():
     state.game.troughs[trough.name].amount = 0.3
     house_click_menu.show_house_menu(state, trough, (100, 100))
     assert state.info_window.options == ["Look In", "Refill"]
-    state.info_window.callback("Refill")
-    assert state.game.troughs[trough.name].full and state.info_window is None
+    state.info_window.callback("Refill")                          # the bucket's 10 litres: half a trough
+    assert state.game.troughs[trough.name].amount == pytest.approx(0.8) and state.info_window is None
+    assert state.game.player.bucket.empty
     house_click_menu.show_house_menu(state, trough, (100, 100))
     state.info_window.callback("Look In")
     assert isinstance(state.info_window, TroughWindow) and state.info_window.trough is trough
 
 
-def test_water_is_poured_in_free_and_shows_on_the_map():
+def test_the_bucket_is_poured_in_by_the_litre_and_shows_on_the_map():
     state, trough = _state()
     window = TroughWindow(state.screen, state, trough)
-    _press(window, "water")
-    assert state.game.troughs[trough.name].kind == WATER and trough.shown == "trough_water_4"
+    _press(window, "water")                                       # 10 litres of the trough's 20
+    assert state.game.troughs[trough.name].kind == WATER and trough.shown == "trough_water_2"
     assert trough.display_name == "Water Trough" and state.game.depot.good_stock["Wheat"] == 5
+    assert state.game.player.bucket.empty
     told = dict(window.lines())
-    assert told["Holds"] == "Water" and told["Fill"] == "Brim full" and "days" in told["Lasts"]
+    assert told["Holds"] == "Water" and told["Fill"] == "Half full (10 l of 20 l)" and "days" in told["Lasts"]
+    assert told["Your bucket"] == "Empty"
+    _press(window, "water")
+    assert window.note == "Your bucket is empty. Fill it at a well."
+    state.game.player.bucket.fill("water")
+    _press(window, "water")
+    assert state.game.troughs[trough.name].full and trough.shown == "trough_water_4"
+
+
+def test_a_trough_nearly_full_takes_only_what_fits_and_the_rest_stays_in_the_bucket():
+    state, trough = _state()
+    state.game.troughs.pour_water(trough.name, 15)
+    _press(TroughWindow(state.screen, state, trough), "water")
+    assert state.game.troughs[trough.name].full and state.game.player.bucket.litres == pytest.approx(5)
 
 
 def test_grain_takes_the_wheat_it_has_room_for_out_of_the_stock():

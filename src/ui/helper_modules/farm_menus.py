@@ -2,9 +2,10 @@
 
 A click on one of the farm's structures (a ``House`` whose ``farm_id`` is set,
 models/player_farm.py) opens ``show_farm_menu``: a coop gathers the pen's eggs,
-shows the pen, stocks the feed bin and hires the herder; a trough takes water
-(carried from the farm's water) or a food from the stock, or is tipped out; a
-barrel or well fills the buckets; anything can be taken down, and anything
+shows the pen, stocks the feed bin and hires the herder; a trough takes the
+water in the player's bucket or a food from the stock, or is tipped out; a
+barrel or well fills the bucket, and a barrel takes its water too (the same
+as a click with the bucket in hand, water_bucket.py); anything can be taken down, and anything
 being built called off. The farmer's menu sells hens and roosters into the
 player's crate and buys carried ones back (``farmer_options``); the player's
 own menu lets the carried birds out in the pen they stand in
@@ -26,8 +27,8 @@ if TYPE_CHECKING:
 BUILD_OPTION = "Build on Your Farm"
 COLLECT_OPTION = "Collect Eggs"
 PEN_OPTION = "Look at the Pen"
-FETCH_OPTION = "Fetch Water"
-POUR_OPTION = "Pour in Water"
+FETCH_OPTION = "Fill Your Bucket"
+POUR_OPTION = "Pour in Your Bucket"
 TIP_OPTION = "Tip It Out"
 TAKE_DOWN_OPTION = "Take Down"
 CALL_OFF_OPTION = "Call Off Building"
@@ -89,6 +90,8 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
         options.append(COLLECT_OPTION)
     elif structure.kind in WATER_SOURCES:
         options.append(FETCH_OPTION)
+        if structure.kind == WATER_BARREL:
+            options.append(POUR_OPTION)
     options += [TAKE_DOWN_OPTION, BUILD_OPTION]
     return options
 
@@ -119,7 +122,9 @@ def pen_report(game, region, now) -> str:
         lines.append("Feed bin: " + ", ".join(f"{n} {good}" for good, n in sorted(farm.feed_bin.items())))
     if farm.herder is not None:
         lines.append(f"Your herder has worked {farm.herder.days_worked} days, paid {farm.herder.wages_paid:.1f} coins.")
-    lines.append(f"Loose eggs in your basket: {len(farm.basket)}; buckets carried: {farm.buckets}")
+    bucket = getattr(getattr(game, "player", None), "bucket", None)
+    lines.append(f"Loose eggs in your basket: {len(farm.basket)}; your bucket: "
+                 f"{bucket.describe() if bucket is not None else 'none'}")
     return "\n".join(lines)
 
 
@@ -178,57 +183,92 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
         farm.herder.sells_eggs = option == HERDER_SELLS_OPTION
         game_state.show_warning("Your herder will take the eggs to market." if farm.herder.sells_eggs
                                 else "Your herder will leave the eggs in your basket.")
-    elif option == POUR_OPTION:
-        _say(game_state, farm.pour_water(structure.id))
+    elif option in (POUR_OPTION, FETCH_OPTION):
+        from .water_bucket import BARREL, TROUGH as TROUGH_TARGET, WELL, use_on
+        target = (TROUGH_TARGET if structure.kind == TROUGH else BARREL if structure.kind == WATER_BARREL
+                  else WELL)
+        bucket = game.player.bucket
+        if option == POUR_OPTION and bucket.empty:
+            game_state.show_warning("Your bucket is empty. Fill it at a well.")
+        elif option == FETCH_OPTION and bucket.full:
+            game_state.show_warning("Your bucket is full.")
+        elif option == POUR_OPTION and target == BARREL and farm.barrel_room(structure.id) <= 1e-6:
+            game_state.show_warning("The barrel is full to the brim.")
+        elif option == FETCH_OPTION and target == BARREL and not bucket.empty:
+            # Topping the bucket up from the barrel, not pouring it in
+            drawn = farm.draw_water(structure.id, bucket.room)
+            if drawn:
+                bucket.fill("water", drawn.amount)
+            game_state.show_warning(drawn.message)
+        else:
+            message = use_on(game_state, house, target)
+            if message:
+                game_state.show_warning(message)
     elif option.startswith(FILL_PREFIX):
         _say(game_state, farm.fill_food(structure.id, option[len(FILL_PREFIX):], owner))
     elif option == TIP_OPTION:
         _say(game_state, farm.tip_out(structure.id))
-    elif option == FETCH_OPTION:
-        _say(game_state, farm.fetch_water(structure.id))
     game.farm_map.sync(now)
 
 
 # -- the farmer, the player, the birds --------------------------------------------------
 
+def _in_hands(game) -> List[int]:
+    """The farm's chickens the player carries in their hands (chicken_carrying.py)."""
+    return [i for i in game.depot.carried_birds() if i in game.farm.crate]
+
+
 def farmer_options(game_state: 'GameState') -> List[str]:
     farm = game_state.game.farm
     options = [f"{BUY_HEN_OPTION} ({farm.bird_price(HEN):g} coin)",
                f"{BUY_ROOSTER_OPTION} ({farm.bird_price(ROOSTER):g} coins)"]
-    if farm.crate:
+    if _in_hands(game_state.game):
         options.append(SELL_BIRDS_OPTION)
     return options
 
 
 def do_farmer_option(game_state: 'GameState', option: str) -> bool:
     """A chicken bought from or sold to the farmer; False if the option was none of these."""
+    from .chicken_carrying import take_bird
     game = game_state.game
     farm, owner, now = game.farm, game.farm_owner, game_state.date
     if option.startswith(BUY_HEN_OPTION) or option.startswith(BUY_ROOSTER_OPTION):
         sex = HEN if option.startswith(BUY_HEN_OPTION) else ROOSTER
-        if _say(game_state, farm.buy_bird(sex, owner, now)):
-            on_money_spent(game_state, farm.bird_price(sex))
+        price = farm.bird_price(sex)
+        if owner.money + 1e-9 < price:
+            game_state.show_warning(f"A {sex} costs {price:.0f} coins; you have {owner.money:.0f}.")
+            return True
+        take_bird(game_state, sex, lambda: farm.buy_bird(sex, owner, game_state.date, limit_crate=False),
+                  on_done=lambda _: on_money_spent(game_state, price))
         return True
     if option == SELL_BIRDS_OPTION:
         money = owner.money
-        for bird_id in list(farm.crate):
-            farm.sell_bird(bird_id, owner, now)
-        game_state.show_warning(f"The farmer gave you {owner.money - money:.1f} coins for your chickens.")
+        for bird_id in _in_hands(game):
+            if farm.sell_bird(bird_id, owner, now):
+                game.depot.remove_bird(bird_id)
+        game_state.show_warning(f"The farmer gave you {owner.money - money:.1f} coins for the chickens "
+                                f"in your hands.")
         on_money_received(game_state, owner.money - money)
         return True
     return False
 
 
 def player_options(game_state: 'GameState') -> List[str]:
-    return [RELEASE_OPTION] if game_state.game.farm.crate else []
+    return [RELEASE_OPTION] if _in_hands(game_state.game) else []
 
 
 def release_where_standing(game_state: 'GameState') -> None:
-    """Let the carried birds out in the pen the player stands in."""
+    """Let the chickens in the player's hands out in the pen they stand in."""
     game = game_state.game
     feet = game.game_map.map_player.feet
     tile = game.farm_map.tile_of(*feet)
-    _say(game_state, game.farm.release(tile, game_state.date))
+    carried = _in_hands(game)
+    if not carried:
+        game_state.show_warning("You carry no chickens in your hands.")
+        return
+    if _say(game_state, game.farm.release(tile, game_state.date, carried)):
+        for bird_id in carried:
+            game.depot.remove_bird(bird_id)
     game.farm_map.sync(game_state.date)
 
 
@@ -237,6 +277,16 @@ def chicken_options(game_state: 'GameState', chicken) -> List[str]:
 
 
 def pick_up(game_state: 'GameState', chicken) -> None:
+    from .chicken_carrying import take_bird
     game = game_state.game
-    _say(game_state, game.farm.catch(chicken.bird_id))
+    bird_id = chicken.bird_id
+    bird = game.farm.birds.get(bird_id)
+
+    def catch():
+        outcome = game.farm.catch(bird_id, limit_crate=False)
+        if outcome:
+            outcome.amount = bird_id
+        return outcome
+
+    take_bird(game_state, bird.sex if bird is not None else "chicken", catch)
     game.farm_map.sync(game_state.date)

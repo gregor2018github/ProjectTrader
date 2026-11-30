@@ -152,6 +152,10 @@ def draw_map_view(
     hammer_at_work = getattr(game_state.game, "building_hammer", None)
     if hammer_at_work is not None:
         hammer_at_work.queue_entries(render_queue, game_map, offset_x, offset_y)
+    # and the drops thrown up where the bucket's water lands (water_bucket.py)
+    water_bucket = getattr(game_state.game, "water_bucket", None)
+    if water_bucket is not None:
+        water_bucket.queue_entries(render_queue, game_map, offset_x, offset_y)
     # The churchyard ghost on foggy nights, sorted in like a townsperson (ghost_view.py)
     ghost = ghost_entry(getattr(game_map.tmx_map, "ghost", None), game_map.camera, offset_x, offset_y,
                         game_map.tmx_map.tile_size)
@@ -295,6 +299,9 @@ def draw_map_view(
     # The felling axe in hand: the tree pointed at or chopped, how far it is cut (felling_axe.py)
     if axe is not None:
         axe.draw(screen, map_content_rect, game_map, game_state)
+    # The bucket in hand: what a click on the well, barrel, trough or ground pointed at would do (water_bucket.py)
+    if water_bucket is not None:
+        water_bucket.draw(screen, map_content_rect, game_map, game_state)
 
     # The address the player is looking for, folded at the top, while they look
     note = getattr(game_state.game, "address_note", None)

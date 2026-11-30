@@ -52,7 +52,10 @@ from .owner import Owner
 from .traits import Genome, inherit, random_genome
 from .troughs import WATER, TroughContents, diet_of, share_out, units_to_fill
 
-FARM_VERSION = 1
+#: 2: the barrels' water in litres (before, in buckets of 10 litres), the player's bucket theirs, not the farm's
+FARM_VERSION = 2
+#: Litres to a bucket, for a farm saved before litres (version 1)
+OLD_BUCKET_LITRES = 10.0
 HOUR = datetime.timedelta(hours=1)
 EGGS_GOOD = "Eggs"
 
@@ -83,6 +86,7 @@ class Outcome:
     """What came of something the player tried."""
     ok: bool
     message: str = ""
+    amount: float = 0.0    # what it came to, where that is a number (the litres of water poured or drawn)
 
     def __bool__(self) -> bool:
         return self.ok
@@ -119,8 +123,7 @@ class Farm:
         self.eggs: List[Egg] = []
         self.basket = Basket()
         self.troughs: Dict[int, TroughContents] = {}   # by the trough's structure id
-        self.barrels: Dict[int, float] = {}            # buckets in each water barrel
-        self.buckets = 0                               # buckets of water the player carries
+        self.barrels: Dict[int, float] = {}            # litres in each water barrel
         self.feed_bin: Dict[str, int] = {}
         self.herder: Optional[Herder] = None
         self.for_sale = 0                              # units of Eggs the herder takes to market
@@ -388,7 +391,7 @@ class Farm:
         """A structure has just been built: a barrel starts full, a trough empty, and the news is told."""
         name = self.config.structure(structure.kind).name
         if structure.kind == WATER_BARREL:
-            self.barrels[structure.id] = float(self.config.structure(WATER_BARREL).buckets)
+            self.barrels[structure.id] = self.barrel_capacity()
         if structure.kind == TROUGH:
             self.troughs.setdefault(structure.id, TroughContents())
         if not structure.is_edge:
@@ -451,11 +454,15 @@ class Farm:
         self.next_bird_id += 1
         return bird
 
-    def buy_bird(self, sex: str, owner: Owner, now: datetime.datetime) -> Outcome:
-        """Buy a hen or a rooster from the farmer into the crate the player carries."""
+    def buy_bird(self, sex: str, owner: Owner, now: datetime.datetime, limit_crate: bool = True) -> Outcome:
+        """Buy a hen or a rooster from the farmer into the crate the player carries.
+
+        The crate holds ``crate_size`` birds; the game, which keeps each bird in a slot of the
+        player's hands or a storage (``Depot.carry_bird``), sees to the room itself (``limit_crate``
+        False). The new bird's id is the outcome's ``amount``."""
         if sex not in SEXES:
             return Outcome(False, "The farmer sells hens and roosters.")
-        if len(self.crate) >= self.config.birds.crate_size:
+        if limit_crate and len(self.crate) >= self.config.birds.crate_size:
             return Outcome(False, f"Your crate holds {self.config.birds.crate_size} birds: let some out first.")
         price = self.bird_price(sex)
         if not self._pay(owner, price, BIRDS):
@@ -466,7 +473,8 @@ class Farm:
         bird = self._new_bird(sex, random_genome(self.config, rng), now - datetime.timedelta(days=age), None)
         self.crate.append(bird.id)
         self.stats["birds_bought"] += 1
-        return Outcome(True, f"A {sex} is in your crate. Let it out in one of your pens before it goes thirsty.")
+        return Outcome(True, f"A {sex} is in your crate. Let it out in one of your pens before it goes thirsty.",
+                       bird.id)
 
     def why_not_release(self, tile: Tile) -> Optional[str]:
         if not self.crate:
@@ -490,12 +498,12 @@ class Farm:
                 self.birds[bird_id].tile = tile
         return Outcome(True, f"{len(chosen)} chicken{'s' if len(chosen) != 1 else ''} let out into the pen.")
 
-    def catch(self, bird_id: int) -> Outcome:
-        """Pick a bird up out of its pen into the crate."""
+    def catch(self, bird_id: int, limit_crate: bool = True) -> Outcome:
+        """Pick a bird up out of its pen into the crate (``limit_crate`` as in ``buy_bird``)."""
         bird = self.birds.get(bird_id)
         if bird is None or bird.tile is None:
             return Outcome(False, "There is no such chicken in your pens.")
-        if len(self.crate) >= self.config.birds.crate_size:
+        if limit_crate and len(self.crate) >= self.config.birds.crate_size:
             return Outcome(False, "Your crate is full.")
         if bird.is_brooding(self.clock):
             return Outcome(False, "She is sitting on her eggs and will not be moved.")
@@ -517,22 +525,52 @@ class Farm:
 
     # -- water and feed ------------------------------------------------------------------
 
-    def fetch_water(self, source_id: int) -> Outcome:
-        """Fill the player's buckets at a well or barrel."""
+    def water_source(self, source_id: int) -> Optional[Structure]:
+        """The built well or barrel of that id, or None."""
         source = self.layout.structures.get(source_id)
         if source is None or source.kind not in WATER_SOURCES or not source.built:
+            return None
+        return source
+
+    def barrel_capacity(self) -> float:
+        return float(self.config.structure(WATER_BARREL).litres)
+
+    def draw_water(self, source_id: int, litres: float) -> Outcome:
+        """Draw up to `litres` of water out of a well (endless) or a barrel, into the player's bucket.
+
+        Returns:
+            Its ``amount``, the litres drawn.
+        """
+        source = self.water_source(source_id)
+        if source is None:
             return Outcome(False, "There is no water to be had here yet.")
-        room = self.config.troughs.buckets_carried - self.buckets
-        if room <= 0:
-            return Outcome(False, "Your buckets are full.")
+        if litres <= 0:
+            return Outcome(False, "Your bucket is full.")
         if source.kind == WATER_BARREL:
-            held = int(self.barrels.get(source_id, 0.0) + 1e-9)
-            room = min(room, held)
-            if room <= 0:
+            held = self.barrels.get(source_id, 0.0)
+            litres = min(litres, held)
+            if litres <= 1e-6:
                 return Outcome(False, "The barrel is empty; it fills again with the rain and the water cart.")
-            self.barrels[source_id] -= room
-        self.buckets += room
-        return Outcome(True, f"You carry {self.buckets} bucket{'s' if self.buckets != 1 else ''} of water.")
+            self.barrels[source_id] = max(0.0, held - litres)
+        return Outcome(True, "You fill your bucket with water.", litres)
+
+    def barrel_room(self, barrel_id: int) -> float:
+        """The litres a barrel can still take (0 if it is no built barrel)."""
+        source = self.water_source(barrel_id)
+        if source is None or source.kind != WATER_BARREL:
+            return 0.0
+        return max(0.0, self.barrel_capacity() - self.barrels.get(barrel_id, 0.0))
+
+    def fill_barrel(self, barrel_id: int, litres: float) -> Outcome:
+        """Pour up to `litres` of water into a barrel; its ``amount`` is the litres it took."""
+        room = self.barrel_room(barrel_id)
+        if self.water_source(barrel_id) is None:
+            return Outcome(False, "That barrel is not built yet.")
+        if room <= 1e-6:
+            return Outcome(False, "The barrel is full to the brim.")
+        taken = min(room, max(0.0, litres))
+        self.barrels[barrel_id] = self.barrels.get(barrel_id, 0.0) + taken
+        return Outcome(True, "You pour the water into the barrel.", taken)
 
     def _trough(self, trough_id: int) -> Optional[TroughContents]:
         structure = self.layout.structures.get(trough_id)
@@ -540,18 +578,32 @@ class Farm:
             return None
         return self.troughs.setdefault(trough_id, TroughContents())
 
-    def pour_water(self, trough_id: int) -> Outcome:
+    def trough_water_room(self, trough_id: int) -> float:
+        """The litres of water a trough can still take (0 if it holds food, is full or is no trough)."""
+        contents = self._trough(trough_id)
+        if contents is None or not contents.takes(WATER, self.config):
+            return 0.0
+        troughs = self.config.troughs
+        held = 0.0 if contents.empty else contents.rations
+        return max(0.0, (troughs.water_rations - held) / troughs.water_rations * troughs.water_litres)
+
+    def pour_water(self, trough_id: int, litres: float) -> Outcome:
+        """Pour up to `litres` of water into a trough (``water_litres`` fill it); its ``amount`` is the litres
+        it took."""
         contents = self._trough(trough_id)
         if contents is None:
             return Outcome(False, "That trough is not built yet.")
-        if self.buckets <= 0:
-            return Outcome(False, "Fetch water at your well or barrel first.")
+        if litres <= 0:
+            return Outcome(False, "Fill your bucket at your well or barrel first.")
         if not contents.takes(WATER, self.config):
             return Outcome(False, "It holds food: tip it out first." if not contents.empty and contents.kind != WATER
                            else "It is full.")
-        contents.kind, contents.rations = WATER, self.config.troughs.water_rations
-        self.buckets -= 1
-        return Outcome(True, "You filled the trough with water.")
+        troughs = self.config.troughs
+        taken = min(litres, self.trough_water_room(trough_id))
+        start = 0.0 if contents.empty else contents.rations
+        contents.kind = WATER
+        contents.rations = min(troughs.water_rations, start + taken / troughs.water_litres * troughs.water_rations)
+        return Outcome(True, "You pour the water into the trough.", taken)
 
     def fill_food(self, trough_id: int, good: str, owner: Owner) -> Outcome:
         contents = self._trough(trough_id)
@@ -765,7 +817,7 @@ class Farm:
                                        contents.rations + self.rain * self.config.troughs.rain_fill_per_hour)
         barrel = self.config.structure(WATER_BARREL)
         for sid in self.barrels:
-            self.barrels[sid] = min(float(barrel.buckets), self.barrels[sid] + self.rain * barrel.rain_fill_per_hour)
+            self.barrels[sid] = min(barrel.litres, self.barrels[sid] + self.rain * barrel.rain_fill_per_hour)
 
     def _night(self, by_pen: Dict[Optional[Tile], List[Bird]], regions: Dict[Optional[Tile], Optional[Region]],
                season: str) -> None:
@@ -789,7 +841,7 @@ class Farm:
         self._pay_herder(t, owner)
         barrel = self.config.structure(WATER_BARREL)
         for sid in self.barrels:
-            self.barrels[sid] = min(float(barrel.buckets), self.barrels[sid] + barrel.refill_per_day)
+            self.barrels[sid] = min(barrel.litres, self.barrels[sid] + barrel.refill_per_day)
 
     def _bury(self, bird: Bird, t: datetime.datetime, cause: str) -> None:
         self.birds.pop(bird.id, None)
@@ -891,7 +943,6 @@ class Farm:
             "basket": self.basket.to_list(),
             "troughs": {str(k): v.to_list() for k, v in sorted(self.troughs.items())},
             "barrels": {str(k): v for k, v in sorted(self.barrels.items())},
-            "buckets": self.buckets,
             "feed_bin": dict(sorted(self.feed_bin.items())),
             "herder": self.herder.to_dict() if self.herder else None,
             "for_sale": self.for_sale,
@@ -935,10 +986,11 @@ class Farm:
                 contents = TroughContents(kind, float(value[1]))
                 contents.settle()
                 self.troughs[sid] = contents
+        # A farm saved before litres kept its barrels in buckets (its buckets carried are lost)
+        per = OLD_BUCKET_LITRES if int(data.get("farm_version", 1)) < 2 else 1.0
         for key, value in (data.get("barrels") or {}).items():
             if int(key) in self.layout.structures:
-                self.barrels[int(key)] = float(value)
-        self.buckets = max(0, min(int(data.get("buckets", 0)), self.config.troughs.buckets_carried))
+                self.barrels[int(key)] = min(self.barrel_capacity(), max(0.0, float(value) * per))
         self.feed_bin = {str(k): int(v) for k, v in (data.get("feed_bin") or {}).items()
                          if k in self.config.foods and int(v) > 0}
         self.herder = Herder.from_dict(data.get("herder"))

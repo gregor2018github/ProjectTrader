@@ -81,17 +81,30 @@ def test_filling_a_trough_takes_whole_units_from_stock(config, owner):
     assert farm.tip_out(trough).ok and farm.fill_food(trough, "Meat", owner).ok
 
 
-def test_water_is_fetched_in_buckets_from_the_barrel(config, owner):
+def test_water_is_drawn_from_the_barrel_and_poured_by_the_litre(config, owner):
     farm = penned_farm(config, owner)
     barrel = farm.layout.of_kind("water_barrel")[0].id
     trough = troughs_of(farm)[0]
-    assert "Fetch water" in farm.pour_water(trough).message
-    assert farm.fetch_water(barrel).ok and farm.buckets == config.troughs.buckets_carried
-    assert farm.barrels[barrel] == config.structure("water_barrel").buckets - farm.buckets
-    assert farm.pour_water(trough).ok and farm.buckets == config.troughs.buckets_carried - 1
-    farm.barrels[barrel] = 0
-    farm.buckets = 0
-    assert "empty" in farm.fetch_water(barrel).message
+    full = config.structure("water_barrel").litres
+    assert farm.barrels[barrel] == full                                  # a new barrel stands full
+    assert "Fill your bucket" in farm.pour_water(trough, 0).message
+    drawn = farm.draw_water(barrel, 10)
+    assert drawn.ok and drawn.amount == 10 and farm.barrels[barrel] == full - 10
+    litres = config.troughs.water_litres
+    poured = farm.pour_water(trough, 10)                                 # a bucket fills half of it
+    assert poured.ok and poured.amount == 10
+    assert farm.troughs[trough].rations == pytest.approx(config.troughs.water_rations * 10 / litres)
+    assert farm.trough_water_room(trough) == pytest.approx(litres - 10)
+    assert farm.pour_water(trough, 25).amount == pytest.approx(litres - 10)   # only what fits goes in
+    assert "full" in farm.pour_water(trough, 10).message
+    assert farm.fill_barrel(barrel, 10).amount == 10 and farm.barrels[barrel] == full
+    assert "full" in farm.fill_barrel(barrel, 10).message
+    farm.barrels[barrel] = 4
+    assert farm.draw_water(barrel, 10).amount == 4                       # what is left of it
+    assert "empty" in farm.draw_water(barrel, 10).message
+    well = farm.layout.add("well", (0, 0), "")
+    well.built = True
+    assert farm.draw_water(well.id, 10).amount == 10                     # a well never runs dry
 
 
 def test_good_food_lays_more_and_herbs_heal(config, owner):
@@ -193,8 +206,7 @@ def test_hungry_with_water_lasts_longer_than_thirsty(config, owner):
         farm = penned_farm(config, owner)
         add_birds(farm, owner, hens=1)
         if water:
-            farm.buckets = 1
-            farm.pour_water(troughs_of(farm)[0])
+            farm.pour_water(troughs_of(farm)[0], farm.config.troughs.water_litres)
         start = farm.clock
         while farm.birds and farm.clock - start < datetime.timedelta(days=20):
             farm.update(farm.clock + datetime.timedelta(hours=1), owner)

@@ -29,6 +29,8 @@ HOVER_GLOW_EXTENSION = 4  # Fixed pixel amount to extend the sprite on each side
 HOVER_OFFSET_X = 0   # Pixel offset to the right
 HOVER_OFFSET_Y = 0  # Pixel offset upwards
 HOVER_TINT = (245, 245, 220, 160)  # Beige with transparency
+#: The wells' menu option filling the player's bucket (water_bucket.py)
+FILL_BUCKET_OPTION = "Fill Your Bucket"
 # Something waiting to be done there (the chopping stump while today's wood is not chopped):
 # a soft golden halo, breathing slowly; the hover's beige takes over under the mouse
 AVAILABLE_TINT = (255, 214, 110, 150)         # see-through, like the hover's beige
@@ -460,6 +462,7 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
     if isinstance(house, Well):
         options.insert(0, "Throw Rock")
         options.insert(0, "Throw Coin")
+        options.insert(0, FILL_BUCKET_OPTION)       # the player's bucket (water_bucket.py)
 
     if house.name == "Stomp":
         options.insert(0, "Chop Wood")
@@ -575,6 +578,17 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
             from ...models.depot import START
             from .warehouse_inventory import open_warehouse_inventory
             open_warehouse_inventory(game_state, house, START)
+            return
+
+        if option_text == FILL_BUCKET_OPTION and isinstance(house, Well):
+            from .water_bucket import WELL, use_on
+            bucket = getattr(getattr(game_state.game, "player", None), "bucket", None)
+            if bucket is not None and bucket.full:
+                game_state.show_warning("Your bucket is full.")
+            else:
+                message = use_on(game_state, house, WELL)
+                if message:
+                    game_state.show_warning(message)
             return
 
         if option_text == "Throw Coin" and isinstance(house, Well):

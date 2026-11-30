@@ -13,6 +13,7 @@ from .ui.layout_modules.chart_view import draw_chart
 from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
 from .ui.helper_modules.building_hammer import BuildingHammer
 from .ui.helper_modules.felling_axe import FellingAxe
+from .ui.helper_modules.water_bucket import WaterBucket
 from .models.ground_items import GroundItems
 from .models.tree_felling import FelledTrees
 from .ui.layout_modules.depot_view_chart import draw_depot_chart
@@ -245,6 +246,8 @@ class Game:
         self.building_hammer = BuildingHammer()
         #: The felling axe at work on the trees of the player's land (ui/helper_modules/felling_axe.py)
         self.felling_axe = FellingAxe()
+        #: The bucket carrying water from the wells to the troughs, or onto the ground (ui/helper_modules/water_bucket.py)
+        self.water_bucket = WaterBucket()
         self.farm_map.sync(self.state.date)
 
         # Queue of notices (license expiry, rank changes) to be shown as info dialogs one at a time
@@ -375,11 +378,16 @@ class Game:
         self.farm = Farm.from_dict(save_data.get("chicken_farm"), load_farm_config(), self.sim.seed, self.state.date)
         # Its land is the player's property; a save from before that was so gets the records filled in
         self.depot.sync_land(self.farm.land.owned, self.farm.land.price)
+        # Its chickens not in a pen lie in the hands or a storage; a save from before that gets them placed
+        self.depot.sync_birds(self.farm.crate)
+        self._crate_seen = tuple(self.farm.crate)
         # The trees felled are off the map before the farm looks where they stand; a save without them felled none
         self.felled_trees.load(save_data.get("felled_trees"))
         self.game_map.tmx_map.set_felled(self.felled_trees.ids)
         self.ground_items.load(save_data.get("ground_items"))
         self.felling_axe.reset()
+        self.water_bucket.reset()
+        self.game_map.puddles.clear_poured()
         self.farm_map.reset(self.farm, self.state.date)
         self.lost_sheep_map.sync(self.game_map.map_player.feet)
         self.tiredness.restart(self.state.date)
@@ -619,6 +627,11 @@ class Game:
         """Run the player's farm up to the clock: sell what the herder took to market, tell what happened,
         and keep the map in step (models/player_farm.py)."""
         self.farm.update(self.state.date, self.farm_owner, self.weather.rain)
+        # The chickens not in a pen lie in slots of the hands or a storage (chicken_carrying.py)
+        crate = tuple(self.farm.crate)
+        if crate != getattr(self, "_crate_seen", None):
+            self.depot.sync_birds(crate)
+            self._crate_seen = crate
         units = self.farm.take_for_sale()
         if units:
             paid = self.sim.trade_with_player("Eggs", units, buying=False) * (1.0 - self.depot.fee_rate_on("Eggs", self.state.date))
@@ -826,6 +839,8 @@ class Game:
                     self.game_map.tmx_map.street_life.raining = max(self.weather.rain, self.weather.snow) >= STROLL_RAIN_FROM
                     self._advance_harvest()
                     self.game_map.puddles.update(self.weather.puddle_level)
+                    # ...and the puddles poured out of the bucket dry up (puddles.py)
+                    self.game_map.puddles.dry(self.state.date, self.weather.rain, self.weather.clouds)
                     # The pen's chickens age: one whose days are over is replaced by a chick (models/chickens.py)
                     self.flock.update(self.state.date)
                     self.game_map.tmx_map.sync_chickens(self.flock.hens, self.state.date)
@@ -1234,6 +1249,8 @@ class Game:
                 self.building_hammer.update(delta_time, self.state)
                 # And the felling axe chops, the tree wiggles and falls (felling_axe.py)
                 self.felling_axe.update(delta_time, self.state)
+                # And the water poured out of the bucket splashes (water_bucket.py)
+                self.water_bucket.update(delta_time)
 
                 # Draw minigame overlay if active (e.g. woodhacking)
                 if self.state.minigame:
@@ -1288,7 +1305,7 @@ class Game:
                     cursor.use(self.state.contract_acquisition.cursor_pointer())
                 else:
                     cursor.use(self.building_hammer.pointer(self.state) or self.felling_axe.pointer(self.state)
-                               or "hand")
+                               or self.water_bucket.pointer(self.state) or "hand")
 
                 pygame.display.update()
         except KeyboardInterrupt:

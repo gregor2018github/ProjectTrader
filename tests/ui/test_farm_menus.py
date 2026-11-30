@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
+from src.models.bucket import Bucket
+
 from src.models.player_farm import FarmOnMap
 from src.sim.farm.farm import Farm
 from src.sim.farm.owner import Purse
@@ -35,7 +37,8 @@ def _game():
     tmx = SimpleNamespace(tile_size=32, houses=[], farm_chickens=[])
     on_map = FarmOnMap(farm, tmx)
     on_map.sync(later)
-    game = SimpleNamespace(farm=farm, farm_owner=owner, farm_map=on_map, depot=SimpleNamespace(money=owner.money))
+    game = SimpleNamespace(farm=farm, farm_owner=owner, farm_map=on_map, depot=SimpleNamespace(money=owner.money),
+                           player=SimpleNamespace(bucket=Bucket()))
     state = SimpleNamespace(game=game, date=later, warnings=[])
     state.show_warning = state.warnings.append
     return state, tmx
@@ -58,13 +61,21 @@ def test_each_structure_offers_its_own_work():
     assert farm_menus.FETCH_OPTION in farm_menus.farm_options(state, _house(tmx, "well", farm))
 
 
-def test_water_from_the_well_into_the_trough():
+def test_water_from_the_well_into_the_trough_in_the_players_bucket():
     state, tmx = _game()
     farm = state.game.farm
+    bucket = state.game.player.bucket
+    trough = _house(tmx, "trough", farm)
+    farm_menus.do_farm_option(state, trough, farm_menus.POUR_OPTION)
+    assert state.warnings[-1] == "Your bucket is empty. Fill it at a well."
     farm_menus.do_farm_option(state, _house(tmx, "well", farm), farm_menus.FETCH_OPTION)
-    farm_menus.do_farm_option(state, _house(tmx, "trough", farm), farm_menus.POUR_OPTION)
-    assert farm.troughs[farm.layout.of_kind("trough")[0].id].kind == "water"
-    assert "filled" in state.warnings[-1]
+    assert bucket.full and bucket.litres == 10
+    farm_menus.do_farm_option(state, _house(tmx, "well", farm), farm_menus.FETCH_OPTION)
+    assert state.warnings[-1] == "Your bucket is full."
+    farm_menus.do_farm_option(state, trough, farm_menus.POUR_OPTION)
+    contents = farm.troughs[farm.layout.of_kind("trough")[0].id]
+    assert contents.kind == "water" and contents.fill(farm.config) == pytest.approx(0.5)   # half: 10 of 20 l
+    assert bucket.empty and "10 l" in state.warnings[-1]
 
 
 def test_the_pen_report_reads():

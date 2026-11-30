@@ -27,11 +27,13 @@ from .birds import HEN, ROOSTER
 from .config import FarmConfig, load_config
 from .farm import Farm
 from .owner import Purse
-from .troughs import WATER, TroughContents
+from .troughs import TroughContents
 
 HOUR = datetime.timedelta(hours=1)
 START_MONEY = 2_000.0
 CHORE_HOUR = 9
+#: Litres to the player's bucket (models/bucket.py; the sim does not import the game)
+BUCKET_LITRES = 10.0
 
 
 @dataclass(frozen=True)
@@ -161,12 +163,10 @@ def chores(farm: Farm, owner: MarketOwner, strategy: Strategy, now: datetime.dat
         contents = farm.troughs.setdefault(trough, TroughContents())
         wants_water = index % 2 == 0
         if wants_water:
-            if contents.empty or contents.kind == WATER:
-                if farm.buckets == 0:
-                    farm.fetch_water(barrel)
-                    if farm.buckets == 0:
-                        farm.buckets = 1           # fetched from the river instead
-                farm.pour_water(trough)
+            # Bucket after bucket from the barrel, or from the river when it is dry, till the trough is full
+            while farm.trough_water_room(trough) > 1e-6:
+                drawn = farm.draw_water(barrel, BUCKET_LITRES).amount or BUCKET_LITRES
+                farm.pour_water(trough, drawn)
         else:
             if not contents.empty and contents.kind != strategy.food:
                 farm.tip_out(trough)

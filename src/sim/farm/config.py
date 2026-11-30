@@ -69,9 +69,9 @@ class StructureDef:
     build_hours: float
     footprint: Tuple[int, int] = (0, 0)     # tiles wide, high; (0, 0) for a fence or gate (an edge)
     capacity: int = 0                       # a coop's places for the night
-    buckets: int = 0                        # a barrel's water, in buckets (a well's is endless)
-    refill_per_day: float = 0.0             # buckets a barrel gets back a day
-    rain_fill_per_hour: float = 0.0         # ...and buckets an hour at full rain
+    litres: float = 0.0                     # a barrel's water, in litres (a well's is endless)
+    refill_per_day: float = 0.0             # litres a barrel gets back a day
+    rain_fill_per_hour: float = 0.0         # ...and litres an hour at full rain
     stone: int = 0                          # Stone it takes besides its wood (the big coop's and the well's masonry)
 
     def materials(self) -> Dict[str, int]:
@@ -92,7 +92,7 @@ class TroughConfig:
     water_rations: float          # hen-days of water a full trough holds
     food_rations: float           # hen-days of food
     rain_fill_per_hour: float     # rations of water an hour at full rain (only into water)
-    buckets_carried: int          # buckets the player carries at once; one fills a trough
+    water_litres: float           # litres of water a full trough holds (the player's bucket holds 10, models/bucket.py)
 
 
 @dataclass(frozen=True)
@@ -302,7 +302,7 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
             kind, str(_need(raw, "name", where)), _positive(_need(raw, "coin", where), where + ".coin", True),
             int(_positive(_need(raw, "wood", where), where + ".wood", True)),
             _positive(_need(raw, "build_hours", where), where + ".build_hours"),
-            footprint, int(raw.get("capacity", 0)), int(raw.get("buckets", 0)),
+            footprint, int(raw.get("capacity", 0)), float(raw.get("litres", 0.0)),
             float(raw.get("refill_per_day", 0.0)), float(raw.get("rain_fill_per_hour", 0.0)),
             int(_positive(raw.get("stone", 0), where + ".stone", True)))
         if structures[kind].coin < 1:
