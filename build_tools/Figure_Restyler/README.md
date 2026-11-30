@@ -24,10 +24,13 @@ noisy 208 x 336 picture the image model gave:
 3. The head is drawn by hand: `heads/front.txt`, `left.txt`, `back.txt`,
    one character per logical pixel (`HEAD` the colours: `D d h g G y` the
    ginger hair from ink to highlight, `1 2 3` skin, `w v b` eyes, `4 5 6`
-   the ears' shading, `k o n` inks, `M` the mouth). Above the row `CUT[dir]`
+   the ears' shading, `k o n` inks, `M` a mouth, `c` the collar in the chin's shadow). Above the row `CUT[dir]`
    a `.` clears Bartholomew's head; below it a `.` keeps the body, so the
-   beard may hang over the collar. Each frame pastes it at the shift
+   whiskers may hang over the collar. Each frame pastes it at the shift
    Bartholomew's face has there, so it bobs with his walk.
+   Just under the cut, his neck and dark nape hair are hidden too
+   (`NAPE_ROWS`), and any loose bit of `SPECK` cells or fewer is dropped,
+   so nothing of him is left floating beside the new head.
 4. The grid is scaled back up x4 at the frame's phase. Right is left
    mirrored, as in his frames.
 

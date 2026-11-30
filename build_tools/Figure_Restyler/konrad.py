@@ -78,12 +78,17 @@ HEAD = {
     'd': (104, 42, 16), 'h': (150, 66, 26), 'g': (190, 96, 38),
     'G': (220, 132, 60), 'y': (240, 172, 104),               # ginger
     'M': (86, 32, 24),                                       # mouth
+    'c': BODY['m'],                     # the collar in the chin's shadow
 }
 # rows of the head file above which the old head is cleared (Bartholomew's
 # collar starts there on the standing frame)
-CUT = {'front': 42, 'left': 35, 'back': 38}
+CUT = {'front': 42, 'left': 38, 'back': 38}
 # rows under the cut where his neck and dark hair are hidden too
 NAPE_ROWS = 3
+# what is hidden there (his neck, stray black, dark hair) and what is inked
+# (from the front his chin's shading, the shadow between chin and collar)
+NAPE_HIDES = {'front': '', 'left': '123bghHK', 'back': '123bghHK'}
+NAPE_INKS = {'front': '123', 'left': '', 'back': ''}
 
 
 def load(d, f):
@@ -110,6 +115,33 @@ def best_shift(ref, m, r=6):
             if iou > best[0]:
                 best = (iou, dy, dx)
     return best[1], best[2]
+
+
+SPECK = 4       # loose bits of at most this many cells are dropped
+
+
+def specks(seen):
+    """Cells in loose bits of at most SPECK cells (what of Bartholomew is
+    left beside the new head), 4-connected."""
+    H, W = seen.shape
+    done = np.zeros_like(seen)
+    out = np.zeros_like(seen)
+    for y0, x0 in zip(*np.nonzero(seen)):
+        if done[y0, x0]:
+            continue
+        part, stack = [], [(y0, x0)]
+        done[y0, x0] = True
+        while stack:
+            y, x = stack.pop()
+            part.append((y, x))
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < H and 0 <= xx < W and seen[yy, xx] and not done[yy, xx]:
+                    done[yy, xx] = True
+                    stack.append((yy, xx))
+        if len(part) <= SPECK:
+            for y, x in part:
+                out[y, x] = True
+    return out
 
 
 def read_head(d):
@@ -164,7 +196,8 @@ def compose():
             seen[:max(cut + dy, 0)] = False
             nape = np.zeros_like(seen)
             nape[max(cut + dy, 0):max(cut + dy + NAPE_ROWS, 0)] = True
-            seen[nape & np.isin(chars, list('123ghHK'))] = False
+            seen[nape & np.isin(chars, list(NAPE_HIDES[d]))] = False
+            rgb[nape & np.isin(chars, list(NAPE_INKS[d]))] = HEAD['k']
             # ... and put Konrad's where his was
             for y in range(head.shape[0]):
                 for x in range(head.shape[1]):
@@ -174,7 +207,8 @@ def compose():
                         continue
                     rgb[Y, X] = HEAD[ch]
                     seen[Y, X] = True
-            big = np.zeros((H, W, 4), np.uint8)
+            seen &= ~specks(seen)
+            big =np.zeros((H, W, 4), np.uint8)
             big[..., :3] = rgb
             big[..., 3] = np.where(seen, 255, 0)
             big = big.repeat(CELL, 0).repeat(CELL, 1)
