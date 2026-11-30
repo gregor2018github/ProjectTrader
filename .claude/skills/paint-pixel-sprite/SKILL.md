@@ -181,7 +181,7 @@ first version was made that way and had to be redone. Instead:
    character (`BODY`), position rules where a character means two things.
    A band (the coat's hem) is the last few cells of each column.
 4. **Draw what is new as text**, one character per logical pixel
-   (`Figure_Restyler/heads/<dir>.txt`): a first draft may be made by code
+   (`Figure_Restyler/heads/<name>/<dir>.txt`): a first draft may be made by code
    (ellipses, quantised shading), then fix it pixel by pixel in the text.
    Print the grid with a column ruler, change cells with a small script that
    asserts the row length, render, look at 2x, repeat. Watch for holes where
@@ -190,10 +190,61 @@ first version was made that way and had to be redone. Instead:
    (`NAPE_ROWS`).
 5. **Rigid parts follow the walk by a shift**: match a part that does not
    change (the face's skin and eyes) between the standing frame and each
-   frame on the grid (`best_shift`) and paste the drawn part there.
+   frame on the grid (`best_shift`) and paste the drawn part there. **The
+   standing frame's head leads**: even a head that is only recoloured is
+   taken from the standing frame into every frame (`Figure.lead`), never
+   left as each frame has it, since the image model redraws the face a
+   little in every frame (a second eye from the side, a thicker edge) and
+   the walk then flickers.
 6. **Scale back up** x4 nearest at each frame's own phase (`upscale`), so the
    frame stays where the original was.
+
+The shared machinery is `Figure_Restyler/restyle.py`: a variant is a
+`Figure` (source, named palette, `recolour`, head colours, `cut`), as
+`konrad.py` (head replaced) and `mechthild.py` (Lucia recoloured, `cut` 0, a
+braid laid over her, placed from behind by her bonnet) are. A colour that
+means two things is told apart by place or by its neighbours
+(`restyle.neighbours`: Lucia's darkest olive inks her dress where the dress
+is round it and shades her apron elsewhere; her bonnet's whites beside a
+pupil are an eye). Small regular shapes such as a plait are easier drawn by
+hand as a few rows of text and repeated than generated.
 
 Preview the whole sheet (all directions and frames) before writing; right is
 the left mirrored. The same approach suits any image-model sprite that needs
 a small change: reduce, edit the characters, scale up.
+
+### Lessons from Konrad and Mechthild
+
+- **The walking frames are not the standing frame.** Lucia's standing frame
+  used her bonnet's greys only in the bonnet; in her walk the same greys and
+  her apron's olives outline the dress, the face and the hands. A rule by
+  colour and height turned those outlines into beige linen and scarf red.
+  Print a *walking* frame as characters too before writing rules, and decide
+  every colour that means more than one thing by its 8 neighbours: with
+  enough see-through neighbours it is an outline (ink), with enough of the
+  bonnet's colours round it the scarf, otherwise the material most of its
+  neighbours are (`GROUPS`, `AMBIGUOUS` in `mechthild.py`).
+- **Eyes need their own rule.** Whatever is within a few cells of a pupil is
+  the eye (white stays white, its greys become ink), before any recolouring.
+- **The standing frame's head leads** in every frame (`Figure.lead`, or a
+  drawn head): the image model's faces differ a little per frame, and from
+  the side that shows as a second eye that flickers.
+- **Find gaps by code, not by eye.** List the see-through cells lying between
+  two drawn cells around where the new head meets the old body, in every
+  frame of every direction (a few lines over `restyle.compose`'s frames
+  reduced back to the grid); `restyle.gaps` inks them. Check the standing
+  frame too: Konrad had a see-through pixel beside his eye from the start,
+  where a source colour had no character in the drafted head file.
+- **Hiding the source's leftovers under the head** (`nape_hides`) can open a
+  hole where that row was all that joined head and body (Mechthild's chin
+  from the front); the gap filling closes it, so run the gap check after any
+  change there.
+- **Shared code must not move other figures.** After changing `restyle.py`,
+  run the other variants and compare their frames' checksums (`md5sum` over
+  the folder before and after) unless the change is meant to fix them too.
+- **Iterate on files idempotently.** Let a script that edits a head file
+  reset what it paints before painting it, so it can be run again; never
+  restore files from git to start over, which loses the work in between.
+- **A new figure** is its folder under `npcs/` with the frames and an
+  `npc.json` (`name`, `gender`); the folder's prefix is the social class.
+  Check `discover_townsfolk` finds it and run the townsfolk tests.
