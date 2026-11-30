@@ -54,8 +54,6 @@ def map_ghost(game_map: 'GameMap'):
     return None if figure is None or figure.is_hidden else figure
 
 
-
-
 def iter_figurines(game_map: 'GameMap') -> Iterator['Figurine']:
     """Yield every figurine in sight on the map, in render-queue order (player last)."""
     for figurine in (*game_map.tmx_map.sheep, *game_map.tmx_map.chickens, *game_map.tmx_map.farm_chickens,
@@ -207,6 +205,13 @@ def show_figurine_menu(
     if not options:
         return False
 
+    def close_menu_keeping_question() -> None:
+        # A farm action may have put a question in the menu's place (chicken_carrying.py): it stays
+        question = game_state.info_window if game_state.info_window is not menu else None
+        menu.close()
+        if question is not None:
+            game_state.info_window = question
+
     def menu_callback(option_text: str) -> None:
         if option_text == farm_menus.RELEASE_OPTION:
             farm_menus.release_where_standing(game_state)
@@ -214,10 +219,10 @@ def show_figurine_menu(
             return
         if option_text == farm_menus.PICK_UP_OPTION:
             farm_menus.pick_up(game_state, figurine)
-            menu.close()
+            close_menu_keeping_question()
             return
         if isinstance(figurine, TraderFarmer) and farm_menus.do_farmer_option(game_state, option_text):
-            menu.close()
+            close_menu_keeping_question()
             return
         if option_text == "Inventory":
             from .player_inventory import open_player_inventory

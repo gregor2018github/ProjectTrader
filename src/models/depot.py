@@ -9,6 +9,7 @@ from .statistics import Statistics
 from ..sim.calendar import seasons_to_days
 
 START = "start"  # the starting storage's key in Depot.storage_order; a warehouse's is its Tiled id
+BIRD_GOOD = "Chicken"  # what a slot holding a live chicken of the farm says it holds (no good of goods.json)
 #: Depot.properties' key for the farm land bought from the town, a record per plot (see LAND)
 LAND = "land"
 LAND_PLOT_NAME = "Farm Plot"
@@ -1098,6 +1099,89 @@ class Depot:
         """How many more units of a good the player's hands (the pack) can take."""
         return self._room([(None, self.pack_slots, PACK_SLOT_SIZE, None)], good_name, True)
 
+    # -- live chickens -------------------------------------------------------------------
+    #
+    # A chicken of the player's farm that is not in a pen (``Farm.crate``) lies in a
+    # slot of its own, one bird to a slot: {"good": BIRD_GOOD, "qty": 1, "bird": id}.
+    # It is in the hands (a pack slot) or put away in a storage, in an empty slot
+    # not kept for a good (a chicken is no good, so a storage's filter does not
+    # stop it). It is not in good_stock and has no price: the farm owns the bird,
+    # the slot only says where it is. Goods never go into a chicken's slot.
+
+    @staticmethod
+    def is_bird_slot(slot: Dict[str, Any]) -> bool:
+        return slot.get("bird") is not None
+
+    @staticmethod
+    def _bird_slot_free(slot: Dict[str, Any]) -> bool:
+        return slot["good"] is None and slot.get("reserved") is None
+
+    def _all_slot_lists(self) -> List[Tuple[Any, List[Dict[str, Any]]]]:
+        """(key, slots) of the hands (key None) and every storage."""
+        return [(None, self.pack_slots)] + [(key, slots) for key, slots, _, _ in self._ordered_storages()]
+
+    def carried_birds(self) -> List[int]:
+        """The ids of the chickens in the player's hands, in slot order."""
+        return [slot["bird"] for slot in self.pack_slots if self.is_bird_slot(slot)]
+
+    def bird_places(self) -> Dict[int, Any]:
+        """Where each chicken lies: None for the hands, else its storage's key."""
+        return {slot["bird"]: key for key, slots in self._all_slot_lists() for slot in slots
+                if self.is_bird_slot(slot)}
+
+    def has_hand_free(self) -> bool:
+        """Whether a hand is free for a chicken."""
+        return any(self._bird_slot_free(slot) for slot in self.pack_slots)
+
+    def storage_for_bird(self) -> Optional[Any]:
+        """The first storage in the priority list with a free slot for a chicken, or None."""
+        for key, slots, _, _ in self._ordered_storages():
+            if any(self._bird_slot_free(slot) for slot in slots):
+                return key
+        return None
+
+    @classmethod
+    def _put_bird(cls, slots: List[Dict[str, Any]], bird_id: int) -> bool:
+        for slot in slots:
+            if cls._bird_slot_free(slot):
+                slot["good"], slot["qty"], slot["bird"] = BIRD_GOOD, 1, bird_id
+                return True
+        return False
+
+    def carry_bird(self, bird_id: int) -> bool:
+        """Take a chicken into the hands; False without a free hand."""
+        return self._put_bird(self.pack_slots, bird_id)
+
+    def store_bird(self, bird_id: int, key: Any = None) -> bool:
+        """Put a chicken in a storage (this one, or the first with room); False without room."""
+        key = self.storage_for_bird() if key is None else key
+        storage = self._storage(key) if key is not None else None
+        return storage is not None and self._put_bird(storage[0], bird_id)
+
+    def remove_bird(self, bird_id: int) -> bool:
+        """Free the slot a chicken lies in (let out, sold, dead); False if it lay in none."""
+        for _, slots in self._all_slot_lists():
+            for slot in slots:
+                if slot.get("bird") == bird_id:
+                    slot["good"], slot["qty"] = None, 0
+                    del slot["bird"]
+                    return True
+        return False
+
+    def sync_birds(self, crate: Iterable[int]) -> None:
+        """Make the chickens' slots agree with the farm's crate: free the slots of birds no longer in it,
+        and give each bird in it without one a slot (the hands first, then the storages, and failing
+        both an extra slot of the starting storage, as ``settle_storage`` gives goods that do not fit)."""
+        wanted = list(dict.fromkeys(crate))
+        for bird_id in set(self.bird_places()) - set(wanted):
+            self.remove_bird(bird_id)
+        placed = self.bird_places()
+        for bird_id in wanted:
+            if bird_id in placed:
+                continue
+            if not (self.carry_bird(bird_id) or self.store_bird(bird_id)):
+                self.starting_slots.append({"good": BIRD_GOOD, "qty": 1, "bird": bird_id})
+
     def pick_up(self, good_name: str, quantity: int, date: datetime.datetime) -> bool:
         """Take goods lying on the ground into the player's hands, all of them or none (models/ground_items.py).
 
@@ -1164,6 +1248,13 @@ class Depot:
         slot = source[index]
         if slot["good"] is None or quantity <= 0:
             return 0
+        if self.is_bird_slot(slot):
+            # A chicken goes whole into a free slot of its own, whatever the filters
+            if not self._put_bird(target, slot["bird"]):
+                return 0
+            slot["good"], slot["qty"] = None, 0
+            del slot["bird"]
+            return 1
         quantity = min(quantity, slot["qty"])
         moved = quantity - self._fill([(None, target, target_size, accepts)], slot["good"], quantity)
         slot["qty"] -= moved
@@ -1218,17 +1309,18 @@ class Depot:
             # A pack slot from when they held more: the rest goes back into storage below
             slot["qty"] = min(slot["qty"], PACK_SLOT_SIZE)
 
+        # The chickens' slots are left where they are: they hold no goods (sync_birds keeps them)
         held: Dict[str, int] = {}
         for slots, _ in self._storages() + [(self.pack_slots, PACK_SLOT_SIZE)]:
             for slot in slots:
-                if slot["good"] is not None:
+                if slot["good"] is not None and not self.is_bird_slot(slot):
                     held[slot["good"]] = held.get(slot["good"], 0) + slot["qty"]
         if held == {g: q for g, q in self.good_stock.items() if q > 0}:
             return
 
         carried: Dict[str, int] = {}
         for slot in sorted(self.pack_slots, key=lambda s: -s["qty"]):
-            if slot["good"] is not None:
+            if slot["good"] is not None and not self.is_bird_slot(slot):
                 slot["qty"] = max(0, min(slot["qty"], self.good_stock.get(slot["good"], 0) - carried.get(slot["good"], 0)))
                 if slot["qty"] == 0:
                     slot["good"] = None
@@ -1237,8 +1329,10 @@ class Depot:
 
         for slots, _ in self._storages():
             for slot in slots:
-                slot["good"], slot["qty"] = None, 0
-        del self.starting_slots[STARTING_STORAGE_SLOTS:]
+                if not self.is_bird_slot(slot):
+                    slot["good"], slot["qty"] = None, 0
+        extra = self.starting_slots[STARTING_STORAGE_SLOTS:]
+        self.starting_slots[STARTING_STORAGE_SLOTS:] = [s for s in extra if self.is_bird_slot(s)]
         stored = {g: q - carried.get(g, 0) for g, q in self.good_stock.items()}
         for good_name, quantity in sorted(stored.items(), key=lambda item: -item[1]):
             left = self._store_goods(good_name, quantity) if quantity > 0 else 0

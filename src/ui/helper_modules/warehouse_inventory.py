@@ -118,6 +118,9 @@ class WarehouseInventory(InventoryWindow):
             if reserved is not None:
                 return f"Empty slot kept for {reserved}  ·  holds up to {section.slot_size}"
             return f"Empty slot  ·  holds up to {section.slot_size} of one good"
+        if slot.get("bird") is not None:
+            return self._bird_tooltip(slot["bird"], "click: carry it" if section.kind == WAREHOUSE
+                                      else "click: put it away here")
         worth = f"worth {self._price(good_name) * qty:,.0f}g"
         if section.by_hand:
             return f"{good_name}  ·  {worth}  ·  click: store"
@@ -286,6 +289,19 @@ class WarehouseInventory(InventoryWindow):
             slot = (self.depot.warehouse_slots(self.key) if kind == WAREHOUSE
                     else self.depot.pack_slots)[index]
             if slot["good"] is None:
+                return
+            if slot.get("bird") is not None:
+                # A live chicken goes whole, into a free slot of its own
+                name = self._bird_name(slot["bird"]).lower()
+                if kind == WAREHOUSE:
+                    if self.depot.carry_from_warehouse(self.key, index, 1) == 0:
+                        self.game_state.show_warning(f"Your hands are full: there is no room for the {name}.")
+                elif self.depot.store_in_warehouse(self.key, index, 1) == 0:
+                    if any(s["good"] is None for s in self.depot.warehouse_slots(self.key)):
+                        self.game_state.show_warning(f"No free slot here for the {name}: the empty ones are "
+                                                     f"kept for goods.")
+                    else:
+                        self.game_state.show_warning(f"There is no room for the {name} here.")
                 return
             good_name, wanted = slot["good"], 1 if one else slot["qty"]
             if kind == WAREHOUSE:

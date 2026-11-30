@@ -321,7 +321,8 @@ class InventoryWindow:
         # Redraw the panel only when something on it changed
         slots = self._read_slots()
         footer = self._footer(slots)
-        key = tuple(tuple((s["good"], s["qty"], s.get("reserved")) for s in slots[kind]) for kind in self.sections)
+        key = tuple(tuple((s["good"], s["qty"], s.get("reserved"), s.get("bird")) for s in slots[kind])
+                    for kind in self.sections)
         key += (footer, self._extra_key())
         if key != self._panel_key:
             self._slots = slots
@@ -455,12 +456,14 @@ class InventoryWindow:
         else:
             pygame.draw.rect(surf, BEIGE, box)
             pygame.draw.rect(surf, DARK_BROWN, box, 2)
-            icon = self._icon(good_name)
+            icon = self._slot_icon(slot, ICON_SIZE)
             if icon:
                 surf.blit(icon, icon.get_rect(center=(box.centerx, box.top + 8 + ICON_SIZE // 2)))
-            name = self.small_font.render(good_name, True, DARK_BROWN)
+            bird = slot.get("bird")
+            label = self._bird_name(bird) if bird is not None else good_name
+            name = self.small_font.render(label, True, DARK_BROWN)
             surf.blit(name, name.get_rect(centerx=box.centerx, bottom=box.bottom - 24))
-            amount = self.small_font.render(f"{qty} / {slot_size}", True, DARK_GRAY)
+            amount = self.small_font.render("alive" if bird is not None else f"{qty} / {slot_size}", True, DARK_GRAY)
             surf.blit(amount, amount.get_rect(centerx=box.centerx, bottom=box.bottom - 6))
 
         if reservations:
@@ -480,6 +483,23 @@ class InventoryWindow:
             return
         pygame.draw.rect(surf, BEIGE, box)
         pygame.draw.rect(surf, DARK_BROWN, box, 2)
-        icon = self._icon(slot["good"], HAND_ICON_SIZE)
+        icon = self._slot_icon(slot, HAND_ICON_SIZE)
         if icon:
             surf.blit(icon, icon.get_rect(center=box.center))
+
+    # A live chicken of the farm in a slot of its own (chicken_carrying.py): that very chicken's picture
+
+    def _slot_icon(self, slot: Dict[str, Any], icon_size: int) -> Optional[pygame.Surface]:
+        """The picture of what a slot holds: its good's, or the chicken in it."""
+        if slot.get("bird") is not None:
+            from .chicken_carrying import bird_icon
+            return bird_icon(self.game_state.game, slot["bird"], icon_size)
+        return self._icon(slot["good"], icon_size)
+
+    def _bird_name(self, bird_id: int) -> str:
+        from .chicken_carrying import bird_name
+        return bird_name(self.game_state.game, bird_id)
+
+    def _bird_tooltip(self, bird_id: int, action: str) -> str:
+        from .chicken_carrying import bird_words
+        return f"{bird_words(self.game_state.game, bird_id)}  ·  {action}"
