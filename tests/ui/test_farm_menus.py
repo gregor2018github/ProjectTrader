@@ -80,13 +80,6 @@ def test_water_from_the_well_into_the_trough_in_the_players_bucket():
     assert bucket.empty and "10 l" in state.warnings[-1]
 
 
-def test_the_pen_report_reads():
-    state, tmx = _game()
-    farm = state.game.farm
-    report = farm_menus.pen_report(state.game, farm.layout.pens().pens()[0], state.date)
-    assert "places in the coops: 8" in report
-
-
 def test_the_build_mode_picks_the_nearest_edge():
     mode = FarmBuildMode()
     mode._game_map = SimpleNamespace(tmx_map=SimpleNamespace(tile_size=32))

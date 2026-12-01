@@ -12,7 +12,7 @@ breeds the flock. The plan it was built from is `chicken_farm_plan.md`.
 | Every number | `assets/data/chicken_farm.json` |
 | Headless runs | `python -m src.sim.farm.run --years 8 --seeds 1 2 3` (`run.py`) |
 | On the map | `src/models/player_farm.py` (owner adapter, structures as houses, chickens), `player_farm_pictures.py` |
-| Menus, build mode, ledger | `src/ui/helper_modules/farm_menus.py`, `farm_build_mode.py`, `farm_ledger_window.py` |
+| Menus, build mode, sheets | `src/ui/helper_modules/farm_menus.py`, `farm_build_mode.py`, `pen_window.py`, `farm_ledger_window.py` |
 | Save | the `"chicken_farm"` block (`Farm.to_dict`); a save without it has no farm |
 | Tests | `tests/sim/farm/` (the rules), `tests/models/test_player_farm.py`, `tests/ui/test_farm_menus.py` |
 
@@ -101,8 +101,12 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   comes out of the player's stores wherever it lies, the herder's feed bin's too; only a building's
   Wood and Stone must be carried to it in the hands (see Building). A trough holds
   water or one food at a time and shows which. **Collect Eggs** at a coop or trough gathers the pen's
-  eggs; whole dozens go into the stock as Eggs, loose ones stay in a basket. **Look at the Pen** sums
-  it up.
+  eggs; whole dozens go into the stock as Eggs, loose ones stay in a basket. **Look at the Pen** at a coop
+  sums it up on a parchment sheet (`pen_window.py`): water and food bars filled by the days the pen's
+  troughs last its birds (full at a week, red under a day), each trough drawn as it looks on the map,
+  the coops' places, the eggs, the laying, how the birds are, the feed bin, the herder, basket and
+  bucket, a red note for the worst that is wrong (no water or food, birds sleeping out, mud), and
+  **Collect Eggs**, **Farm Ledger** and **Done**.
 - **Herder.** Hired at a coop for a daily wage, he fills the troughs twice a day (water from a well
   on the land, endless, or else drawn out of its water barrels; food from the **feed bin** the player
   stocks at the coop), gathers the eggs and sells the dozens at market (or leaves them in the basket).

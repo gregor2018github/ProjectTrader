@@ -2,7 +2,7 @@
 
 A click on one of the farm's structures (a ``House`` whose ``farm_id`` is set,
 models/player_farm.py) opens ``show_farm_menu``: a coop gathers the pen's eggs,
-shows the pen and the farm's ledger (farm_ledger_window.py), stocks the feed bin
+shows the pen (pen_window.py) and the farm's ledger (farm_ledger_window.py), stocks the feed bin
 and hires the herder; a trough takes the
 water in the player's bucket or a food from the stock, or is tipped out
 (food comes out of the player's stores wherever it lies, as each option says;
@@ -134,41 +134,6 @@ def ground_words(farm, region, birds: int) -> str:
     return ""
 
 
-def pen_report(game, region, now) -> str:
-    """The words of a pen's sheet."""
-    farm = game.farm
-    summary = farm.pen_summary(region, now)
-
-    def days(value: Optional[float]) -> str:
-        return "-" if value is None else ("none" if value <= 0.01 else f"{value:.1f} days")
-    birds = farm.birds_in(region)
-    worst = {}
-    for bird in birds:
-        stage = bird.neglect(farm.config)
-        worst[stage] = worst.get(stage, 0) + 1
-    lines = [
-        "**Your Pen**",
-        f"{summary['hens']} hens and {summary['roosters']} roosters; places in the coops: {summary['places']}",
-        f"Eggs lying: {summary['eggs']}, under broody hens: {summary['brooded']}",
-        f"Laying about {summary['laying_per_day']:.1f} eggs a day",
-        f"Water lasts {days(summary['water_days'])}, food {days(summary['food_days'])}",
-        "How they are: " + (", ".join(f"{n} {stage.lower()}" for stage, n in sorted(worst.items())) or "no birds"),
-    ]
-    ground = ground_words(farm, region, summary["birds"])
-    if ground:
-        lines.append(ground)
-    if summary["birds"] > summary["places"]:
-        lines.append(f"{summary['birds'] - summary['places']} sleep outside: they lay less and suffer in the cold.")
-    if farm.feed_bin:
-        lines.append("Feed bin: " + ", ".join(f"{n} {good}" for good, n in sorted(farm.feed_bin.items())))
-    if farm.herder is not None:
-        lines.append(f"Your herder has worked {farm.herder.days_worked} days, paid {farm.herder.wages_paid:.1f} coins.")
-    bucket = getattr(getattr(game, "player", None), "bucket", None)
-    lines.append(f"Loose eggs in your basket: {len(farm.basket)}; your bucket: "
-                 f"{bucket.describe() if bucket is not None else 'none'}")
-    return "\n".join(lines)
-
-
 def show_farm_menu(game_state: 'GameState', house, click_pos: Tuple[int, int]) -> None:
     """The menu of a structure of the player's farm."""
     from .house_click_menu import HouseMenu
@@ -189,7 +154,6 @@ def show_farm_menu(game_state: 'GameState', house, click_pos: Tuple[int, int]) -
 def do_farm_option(game_state: 'GameState', house, option: str) -> None:
     """Carry out a farm building's menu option."""
     from .farm_build_mode import open_build_mode
-    from .info_window import InfoWindow
     game = game_state.game
     farm, owner, now = game.farm, game.farm_owner, game_state.date
     structure = game.farm_map.structure_of(house)
@@ -214,8 +178,8 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
         if region is None:
             game_state.show_hint("This coop stands in no pen.")
             return
-        game_state.info_window = InfoWindow(game_state.screen, pen_report(game, region, now), ["OK"],
-                                            game_state.font, game)
+        from .pen_window import open_pen_window
+        open_pen_window(game_state, house)
     elif option.startswith(BIN_PREFIX):
         good = _food_of(option, BIN_PREFIX)
         _say(game_state, farm.deposit_feed(good, BIN_STEP, owner))
