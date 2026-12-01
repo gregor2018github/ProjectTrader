@@ -5,9 +5,13 @@ he cannot be paid he leaves. At each of his ``work_hours`` he goes round every
 pen with birds in it:
 
 - an empty trough gets whichever of water and food the pen has less days of
-  (water first when it has neither); a trough with water in it is topped up
-  (water is free), one with a food is topped up with the same food if the feed
-  bin has it and a whole unit goes in without spilling;
+  (water first when it has neither); a trough with water in it is topped up,
+  one with a food is topped up with the same food if the feed bin has it and a
+  whole unit goes in without spilling;
+- the water comes from the farm's own sources as the player's bucket does: a
+  built well anywhere on the land gives all he wants, else he draws it out of
+  the water barrels (``_pour``); with none, or all dry, he says so once a day
+  and an empty trough gets food instead;
 - food comes out of the farm's **feed bin**, goods the player put in for him
   (the food the bin holds most of for an empty trough); with none to give, he
   says so once a day;
@@ -22,7 +26,7 @@ import datetime
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from .config import TROUGH
+from .config import TROUGH, WATER_SOURCES, WELL
 from .troughs import WATER, TroughContents, units_to_fill
 
 if TYPE_CHECKING:
@@ -37,11 +41,13 @@ class Herder:
     days_worked: int = 0
     wages_paid: float = 0.0
     out_of_feed_on: Optional[datetime.date] = None     # the day he last said the bin was empty
+    out_of_water_on: Optional[datetime.date] = None    # the day he last said there was no water
 
     def to_dict(self) -> Dict[str, Any]:
         return {"hired": self.hired.isoformat(), "sells_eggs": self.sells_eggs,
                 "days_worked": self.days_worked, "wages_paid": self.wages_paid,
-                "out_of_feed_on": self.out_of_feed_on.isoformat() if self.out_of_feed_on else None}
+                "out_of_feed_on": self.out_of_feed_on.isoformat() if self.out_of_feed_on else None,
+                "out_of_water_on": self.out_of_water_on.isoformat() if self.out_of_water_on else None}
 
     @classmethod
     def from_dict(cls, data: Any) -> Optional["Herder"]:
@@ -49,9 +55,11 @@ class Herder:
             return None
         try:
             out = data.get("out_of_feed_on")
+            dry = data.get("out_of_water_on")
             return cls(datetime.datetime.fromisoformat(data["hired"]), bool(data.get("sells_eggs", True)),
                        int(data.get("days_worked", 0)), float(data.get("wages_paid", 0.0)),
-                       datetime.date.fromisoformat(out) if out else None)
+                       datetime.date.fromisoformat(out) if out else None,
+                       datetime.date.fromisoformat(dry) if dry else None)
         except (KeyError, TypeError, ValueError):
             return None
 
@@ -74,13 +82,36 @@ def _bin_food(farm: "Farm", prefer: Optional[str] = None) -> Optional[str]:
     return max(sorted(foods), key=lambda good: foods[good])
 
 
+def _pour(farm: "Farm", contents: TroughContents) -> bool:
+    """Fill a trough with water from the farm's own sources: a well gives all it takes, else the barrels
+    are drawn on in turn. Whether it is full (False if there was too little water, or none)."""
+    troughs = farm.config.troughs
+    start = 0.0 if contents.empty or contents.kind != WATER else contents.rations
+    litres = (troughs.water_rations - start) / troughs.water_rations * troughs.water_litres
+    if litres <= 1e-9:
+        return True
+    sources = sorted((s for s in farm.layout.structures.values() if s.kind in WATER_SOURCES and s.built),
+                     key=lambda s: (s.kind != WELL, s.id))
+    drawn = 0.0
+    for source in sources:
+        outcome = farm.draw_water(source.id, litres - drawn)
+        if outcome:
+            drawn += outcome.amount
+        if drawn >= litres - 1e-9:
+            break
+    if drawn > 1e-9:
+        contents.kind = WATER
+        contents.rations = min(troughs.water_rations, start + drawn / troughs.water_litres * troughs.water_rations)
+    return drawn >= litres - 1e-9
+
+
 def work(farm: "Farm", now: datetime.datetime) -> List[str]:
     """One round of the herder's: the troughs and the eggs of every pen with birds. What he says."""
     herder = farm.herder
     if herder is None:
         return []
     said: List[str] = []
-    short_of_feed = False
+    short_of_feed = short_of_water = False
     for region in farm.layout.pens().pens():
         if not farm.birds_in(region):
             continue
@@ -89,17 +120,19 @@ def work(farm: "Farm", now: datetime.datetime) -> List[str]:
             if contents.empty:
                 water_first = _days_of(farm, region, True) <= _days_of(farm, region, False)
                 if water_first:
-                    contents.kind, contents.rations = WATER, farm.config.troughs.water_rations
-                    continue
+                    full = _pour(farm, contents)
+                    short_of_water |= not full
+                    if not contents.empty:
+                        continue
                 good = _bin_food(farm)
                 if good is None:
                     short_of_feed = True
-                    if _days_of(farm, region, True) < 1.0:
-                        contents.kind, contents.rations = WATER, farm.config.troughs.water_rations
+                    if contents.empty and _days_of(farm, region, True) < 1.0:
+                        short_of_water |= not _pour(farm, contents)
                     continue
                 _fill_from_bin(farm, contents, good)
             elif contents.kind == WATER:
-                contents.rations = farm.config.troughs.water_rations
+                short_of_water |= not _pour(farm, contents)
             elif farm.config.troughs.food_rations - contents.rations >= farm.config.foods[contents.kind].rations:
                 # topped up only when a whole unit goes in without spilling
                 good = _bin_food(farm, contents.kind)
@@ -118,6 +151,9 @@ def work(farm: "Farm", now: datetime.datetime) -> List[str]:
     if short_of_feed and herder.out_of_feed_on != now.date():
         herder.out_of_feed_on = now.date()
         said.append("Your herder has no feed left in the bin for the chickens.")
+    if short_of_water and herder.out_of_water_on != now.date():
+        herder.out_of_water_on = now.date()
+        said.append("Your herder has too little water for the chickens: build a well, or keep a barrel filled.")
     return said
 
 

@@ -94,9 +94,11 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   water or one food at a time and shows which. **Collect Eggs** at a coop or trough gathers the pen's
   eggs; whole dozens go into the stock as Eggs, loose ones stay in a basket. **Look at the Pen** sums
   it up.
-- **Herder.** Hired at a coop for a daily wage, he fills the troughs twice a day (water free, food
-  from the **feed bin** the player stocks at the coop), gathers the eggs and sells the dozens at
-  market (or leaves them in the basket). A day he cannot be paid, he leaves.
+- **Herder.** Hired at a coop for a daily wage, he fills the troughs twice a day (water from a well
+  on the land, endless, or else drawn out of its water barrels; food from the **feed bin** the player
+  stocks at the coop), gathers the eggs and sells the dozens at market (or leaves them in the basket).
+  With no well and the barrels dry he has no water to give, says so once a day, and an empty trough
+  gets food instead. A day he cannot be paid, he leaves.
 
 ## The rules, in short
 
