@@ -12,7 +12,8 @@ class TraderHerbalist(Trader):
 
     SPRITE_FOLDER = 'trader_herbalist'
     SPRITE_PREFIX = 'herbalist'
-    DEFAULT_NAME = "Herbalist"
+    NAME = "Hildegard"
+    TRADE = "Herbalist"
     TILED_PREFIX = "Herbalist"
     MARKET_NAME = "Herbs Market"
     # Gathers and dries her wares herself and sells them by the bunch: plain

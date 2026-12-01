@@ -14,7 +14,8 @@ class TraderWeaver(Trader):
 
     SPRITE_FOLDER = 'trader_weaver'
     SPRITE_PREFIX = 'weaver'
-    DEFAULT_NAME = "Weaver"
+    NAME = "Rohese"
+    TRADE = "Weaver"
     TILED_PREFIX = "Weaver"
     MARKET_NAME = "Wool & Hide Market"
     EXTRA_GOODS = ("Linen",)

@@ -12,7 +12,8 @@ class TraderVintner(Trader):
 
     SPRITE_FOLDER = 'trader_vintner'
     SPRITE_PREFIX = 'vintner'
-    DEFAULT_NAME = "Vintner"
+    NAME = "Volkmar"
+    TRADE = "Vintner"
     TILED_PREFIX = "Vintner"
     MARKET_NAME = "Wine & Beer Market"
     # Wine is the dearest good on the market and its trade needs capital for

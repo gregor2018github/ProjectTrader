@@ -22,6 +22,8 @@ homebody (and keeps him out of :class:`~....town_life.StreetLife`):
   ``assets/texts/NPCs/``, said more often than his class's lines.
 * ``"introduces"`` -- optional: the minigame he shows the player (so far
   ``"woodhacking"``); the UI reads it.
+* ``"standing"`` -- optional: what he is, shown under his name in his bubble
+  ("Old Woodcutter") instead of his class's word.
 * ``"keeps"`` -- optional: what he looks after, which makes him a
   :class:`~.pen_keeper.PenKeeper` (so far ``"chicken_pen"``: Edric, who fills
   the pen's troughs when they run dry).
@@ -164,6 +166,7 @@ class Homebody(NPC):
         self.folder: str = folder
         self.SOCIAL_CLASS = CLASS_BY_FOLDER_PREFIX.get(folder.split("_", 1)[0], NPC.SOCIAL_CLASS)
         self.GENDER = profile_gender(profile)
+        self.standing = profile.get("standing")
         #: The Tiled name of the building he lives in.
         self.home_name: str = str(profile.get(HOME_KEY))
         #: Name stem of his objects on the "Movements" layer.

@@ -12,7 +12,8 @@ class TraderFisherman(Trader):
 
     SPRITE_FOLDER = 'trader_fisherman'
     SPRITE_PREFIX = 'fisherman'
-    DEFAULT_NAME = "Fisherman"
+    NAME = "Wat"
+    TRADE = "Fisherman"
     TILED_PREFIX = "Fisher"
     MARKET_NAME = "Fish Market"
     # Lives off the river and his daily catch: plain working folk.

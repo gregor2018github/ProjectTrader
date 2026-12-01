@@ -110,8 +110,10 @@ class Trader(NPC):
     """A townsperson who keeps a stall at the market."""
 
     IS_TRADER = True
-    #: Display name used when none is passed in.
-    DEFAULT_NAME: str = "Trader"
+    #: His own name, shown when none is passed in.
+    NAME: str = "Trader"
+    #: His trade, shown under his name as his standing ("Shepherdess").
+    TRADE: str = "Trader"
     #: Walking speed in pixels per second at tile_size 32.
     SPEED: float = TRADER_SPEED
     #: Name stem of his objects on the Tiled "Movements" layer, e.g. "Butcher".
@@ -121,6 +123,11 @@ class Trader(NPC):
     #: Goods he sells that his market's name does not mention.
     EXTRA_GOODS: Tuple[str, ...] = ()
 
+    @property
+    def subtitle(self) -> str:
+        """His trade, under his name."""
+        return self.TRADE
+
     def __init__(self, x: float, y: float, tile_size: int, name: Optional[str] = None) -> None:
         """Place the trader on the map.
 
@@ -128,9 +135,9 @@ class Trader(NPC):
             x: Initial world X.
             y: Initial world Y.
             tile_size: Base tile size for scaling.
-            name: Display name. Defaults to ``DEFAULT_NAME``.
+            name: Display name. Defaults to ``NAME``.
         """
-        super().__init__(name or self.DEFAULT_NAME, x, y, tile_size)
+        super().__init__(name or self.NAME, x, y, tile_size)
         self.speed = self.SPEED * tile_size / 32.0
 
         self._init_human_animator(

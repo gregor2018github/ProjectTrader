@@ -12,7 +12,8 @@ class TraderPotter(Trader):
 
     SPRITE_FOLDER = 'trader_potter'
     SPRITE_PREFIX = 'potter'
-    DEFAULT_NAME = "Potter"
+    NAME = "Merek"
+    TRADE = "Potter"
     TILED_PREFIX = "Potter"
     MARKET_NAME = "Pottery Market"
     # A craftsman selling cheap everyday wares from his own wheel.

@@ -17,7 +17,8 @@ class TraderAlewife(Trader):
 
     SPRITE_FOLDER = 'trader_alewife'
     SPRITE_PREFIX = 'alewife'
-    DEFAULT_NAME = "Alewife"
+    NAME = "Maud"
+    TRADE = "Alewife"
     # Shares the vintner's stall and takes turns at it (see StallRota).
     TILED_PREFIX = "Vintner"
     MARKET_NAME = "Wine & Beer Market"

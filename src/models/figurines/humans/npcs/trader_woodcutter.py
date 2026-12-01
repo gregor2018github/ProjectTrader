@@ -12,7 +12,8 @@ class TraderWoodcutter(Trader):
 
     SPRITE_FOLDER = 'trader_woodcutter'
     SPRITE_PREFIX = 'woodcutter'
-    DEFAULT_NAME = "Woodcutter"
+    NAME = "Leofwin"
+    TRADE = "Woodcutter"
     TILED_PREFIX = "Woodcutter"
     MARKET_NAME = "Wood Market"
     # Fells trees in the forest with his own axe: plain working folk.

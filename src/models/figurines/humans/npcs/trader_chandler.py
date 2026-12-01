@@ -12,7 +12,8 @@ class TraderChandler(Trader):
 
     SPRITE_FOLDER = 'trader_chandler'
     SPRITE_PREFIX = 'chandler'
-    DEFAULT_NAME = "Chandler"
+    NAME = "Alard"
+    TRADE = "Chandler"
     TILED_PREFIX = "Chandler"
     MARKET_NAME = "Candle Market"
     # A tallow chandler dipping candles in his own workshop: a craftsman of

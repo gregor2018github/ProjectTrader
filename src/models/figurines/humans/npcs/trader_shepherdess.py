@@ -37,7 +37,8 @@ class TraderShepherdess(Trader):
 
     SPRITE_FOLDER = 'trader_shepherdess'
     SPRITE_PREFIX = 'shepherdess'
-    DEFAULT_NAME = "Shepherdess"
+    NAME = "Elsbeth"
+    TRADE = "Shepherdess"
     # Shares the weaver's stall and takes turns at it (see StallRota).
     TILED_PREFIX = "Weaver"
     MARKET_NAME = "Wool & Hide Market"

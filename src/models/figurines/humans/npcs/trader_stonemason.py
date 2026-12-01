@@ -12,7 +12,8 @@ class TraderStonemason(Trader):
 
     SPRITE_FOLDER = 'trader_stonemason'
     SPRITE_PREFIX = 'stonemason'
-    DEFAULT_NAME = "Stonemason"
+    NAME = "Dunstan"
+    TRADE = "Stonemason"
     TILED_PREFIX = "Stonemason"
     MARKET_NAME = "Stone Market"
     # A skilled craftsman, but stone is the cheapest good on the market.

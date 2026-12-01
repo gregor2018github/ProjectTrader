@@ -17,7 +17,8 @@ class TraderTanner(Trader):
 
     SPRITE_FOLDER = 'trader_tanner'
     SPRITE_PREFIX = 'tanner'
-    DEFAULT_NAME = "Tanner"
+    NAME = "Aylward"
+    TRADE = "Tanner"
     # Shares the weaver's stall and takes turns at it (see StallRota).
     TILED_PREFIX = "Weaver"
     MARKET_NAME = "Wool & Hide Market"

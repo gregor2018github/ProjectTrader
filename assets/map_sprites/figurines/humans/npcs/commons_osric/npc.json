@@ -1,6 +1,7 @@
 {
   "name": "Osric",
   "gender": "male",
+  "standing": "Old Woodcutter",
   "home": "Wood Chopper",
   "sentences": "sentences_osric.txt",
   "introduces": "woodhacking"

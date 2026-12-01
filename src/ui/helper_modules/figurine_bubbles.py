@@ -34,6 +34,12 @@ BUBBLE_MIN_WIDTH = 120
 TAIL_WIDTH = 16                        # Width of the tail where it meets the bubble
 TAIL_HEIGHT = 10
 TITLE_FONT_SIZE = 20
+# Who someone is, under their name: smaller, in a plain roman and a faded sepia
+SUBTITLE_FONT_SIZE = 15
+SUBTITLE_COLOR = (124, 92, 58)
+SUBTITLE_RISE = -2                     # Up under the name (negative: a gap below it)
+SUBTITLE_DIAMOND = 2                   # Half the size of the small lozenge either side of it
+SUBTITLE_DIAMOND_GAP = 6               # Between the words and each lozenge
 OPTION_FONT_SIZE = 20
 OPTION_HEIGHT = 28
 OPTION_HOVER_FILL = (218, 198, 154)    # Darker parchment tone behind the hovered option
@@ -138,13 +144,26 @@ class FigurineBubble:
         try:
             self.title_font = pygame.font.Font(os.path.join(FONTS_PATH, "Medici Text.ttf"), TITLE_FONT_SIZE)
             self.text_font = pygame.font.Font(os.path.join(FONTS_PATH, "RomanAntique.ttf"), OPTION_FONT_SIZE)
+            self.subtitle_font = pygame.font.Font(os.path.join(FONTS_PATH, "RomanAntique.ttf"), SUBTITLE_FONT_SIZE)
         except Exception:
-            self.title_font = self.text_font = game_state.font
+            self.title_font = self.text_font = self.subtitle_font = game_state.font
 
         self.title = figurine.display_name
         self.title_height = self.title_font.get_linesize()
-        # Where the content starts, below the title and its rule
-        self.content_top = BUBBLE_PADDING + self.title_height + BUBBLE_PADDING // 2
+        # A second, quieter line under the name: who they are (a trade, a class), if anything
+        self.subtitle: Optional[str] = getattr(figurine, "subtitle", None) or None
+        self.subtitle_height = (self.subtitle_font.size("Ag")[1] - SUBTITLE_RISE) if self.subtitle else 0
+        # Where the content starts, below the title, the subtitle and the rule
+        self.content_top = BUBBLE_PADDING + self.title_height + self.subtitle_height + BUBBLE_PADDING // 2
+
+    @property
+    def header_width(self) -> int:
+        """The widest of the name and the line under it, lozenges included."""
+        width = self.title_font.size(self.title)[0]
+        if self.subtitle:
+            width = max(width, self.subtitle_font.size(self.subtitle)[0]
+                        + 2 * (SUBTITLE_DIAMOND_GAP + 2 * SUBTITLE_DIAMOND))
+        return width
 
     def _place(self, width: int, height: int) -> None:
         """Position the bubble above the figurine, or below it if there is no room.
@@ -215,8 +234,10 @@ class FigurineBubble:
         title_surf = self.title_font.render(self.title, True, DARK_BROWN)
         surf.blit(title_surf, title_surf.get_rect(
             center=(body.centerx, body.y + BUBBLE_PADDING + self.title_height // 2)))
+        if self.subtitle:
+            self._draw_subtitle(surf, body)
         rule_y = body.y + self.content_top - BUBBLE_PADDING // 4
-        rule_half = title_surf.get_width() // 2 + 10
+        rule_half = self.header_width // 2 + 10
         pygame.draw.line(surf, BUBBLE_BORDER, (body.centerx - rule_half, rule_y),
                          (body.centerx + rule_half, rule_y), 1)
 
@@ -227,6 +248,18 @@ class FigurineBubble:
         if alpha_scale < 1.0:
             surf.set_alpha(int(255 * alpha_scale))
         self.screen.blit(surf, bounds.topleft)
+
+    def _draw_subtitle(self, surf: pygame.Surface, body: pygame.Rect) -> None:
+        """Who they are, under the name: small sepia words between two lozenges."""
+        sub_surf = self.subtitle_font.render(self.subtitle, True, SUBTITLE_COLOR)
+        centre_y = body.y + BUBBLE_PADDING + self.title_height - SUBTITLE_RISE + sub_surf.get_height() // 2
+        rect = sub_surf.get_rect(center=(body.centerx, centre_y))
+        surf.blit(sub_surf, rect)
+        d = SUBTITLE_DIAMOND
+        # The lozenges sit on the letters' middle, which is a little below the box's
+        mid = rect.centery + 1
+        for x in (rect.left - SUBTITLE_DIAMOND_GAP - d, rect.right + SUBTITLE_DIAMOND_GAP + d):
+            pygame.draw.polygon(surf, SUBTITLE_COLOR, [(x, mid - d), (x + d, mid), (x, mid + d), (x - d, mid)])
 
     def _draw_content(self, surf: pygame.Surface, offset: Tuple[int, int],
                       mouse_pos: Optional[Tuple[int, int]]) -> None:
@@ -272,7 +305,7 @@ class FigurineMenu(FigurineBubble):
         self.callback = callback
 
         content_width = max(
-            [self.title_font.size(self.title)[0]]
+            [self.header_width]
             + [self.text_font.size(option)[0] + 2 * BUBBLE_PADDING for option in options]
         )
         width = max(BUBBLE_MIN_WIDTH, content_width + 2 * BUBBLE_PADDING)
@@ -354,7 +387,7 @@ class FigurineSpeech(FigurineBubble):
         # The title is centred, so the cross's space is reserved on both sides
         cross_space = CLOSE_CROSS_SIZE + BUBBLE_PADDING
         content_width = max(
-            [self.title_font.size(self.title)[0] + 2 * cross_space]
+            [self.header_width + 2 * cross_space]
             + [line_surf.get_width() for line_surf in self.line_surfs]
         )
         self.width = max(BUBBLE_MIN_WIDTH, content_width + 2 * BUBBLE_PADDING)

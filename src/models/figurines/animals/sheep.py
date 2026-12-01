@@ -165,6 +165,11 @@ class Sheep(Animal):
         return self.name if (self.name and self.name_known) else "Sheep"
 
     @property
+    def subtitle(self) -> Optional[str]:
+        """Once his name is known, what he is goes under it."""
+        return "Sheep" if (self.name and self.name_known) else None
+
+    @property
     def feet(self) -> Tuple[float, float]:
         """Where it stands: the bottom centre of its sprite."""
         return (self.x + self.sprite_width / 2.0, self.y + self.sprite_height)

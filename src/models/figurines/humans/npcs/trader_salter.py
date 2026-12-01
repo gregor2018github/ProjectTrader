@@ -12,7 +12,8 @@ class TraderSalter(Trader):
 
     SPRITE_FOLDER = 'trader_salter'
     SPRITE_PREFIX = 'salter'
-    DEFAULT_NAME = "Salter"
+    NAME = "Reynold"
+    TRADE = "Salter"
     TILED_PREFIX = "Salter"
     MARKET_NAME = "Salt Market"
     # Salt comes from afar and is dear, and dealing in it takes money for

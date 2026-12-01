@@ -45,6 +45,14 @@ FALLBACK_DIRECTIONS = ("left", "front", "right", "back")
 # The town's four population groups, named as in the population statistics.
 SOCIAL_CLASSES = ("Poor", "Commons", "Middling Sort", "Nobility")
 
+# What one of each class is called under their name in their bubble.
+STANDING_BY_CLASS = {
+    "Poor": "Poor",
+    "Commons": "Commoner",
+    "Middling Sort": "Burgher",
+    "Nobility": "Noble",
+}
+
 
 class NPC(Human):
     """A self-directed human figurine that walks a patrol path."""
@@ -74,6 +82,8 @@ class NPC(Human):
         """
         super().__init__(x, y, tile_size)
         self.name: str = name
+        #: Shown under the name instead of the class's word, e.g. a homebody's "Old Woodcutter"
+        self.standing: Optional[str] = None
         self.speed: float = 0.0  # pixels per second; set by the subclass
 
         self.path: Optional[PatrolPath] = None
@@ -106,6 +116,11 @@ class NPC(Human):
     def display_name(self) -> str:
         """Name shown to the player, e.g. as a menu title."""
         return self.name
+
+    @property
+    def subtitle(self) -> Optional[str]:
+        """Their standing under the name: their own if they have one, else their class's word."""
+        return self.standing or STANDING_BY_CLASS.get(self.SOCIAL_CLASS, self.SOCIAL_CLASS)
 
     @property
     def sprite_dir(self) -> str:

@@ -12,7 +12,8 @@ class TraderBlacksmith(Trader):
 
     SPRITE_FOLDER = 'trader_blacksmith'
     SPRITE_PREFIX = 'blacksmith'
-    DEFAULT_NAME = "Blacksmith"
+    NAME = "Wymond"
+    TRADE = "Blacksmith"
     TILED_PREFIX = "Blacksmith"
     MARKET_NAME = "Iron Market"
     # A master smith owns his forge, anvil and tools and belongs to a guild:

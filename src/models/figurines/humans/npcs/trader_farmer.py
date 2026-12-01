@@ -12,7 +12,8 @@ class TraderFarmer(Trader):
 
     SPRITE_FOLDER = 'trader_farmer'
     SPRITE_PREFIX = 'farmer'
-    DEFAULT_NAME = "Farmer"
+    NAME = "Joan"
+    TRADE = "Farmer"
     TILED_PREFIX = "Farmer"
     MARKET_NAME = "Wheat Market"
     # Works her own land and brings the harvest to town: plain country folk.

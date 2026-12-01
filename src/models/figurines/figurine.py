@@ -94,6 +94,11 @@ class Figurine(ABC):
         return type(self).__name__
 
     @property
+    def subtitle(self) -> Optional[str]:
+        """Who they are, shown under the name (a trade, a social class), or None."""
+        return None
+
+    @property
     def is_hidden(self) -> bool:
         """True while the figurine is out of sight: not drawn, not clickable."""
         return False
