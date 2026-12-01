@@ -8,11 +8,11 @@ breeds the flock. The plan it was built from is `chicken_farm_plan.md`.
 
 | Part | Where |
 |---|---|
-| The rules (no pygame) | `src/sim/farm/`: `farm.py` (the actor and its hours), `land.py`, `layout.py` (structures, pens), `birds.py`, `traits.py`, `troughs.py`, `eggs.py`, `herder.py`, `owner.py`, `config.py` |
+| The rules (no pygame) | `src/sim/farm/`: `farm.py` (the actor and its hours), `land.py`, `layout.py` (structures, pens), `birds.py`, `traits.py`, `troughs.py`, `eggs.py`, `herder.py`, `owner.py`, `ledger.py` (the season books), `config.py` |
 | Every number | `assets/data/chicken_farm.json` |
 | Headless runs | `python -m src.sim.farm.run --years 8 --seeds 1 2 3` (`run.py`) |
 | On the map | `src/models/player_farm.py` (owner adapter, structures as houses, chickens), `player_farm_pictures.py` |
-| Menus, build mode | `src/ui/helper_modules/farm_menus.py`, `farm_build_mode.py` |
+| Menus, build mode, ledger | `src/ui/helper_modules/farm_menus.py`, `farm_build_mode.py`, `farm_ledger_window.py` |
 | Save | the `"chicken_farm"` block (`Farm.to_dict`); a save without it has no farm |
 | Tests | `tests/sim/farm/` (the rules), `tests/models/test_player_farm.py`, `tests/ui/test_farm_menus.py` |
 
@@ -108,6 +108,18 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   stocks at the coop), gathers the eggs and sells the dozens at market (or leaves them in the basket).
   With no well and the barrels dry he has no water to give, says so once a day, and an empty trough
   gets food instead. A day he cannot be paid, he leaves.
+- **Ledger.** **Farm Ledger** in a coop's menu opens the farm's books on a sheet of the depot's
+  counting house (`farm_ledger_window.py`): this season so far, the last, this calendar year and the
+  farm's whole life, side by side. The flock (eggs laid, spoiled or lost, chicks hatched, birds dead
+  of old age and of neglect, food used); what it brought in (the Eggs handed to the player, at the
+  market's price that day, those the herder sold, the birds sold back); and what it cost (the food,
+  at the market's price the day it left the stores, the herder's wage, the birds bought), giving the
+  **running profit**, then land and buildings, giving the **profit**. Under it a verdict
+  (`ledger.verdict`): last season's running profit, and at that rate how long the land and buildings
+  take to pay back, or that they have, or never will. The rules book everything into the season it
+  happens in (`FarmLedger`, `SeasonBook`, saved under the farm's `"ledger"`), through `Farm._pay`,
+  `_earn`, `book_sale` and `_count`; the owner tells the prices (`Owner.price_of`). A farm saved
+  before the ledger has its money and counts as `earlier`, in the whole life's column only.
 
 ## The rules, in short
 
@@ -265,13 +277,15 @@ being built, and two gate edges side by side are one double gate. A gate opens i
 - **Carried birds have nothing to eat or drink.** In the crate they go hungry and thirsty like a
   neglected flock and die in about two and a half days; let out in time, they are none the worse.
 - **The herder is unseen** and is not an NPC on the map. He does his rounds at 8:00 and 16:00.
-- **Costs are booked as miscellaneous expenses** in the depot, income as "Chicken Farm". The farm's
-  own books by category are `Farm.books`, not shown anywhere yet.
+- **Costs are booked as miscellaneous expenses** in the depot, income as "Chicken Farm"; the farm's
+  own reckoning is its ledger (above), not the depot's accounts or charts.
+- **The ledger values, it does not sell.** The Eggs handed to the player count at the market's price
+  that day, whatever they later fetch; the food at the price the day it left the stores, not what it
+  was bought for.
 
 ## Next steps
 
 - An NPC herder figure walking the farm (reuse `PenKeeper`'s walking with the farm's troughs and
   coop as targets).
-- A farm ledger page in the depot view from `Farm.books`.
 - Gates the chickens can slip out of, like Flip.
 - Draw the placeholders above. A rooster look (`chicken_look` parts) would also make breeding readable.

@@ -34,7 +34,7 @@ See docs/chicken_farm.md (design, balance, placeholders, limitations).
 - [ ] eggs stop spoiling once packed into the depot (the depot has no per-lot ageing)
 - [x] carried birds in the crate get hungry and thirsty, and die if left too long (models: `Farm._hour`)
 - [x] show the farm on the Town Plan: a layer of its own over the engraving, made again when the farm changes (town_plan/farm_plan.py)
-- [ ] a farm ledger in the depot view from `Farm.books` (costs are booked as miscellaneous, income as "Chicken Farm")
+- [x] a farm ledger: "Farm Ledger" in a coop's menu, the farm's season books (sim/farm/ledger.py, farm_ledger_window.py)
 
 ## High Priority
 

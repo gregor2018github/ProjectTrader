@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Sequence
 
 from ...config.constants import MARKET_FEE_RATE
 from ..calendar import DAYS_PER_YEAR
+from ..systems import market
 from ..trader import new_game
 from .birds import HEN, ROOSTER
 from .config import FarmConfig, load_config
@@ -93,6 +94,9 @@ class MarketOwner(Purse):
         self._money += paid
         self.ledger["Eggs sold"] = self.ledger.get("Eggs sold", 0.0) + paid
         return paid
+
+    def price_of(self, good: str) -> float:
+        return market.price(self.sim.state.goods[good])
 
 
 @dataclass

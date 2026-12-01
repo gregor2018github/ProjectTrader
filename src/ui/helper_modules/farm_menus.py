@@ -2,7 +2,8 @@
 
 A click on one of the farm's structures (a ``House`` whose ``farm_id`` is set,
 models/player_farm.py) opens ``show_farm_menu``: a coop gathers the pen's eggs,
-shows the pen, stocks the feed bin and hires the herder; a trough takes the
+shows the pen and the farm's ledger (farm_ledger_window.py), stocks the feed bin
+and hires the herder; a trough takes the
 water in the player's bucket or a food from the stock, or is tipped out
 (food comes out of the player's stores wherever it lies, as each option says;
 only a building's Wood and Stone must be carried to it, building_hammer.py); a
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 BUILD_OPTION = "Build on Your Farm"
 COLLECT_OPTION = "Collect Eggs"
 PEN_OPTION = "Look at the Pen"
+LEDGER_OPTION = "Farm Ledger"            # farm_ledger_window.py
 FETCH_OPTION = "Fill Your Bucket"
 POUR_OPTION = "Pour in Your Bucket"
 TIP_OPTION = "Tip It Out"
@@ -90,7 +92,7 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
         return [CALL_OFF_OPTION, BUILD_OPTION]
     options: List[str] = []
     if structure.kind in COOPS:
-        options += [COLLECT_OPTION, PEN_OPTION]
+        options += [COLLECT_OPTION, PEN_OPTION, LEDGER_OPTION]
         options += [_food_option(game, BIN_PREFIX, good) for good in _foods_held(game)]
         if farm.herder is None:
             options.append(f"{HIRE_OPTION} ({farm.config.herder.wage_per_day:g} a day)")
@@ -198,6 +200,9 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
         open_build_mode(game_state)
     elif option in (TAKE_DOWN_OPTION, CALL_OFF_OPTION, KEEP_OPTION):
         _say(game_state, farm.mark_teardown(structure.id, owner))     # taken down with the hammer
+    elif option == LEDGER_OPTION:
+        from .farm_ledger_window import open_farm_ledger
+        open_farm_ledger(game_state, house)
     elif option == COLLECT_OPTION:
         if region is None:
             game_state.show_hint("This stands in no pen.")

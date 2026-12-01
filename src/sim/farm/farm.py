@@ -6,7 +6,9 @@ What the player does (buying land, building, buying, releasing and catching
 birds, filling troughs, collecting eggs, hiring a herder) are its methods, each
 returning an ``Outcome`` that says why not when it cannot be done. Money and
 goods go through the ``Owner`` handed in (owner.py); the farm keeps its own
-books by category (``books``) beside them.
+books by category (``books``) beside them, and the same and more season by
+season in its ledger (``ledger``, ledger.py), the food it takes and the Eggs it
+hands over valued at the owner's market price (``Owner.price_of``).
 
 Each game hour (``_hour``), in this order:
 
@@ -47,6 +49,7 @@ from .config import COOPS, EDGE_KINDS, TROUGH, WATER_BARREL, WATER_SOURCES, WELL
 from .eggs import Basket, Egg
 from .ground import Ground
 from .herder import Herder, work
+from .ledger import BIRDS, BIRDS_SOLD, BUILDING, EGG_SALES, LAND, WAGES, FarmLedger
 from .land import Land, Plot, Tile
 from .layout import Edge, Layout, Region, Structure
 from .owner import Owner
@@ -60,13 +63,8 @@ OLD_BUCKET_LITRES = 10.0
 HOUR = datetime.timedelta(hours=1)
 EGGS_GOOD = "Eggs"
 
-#: The books' categories (what the owner's ledger is told too)
-LAND = "Farm Land"
-BUILDING = "Farm Buildings"
-BIRDS = "Chickens Bought"
-BIRDS_SOLD = "Chickens Sold"
-WAGES = "Herder's Wage"
-EGG_SALES = "Eggs Sold"
+#: The books' categories (what the owner's ledger is told too) are the ledger's: LAND, BUILDING, BIRDS,
+#: BIRDS_SOLD, WAGES, EGG_SALES (ledger.py)
 
 STAT_KEYS = ("eggs_laid", "eggs_collected", "eggs_spoiled", "eggs_lost", "eggs_rotted", "chicks_hatched",
              "units_to_owner", "units_sold", "birds_bought", "birds_sold", "feed_units_used",
@@ -163,6 +161,8 @@ class Farm:
         self.events: List[FarmEvent] = []
         self.stats: Dict[str, int] = {key: 0 for key in STAT_KEYS}
         self.books: Dict[str, float] = {}
+        #: The same and more, season by season (ledger.py): what tells the player whether the farm pays
+        self.ledger = FarmLedger()
 
     # -- randomness, books and events ------------------------------------------------
 
@@ -175,17 +175,31 @@ class Farm:
         if not owner.pay(amount, what):
             return False
         self.books[what] = self.books.get(what, 0.0) - amount
+        self.ledger.book_money(self.clock, what, -amount)
         return True
 
     def _earn(self, owner: Owner, amount: float, what: str) -> None:
         if amount > 0:
             owner.earn(amount, what)
             self.books[what] = self.books.get(what, 0.0) + amount
+            self.ledger.book_money(self.clock, what, amount)
 
     def book_sale(self, amount: float) -> None:
         """The herder's eggs sold at market for `amount` (the game or the runner sells them)."""
         if amount > 0:
             self.books[EGG_SALES] = self.books.get(EGG_SALES, 0.0) + amount
+            self.ledger.book_money(self.clock, EGG_SALES, amount)
+
+    def _count(self, key: str, n: int = 1) -> None:
+        """Count something in the farm's whole life (``stats``) and in its season's book."""
+        self.stats[key] += n
+        self.ledger.book_count(self.clock, key, n)
+
+    @staticmethod
+    def _price(owner: Owner, good: str) -> float:
+        """What a unit of `good` fetches at the market now, if the owner can tell (0 if not)."""
+        price_of = getattr(owner, "price_of", None)
+        return float(price_of(good)) if price_of is not None else 0.0
 
     def _event(self, at: datetime.datetime, kind: str, message: str) -> None:
         self.events.append(FarmEvent(at, kind, message))
@@ -197,7 +211,7 @@ class Farm:
     def take_for_sale(self) -> int:
         """The units of Eggs the herder brought to market since last asked (the caller sells them)."""
         units, self.for_sale = self.for_sale, 0
-        self.stats["units_sold"] += units
+        self._count("units_sold", units)
         return units
 
     # -- looking up --------------------------------------------------------------------
@@ -540,7 +554,7 @@ class Farm:
         age = rng.uniform(low, high)
         bird = self._new_bird(sex, random_genome(self.config, rng), now - datetime.timedelta(days=age), None)
         self.crate.append(bird.id)
-        self.stats["birds_bought"] += 1
+        self._count("birds_bought")
         return Outcome(True, f"A {sex} is in your crate. Let it out in one of your pens before it goes thirsty.",
                        bird.id)
 
@@ -588,7 +602,7 @@ class Farm:
         self.crate.remove(bird_id)
         price = self.sell_price(bird, now)
         self._earn(owner, price, BIRDS_SOLD)
-        self.stats["birds_sold"] += 1
+        self._count("birds_sold")
         return Outcome(True, f"The farmer gave you {price:.1f} coins for the {bird.sex}.")
 
     # -- water and feed ------------------------------------------------------------------
@@ -690,7 +704,8 @@ class Farm:
         start = 0.0 if contents.empty else contents.rations
         contents.kind = good
         contents.rations = min(self.config.troughs.food_rations, start + units * self.config.foods[good].rations)
-        self.stats["feed_units_used"] += units
+        self._count("feed_units_used", units)
+        self.ledger.book_feed(self.clock, good, units, units * self._price(owner, good))
         return Outcome(True, f"You put {units} {good} from your stores in the trough.")
 
     def tip_out(self, trough_id: int) -> Outcome:
@@ -711,6 +726,7 @@ class Farm:
         if not owner.take_goods({good: units}):
             return Outcome(False, f"You have no {good} in your stores.")
         self.feed_bin[good] = self.feed_bin.get(good, 0) + units
+        self.ledger.book_feed(self.clock, good, units, units * self._price(owner, good))
         return Outcome(True, f"You put {units} {good} from your stores in the feed bin.")
 
     # -- eggs ----------------------------------------------------------------------------
@@ -727,7 +743,7 @@ class Farm:
         """Gather a pen's eggs into the basket and pack its whole dozens into the owner's stock."""
         eggs = self.take_eggs(region)
         self.basket.add(eggs)
-        self.stats["eggs_collected"] += len(eggs)
+        self._count("eggs_collected", len(eggs))
         units = self.pack_basket(owner)
         left = len(self.basket)
         if not eggs and not units:
@@ -746,7 +762,8 @@ class Farm:
             units -= 1
         if units > 0:
             self.basket.take_dozens(per_unit, units)
-            self.stats["units_to_owner"] += units
+            self._count("units_to_owner", units)
+            self.ledger.book_eggs(self.clock, units * self._price(owner, EGGS_GOOD))
         return units
 
     # -- the herder -----------------------------------------------------------------------
@@ -864,9 +881,9 @@ class Farm:
             if hen.egg_progress < 1.0:
                 continue
             hen.egg_progress -= 1.0
-            self.stats["eggs_laid"] += 1
+            self._count("eggs_laid")
             if region is None or lying >= nest_cap:
-                self.stats["eggs_lost"] += 1
+                self._count("eggs_lost")
                 continue
             rng = self._rng("egg", hen.id, t.isoformat())
             egg = Egg(t, hen.tile, hen.id, hen.genome)
@@ -919,7 +936,7 @@ class Farm:
         for egg in self.eggs:
             if egg.brooder == bird.id:
                 egg.brooder, egg.brood_start = None, None
-        self.stats["died_old_age" if cause == "old_age" else "died_neglect"] += 1
+        self._count("died_old_age" if cause == "old_age" else "died_neglect")
         cause = "old_age" if cause == "old_age" else "neglect"
         self.events.append(FarmEvent(t, "died", _death_words(bird.sex, cause, 1), bird.sex, cause))
 
@@ -933,7 +950,7 @@ class Farm:
                 keep.append(egg)
         self.eggs = keep
         spoiled += self.basket.spoil(t, self.config)
-        self.stats["eggs_spoiled"] += spoiled
+        self._count("eggs_spoiled", spoiled)
 
     def _hatch(self, t: datetime.datetime) -> None:
         keep = []
@@ -948,9 +965,9 @@ class Farm:
                 sex = ROOSTER if rng.random() < self.config.eggs.rooster_share else HEN
                 genome = inherit(egg.mother_genome, egg.father_genome, self.config, rng)
                 self._new_bird(sex, genome, t, egg.tile, egg.generation, egg.mother, egg.father)
-                self.stats["chicks_hatched"] += 1
+                self._count("chicks_hatched")
             else:
-                self.stats["eggs_rotted"] += 1
+                self._count("eggs_rotted")
         hatched = len(self.eggs) - len(keep)
         self.eggs = keep
         if hatched:
@@ -1018,6 +1035,7 @@ class Farm:
             "ground": self.ground.to_list(),
             "stats": dict(self.stats),
             "books": {k: v for k, v in sorted(self.books.items())},
+            "ledger": self.ledger.to_dict(),
         }
 
     @classmethod
@@ -1070,6 +1088,9 @@ class Farm:
             if key in self.stats:
                 self.stats[key] = int(value)
         self.books = {str(k): float(v) for k, v in (data.get("books") or {}).items()}
+        # A farm saved before the ledger: what it had booked counts as before the seasons were kept
+        self.ledger = (FarmLedger.from_dict(data["ledger"]) if "ledger" in data
+                       else FarmLedger.from_older_save(self.books, self.stats))
 
 
 def _egg_from(item: Dict[str, Any], config: FarmConfig, rng: random.Random) -> Egg:

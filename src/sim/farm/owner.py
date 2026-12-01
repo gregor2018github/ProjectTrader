@@ -33,13 +33,20 @@ class Owner(Protocol):
     def receive_goods(self, good: str, units: int) -> bool:
         """Take these goods into stock; False, and nothing taken, without room."""
 
+    def price_of(self, good: str) -> float:
+        """What a unit of `good` fetches at the market now: the farm's ledger values the food it takes
+        and the Eggs it hands over by it (ledger.py)."""
+
 
 class Purse:
-    """A plain owner: money and goods in two numbers, no room limit. For the runner and the tests."""
+    """A plain owner: money and goods in two numbers, no room limit, and fixed prices (none unless given).
+    For the runner and the tests."""
 
-    def __init__(self, money: float = 0.0, goods: Dict[str, int] = None) -> None:
+    def __init__(self, money: float = 0.0, goods: Dict[str, int] = None,
+                 prices: Dict[str, float] = None) -> None:
         self._money = float(money)
         self.goods: Dict[str, int] = dict(goods or {})
+        self.prices: Dict[str, float] = dict(prices or {})
         self.ledger: Dict[str, float] = {}
         self.land: List[Tuple[Tuple[int, int], float]] = []      # the plots bought and what each cost
 
@@ -74,3 +81,6 @@ class Purse:
     def receive_goods(self, good: str, units: int) -> bool:
         self.goods[good] = self.goods.get(good, 0) + units
         return True
+
+    def price_of(self, good: str) -> float:
+        return self.prices.get(good, 0.0)

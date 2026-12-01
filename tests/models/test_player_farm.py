@@ -330,3 +330,11 @@ def test_only_losses_are_warnings_the_rest_quiet_hints():
     assert warnings == ["2 of your hens died of neglect.", "Your herder left: you could not pay his wage."]
     assert hints == ["Your Trough is built.", "Chicks have hatched on your farm.",
                      "Your herder has no feed left in the bin for the chickens."]
+
+
+def test_the_depot_owner_tells_the_market_price():
+    from types import SimpleNamespace
+    from src.models.player_farm import DepotOwner
+    game = SimpleNamespace(goods=[SimpleNamespace(name="Wheat", price=1.4), SimpleNamespace(name="Eggs", price=0.9)])
+    owner = DepotOwner(game)
+    assert owner.price_of("Eggs") == 0.9 and owner.price_of("Wheat") == 1.4 and owner.price_of("Gold") == 0.0

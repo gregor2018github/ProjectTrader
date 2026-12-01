@@ -143,7 +143,7 @@ def work(farm: "Farm", now: datetime.datetime) -> List[str]:
         eggs = farm.take_eggs(region)
         if eggs:
             farm.basket.add(eggs)
-            farm.stats["eggs_collected"] += len(eggs)
+            farm._count("eggs_collected", len(eggs))
     if herder.sells_eggs:
         units = farm.basket.take_dozens(farm.config.laying.eggs_per_unit)
         if units:
@@ -174,4 +174,4 @@ def _fill_from_bin(farm: "Farm", contents: TroughContents, good: str, spill: boo
     start = 0.0 if contents.empty else contents.rations
     contents.kind = good
     contents.rations = min(farm.config.troughs.food_rations, start + units * food.rations)
-    farm.stats["feed_units_used"] += units
+    farm._count("feed_units_used", units)
