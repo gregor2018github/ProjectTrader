@@ -26,6 +26,7 @@ from frame_picker import FramePicker
 from gif_export import PIL_ERROR, gif_bytes
 from gimp import ENV_GIMP, FileWatcher, find_gimp, open_in_gimp
 from model_picker import ModelPicker
+from prompt_names import PromptNameField, disguise
 from images import fitted, is_blank, load_frame, pixel_fit, save_copy, smooth_fit, trim
 from sheets import (
     GRID_LAYOUT, MODEL_LAYOUT, PAIR_LAYOUT, SHEET_ERRORS, can_make_standing, lock_head_possible,
@@ -86,6 +87,8 @@ class FramesView(View):
         self.gimp = find_gimp()
         self.watcher = FileWatcher()
         self.colour_undo = None       # (direction, [(frame, backup, mtime)]) of the last evening out
+        # The name the prompts give him instead of his own, this session (not the player)
+        self.prompt_name = None if self.npc.is_player else PromptNameField(self.npc.display_name)
 
         # Footer
         self.review_button = Button('Review', w=140)
@@ -391,7 +394,7 @@ class FramesView(View):
         if not sheet:
             return
         try:
-            win_clipboard.copy_text(sheet.prompt)
+            win_clipboard.copy_text(disguise(sheet.prompt))
         except win_clipboard.ClipboardError as exc:
             self.app.set_status(str(exc), error=True)
             return
@@ -792,6 +795,9 @@ class FramesView(View):
             title = 'Sheet'
         draw_panel(screen, app.fonts, rect, title)
         area = self.place_sheet_buttons(rect)
+        if self.prompt_name:
+            top = self.prompt_name.draw(screen, app.fonts.small, area, mouse) + BUTTON_GAP
+            area = pygame.Rect(area.x, top, area.w, area.bottom - top)
         self.head_chips, self.layout_chips, self.model_chip = [], [], None   # only a frame's sheet shows them
         if sheet and not sheet.standing:
             area = self.draw_head_choice(screen, area, mouse)
@@ -896,6 +902,12 @@ class FramesView(View):
     # --- input ------------------------------------------------------------
 
     def click(self, pos):
+        if self.prompt_name:
+            was_typing = self.prompt_name.focused
+            if self.prompt_name.click(pos):
+                return
+            if was_typing:
+                self.app.set_status(self.prompt_name.status())
         for button, action in self.actions:
             if button is self.mirror_all_button and not self.partner():
                 continue  # not shown in this direction
@@ -929,7 +941,18 @@ class FramesView(View):
         elif card:
             self.select_frame(card.key)
 
+    def captures_keys(self):
+        return bool(self.prompt_name and self.prompt_name.focused)
+
+    def text_input(self, text):
+        if self.captures_keys():
+            self.prompt_name.type(text)
+
     def key(self, event):
+        if self.captures_keys():
+            if self.prompt_name.key(event) == 'done':
+                self.app.set_status(self.prompt_name.status())
+            return
         ctrl = event.mod & pygame.KMOD_CTRL
         if event.key == pygame.K_c and ctrl:
             if event.mod & pygame.KMOD_SHIFT:

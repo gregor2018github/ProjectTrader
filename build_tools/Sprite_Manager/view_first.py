@@ -18,6 +18,7 @@ from answers import AnswerError, Detail, ask_open_file, clipboard_answer, measur
 from gimp import FileWatcher
 from images import fitted, make_thumb
 from new_figure import FIRST_POSE, open_in_editor, write_first_sheet
+from prompt_names import PromptNameField, disguise
 from theme import (
     CARD_BG, DONE_COLOR, ERROR_COLOR, PANEL_GAP, RESULT_CARD_SIZE, RESULT_THUMB_SIZE, ROOT,
     STATUS_COLORS, TEXT, TEXT_DIM,
@@ -51,6 +52,8 @@ class FirstSpriteView(View):
         self.detail = None            # ... cut out and scaled like the player
         self.checker = Checker()
         self.watcher = FileWatcher()  # description.txt, edited outside
+        # The name the prompts give the figure instead of its own, this session
+        self.prompt_name = PromptNameField(self.figure.display_name)
 
         self.edit_button = Button('Edit description', h=BUTTON_H)
         self.copy_image_button = Button('Copy image', h=BUTTON_H)
@@ -161,7 +164,7 @@ class FirstSpriteView(View):
         if not sheet:
             return
         try:
-            win_clipboard.copy_text(sheet.prompt)
+            win_clipboard.copy_text(disguise(sheet.prompt))
         except win_clipboard.ClipboardError as exc:
             self.app.set_status(str(exc), error=True)
             return
@@ -310,8 +313,11 @@ class FirstSpriteView(View):
 
         lines = self.description_lines(inner.w)
         text_h = len(lines) * LINE_H
+        name_h = self.prompt_name.field.rect.h
+        name_y = self.edit_button.rect.y - BUTTON_GAP - name_h
+        self.prompt_name.draw(screen, fonts.small, pygame.Rect(inner.x, name_y, inner.w, name_h), mouse)
         image_area = pygame.Rect(inner.x, inner.y, inner.w,
-                                 self.edit_button.rect.y - BUTTON_GAP - text_h - BUTTON_GAP - inner.y)
+                                 name_y - BUTTON_GAP - text_h - BUTTON_GAP - inner.y)
         if self.sheet and image_area.h > 40:
             screen.blit(fitted(self.sheet.surface, image_area.size, CARD_BG), image_area)
         y = image_area.bottom + BUTTON_GAP
@@ -348,6 +354,11 @@ class FirstSpriteView(View):
     # --- input ------------------------------------------------------------
 
     def click(self, pos):
+        was_typing = self.prompt_name.focused
+        if self.prompt_name.click(pos):
+            return
+        if was_typing:
+            self.app.set_status(self.prompt_name.status())
         for button, action in self.actions:
             if button.hit(pos):
                 action()
@@ -358,7 +369,18 @@ class FirstSpriteView(View):
         elif self.detail:
             self.detail.toggle_hole(pos)
 
+    def captures_keys(self):
+        return self.prompt_name.focused
+
+    def text_input(self, text):
+        if self.prompt_name.focused:
+            self.prompt_name.type(text)
+
     def key(self, event):
+        if self.prompt_name.focused:
+            if self.prompt_name.key(event) == 'done':
+                self.app.set_status(self.prompt_name.status())
+            return
         ctrl = event.mod & pygame.KMOD_CTRL
         if event.key == pygame.K_c and ctrl:
             if event.mod & pygame.KMOD_SHIFT:

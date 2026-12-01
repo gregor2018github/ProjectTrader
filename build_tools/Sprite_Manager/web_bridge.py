@@ -45,6 +45,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from prompt_names import disguise
+
 HOST = '127.0.0.1'
 PORT = 47613
 SCRIPT_FILE = Path(__file__).resolve().parent / 'gemini_bridge.user.js'
@@ -257,6 +259,7 @@ class WebBridge:
         it, see downloaded(). Returns the message to show. A sheet still waiting
         is replaced.
         """
+        prompt = disguise(prompt)
         self.start()
         with self._lock:
             if self._job:

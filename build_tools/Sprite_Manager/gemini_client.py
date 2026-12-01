@@ -31,6 +31,8 @@ import time
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from prompt_names import disguise
+
 try:
     from google import genai
     from google.genai import errors, types
@@ -324,7 +326,7 @@ class GeminiClient:
             GeminiError: On API errors, blocked prompts, or a reply without
                 an image.
         """
-        contents = [types.Part.from_bytes(data=sheet_bytes, mime_type=mime_type), prompt]
+        contents = [types.Part.from_bytes(data=sheet_bytes, mime_type=mime_type), disguise(prompt)]
         response, warning = self._generate(settings, contents)
 
         if not response.candidates:

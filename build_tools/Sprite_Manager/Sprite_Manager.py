@@ -344,6 +344,7 @@ The code, for whoever works on it next:
     images.py          small surface helpers
     win_clipboard.py   the Windows clipboard
     web_bridge.py      sending a sheet to the Gemini tab in the browser, with gemini_bridge.user.js
+    prompt_names.py    another name for a figure in the prompts sent or copied, this session only
     chime.py           the chimes of answers from the browser, made from sine waves
     win_window.py      snapping the window into the left half of the screen
     goods.py           the goods' menu pictures: which each good needs, where they are, placeholders
