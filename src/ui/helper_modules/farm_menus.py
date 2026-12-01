@@ -3,7 +3,9 @@
 A click on one of the farm's structures (a ``House`` whose ``farm_id`` is set,
 models/player_farm.py) opens ``show_farm_menu``: a coop gathers the pen's eggs,
 shows the pen, stocks the feed bin and hires the herder; a trough takes the
-water in the player's bucket or a food from the stock, or is tipped out; a
+water in the player's bucket or a food from the stock, or is tipped out
+(food comes out of the player's stores wherever it lies, as each option says;
+only a building's Wood and Stone must be carried to it, building_hammer.py); a
 barrel or well fills the bucket, and a barrel takes its water too (the same
 as a click with the bucket in hand, water_bucket.py); anything can be taken down, and anything
 being built called off. The farmer's menu sells hens and roosters into the
@@ -57,6 +59,16 @@ def _foods_held(game) -> List[str]:
     return [good for good in game.farm.config.foods if game.farm_owner.holds(good) > 0]
 
 
+def _food_option(game, prefix: str, good: str) -> str:
+    """"Fill with Wheat (12 in your stores)": the food comes out of the stores, wherever it lies."""
+    return f"{prefix}{good} ({game.farm_owner.holds(good)} in your stores)"
+
+
+def _food_of(option: str, prefix: str) -> str:
+    """The good a food option names, without what it says of the stores."""
+    return option[len(prefix):].split(" (", 1)[0]
+
+
 def _cost_words(game, kind: str) -> str:
     coin, materials = game.farm.cost(kind)
     parts = ([f"{coin:g} coin"] if coin else []) + ([describe_materials(materials)] if materials else [])
@@ -78,7 +90,7 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
     options: List[str] = []
     if structure.kind in COOPS:
         options += [COLLECT_OPTION, PEN_OPTION]
-        options += [f"{BIN_PREFIX}{good}" for good in _foods_held(game)]
+        options += [_food_option(game, BIN_PREFIX, good) for good in _foods_held(game)]
         if farm.herder is None:
             options.append(f"{HIRE_OPTION} ({farm.config.herder.wage_per_day:g} a day)")
         else:
@@ -87,7 +99,7 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
     elif structure.kind == TROUGH:
         contents = farm.troughs.get(structure.id)
         options.append(POUR_OPTION)
-        options += [f"{FILL_PREFIX}{good}" for good in _foods_held(game)]
+        options += [_food_option(game, FILL_PREFIX, good) for good in _foods_held(game)]
         if contents is not None and not contents.empty:
             options.append(TIP_OPTION)
         options.append(COLLECT_OPTION)
@@ -176,7 +188,7 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
         game_state.info_window = InfoWindow(game_state.screen, pen_report(game, region, now), ["OK"],
                                             game_state.font, game)
     elif option.startswith(BIN_PREFIX):
-        good = option[len(BIN_PREFIX):]
+        good = _food_of(option, BIN_PREFIX)
         _say(game_state, farm.deposit_feed(good, BIN_STEP, owner))
     elif option.startswith(HIRE_OPTION):
         _say(game_state, farm.hire_herder(owner, now))
@@ -208,7 +220,7 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
             if message:
                 game_state.show_hint(message)
     elif option.startswith(FILL_PREFIX):
-        _say(game_state, farm.fill_food(structure.id, option[len(FILL_PREFIX):], owner))
+        _say(game_state, farm.fill_food(structure.id, _food_of(option, FILL_PREFIX), owner))
     elif option == TIP_OPTION:
         _say(game_state, farm.tip_out(structure.id))
     game.farm_map.sync(now)

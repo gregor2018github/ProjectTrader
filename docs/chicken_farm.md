@@ -88,7 +88,9 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
 - **Care.** Water is carried in the player's one bucket, by the litre (`src/models/bucket.py`):
   at the barrel or well **Fill Your Bucket** (or a click with the bucket in hand) fills its 10
   litres; a trough holds 20 (two buckets) and takes what fits (**Pour in Your Bucket**), a barrel
-  40 (four), or a food from the stock (**Fill with …**), or is tipped out. A trough holds
+  40 (four), or a food (**Fill with …**, saying how much the stores hold), or is tipped out. Food
+  comes out of the player's stores wherever it lies, the herder's feed bin's too; only a building's
+  Wood and Stone must be carried to it in the hands (see Building). A trough holds
   water or one food at a time and shows which. **Collect Eggs** at a coop or trough gathers the pen's
   eggs; whole dozens go into the stock as Eggs, loose ones stay in a basket. **Look at the Pen** sums
   it up.

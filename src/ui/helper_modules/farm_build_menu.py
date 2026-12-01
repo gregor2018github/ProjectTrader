@@ -9,7 +9,9 @@ opens a drawer under it:
 
 - for a category of things to build, a card for each: its picture, its name,
   what it costs (coin, Wood and Stone, each its own icon, the coin in red when
-  the purse is short), how long it takes and what it holds. A click on a card
+  the purse is short, the Wood or Stone in red when the hands hold less: they
+  must be carried to it, while food for the troughs comes from the stores
+  wherever it lies), how long it takes and what it holds. A click on a card
   chooses it; the category remembers the last chosen, and pressing its key
   again (or Tab) goes on to the next;
 - for Land, the buying panel: the price of the next plot, the plots chosen and
@@ -406,7 +408,8 @@ class BuildMenu:
         cx = _chip(screen, x, card.top + 33, "coin", f"{coin:g}", SHORT if game.depot.money < coin else INK,
                    size=16, text_font=font(16))
         for good, amount in materials.items():
-            cx = _chip(screen, cx, card.top + 33, good, str(amount), INK, size=16, text_font=font(16))
+            ink = SHORT if game.depot.carried(good) < amount else INK      # built only of what is carried
+            cx = _chip(screen, cx, card.top + 33, good, str(amount), ink, size=16, text_font=font(16))
         details = [f"{definition.build_hours:g} h of work"]
         if definition.capacity:
             details.append(f"{definition.capacity} hens")

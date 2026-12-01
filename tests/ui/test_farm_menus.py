@@ -56,9 +56,10 @@ def test_each_structure_offers_its_own_work():
     coop = farm_menus.farm_options(state, _house(tmx, "coop_small", farm))
     assert farm_menus.COLLECT_OPTION in coop and farm_menus.PEN_OPTION in coop
     assert any(o.startswith(farm_menus.HIRE_OPTION) for o in coop)
-    assert f"{farm_menus.BIN_PREFIX}Wheat" in coop
+    wheat = state.game.farm_owner.holds("Wheat")
+    assert f"{farm_menus.BIN_PREFIX}Wheat ({wheat} in your stores)" in coop
     trough = farm_menus.farm_options(state, _house(tmx, "trough", farm))
-    assert farm_menus.POUR_OPTION in trough and f"{farm_menus.FILL_PREFIX}Wheat" in trough
+    assert farm_menus.POUR_OPTION in trough and f"{farm_menus.FILL_PREFIX}Wheat ({wheat} in your stores)" in trough
     assert farm_menus.FETCH_OPTION in farm_menus.farm_options(state, _house(tmx, "well", farm))
 
 
@@ -91,3 +92,15 @@ def test_the_build_mode_picks_the_nearest_edge():
     mode._game_map = SimpleNamespace(tmx_map=SimpleNamespace(tile_size=32))
     assert mode._edge_at((3 * 32 + 16, 5 * 32 + 3)) == ((3, 5, "h"), pytest.approx(3 / 32))
     assert mode._edge_at((7 * 32 - 2, 2 * 32 + 14))[0] == (7, 2, "v")
+
+
+def test_food_comes_out_of_the_stores_as_its_option_says():
+    state, tmx = _game()
+    farm = state.game.farm
+    owner = state.game.farm_owner
+    before = owner.holds("Wheat")
+    trough = _house(tmx, "trough", farm)
+    option = next(o for o in farm_menus.farm_options(state, trough) if o.startswith(farm_menus.FILL_PREFIX + "Wheat"))
+    farm_menus.do_farm_option(state, trough, option)
+    assert owner.holds("Wheat") < before
+    assert "from your stores" in state.warnings[-1]

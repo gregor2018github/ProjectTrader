@@ -300,9 +300,11 @@ class Farm:
         if why:
             return Outcome(False, why)
         self.layout.add(kind, tile, way if kind in EDGE_KINDS else "")
-        name = self.config.structure(kind).name
-        return Outcome(True, f"{name} planned. Take your building hammer to it: "
-                             f"{self.describe_cost(kind)}, {_describe_hours(self.config.structure(kind).build_hours)} of work.")
+        definition = self.config.structure(kind)
+        materials = definition.materials()
+        carry = "Carry its " + " and ".join(materials) + " to it in your hands and take" if materials else "Take"
+        return Outcome(True, f"{definition.name} planned: {self.describe_cost(kind)}, "
+                             f"{_describe_hours(definition.build_hours)} of work. {carry} your building hammer to it.")
 
     def describe_cost(self, kind: str) -> str:
         """"9 coin + 12 Wood + 6 Stone"."""
@@ -682,12 +684,12 @@ class Farm:
         units = units_to_fill(contents, good, self.config)
         units = min(units, owner.holds(good))
         if units <= 0 or not owner.take_goods({good: units}):
-            return Outcome(False, f"You hold no {good}.")
+            return Outcome(False, f"You have no {good} in your stores.")
         start = 0.0 if contents.empty else contents.rations
         contents.kind = good
         contents.rations = min(self.config.troughs.food_rations, start + units * self.config.foods[good].rations)
         self.stats["feed_units_used"] += units
-        return Outcome(True, f"You put {units} {good} in the trough.")
+        return Outcome(True, f"You put {units} {good} from your stores in the trough.")
 
     def tip_out(self, trough_id: int) -> Outcome:
         contents = self._trough(trough_id)
@@ -703,11 +705,11 @@ class Farm:
         room = self.config.herder.feed_bin_units - sum(self.feed_bin.values())
         units = min(units, room, owner.holds(good))
         if units <= 0:
-            return Outcome(False, "The bin is full." if room <= 0 else f"You hold no {good}.")
+            return Outcome(False, "The bin is full." if room <= 0 else f"You have no {good} in your stores.")
         if not owner.take_goods({good: units}):
-            return Outcome(False, f"You hold no {good}.")
+            return Outcome(False, f"You have no {good} in your stores.")
         self.feed_bin[good] = self.feed_bin.get(good, 0) + units
-        return Outcome(True, f"You put {units} {good} in the feed bin.")
+        return Outcome(True, f"You put {units} {good} from your stores in the feed bin.")
 
     # -- eggs ----------------------------------------------------------------------------
 
