@@ -20,13 +20,13 @@ touched by any of it.
 import datetime
 import math
 import random
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 import pygame
 
 from ..sim.farm.birds import CHICK, OLD, ROOSTER, YOUNG, Bird
 from ..sim.farm.config import COOPS, FENCE, GATE, TROUGH, WATER_BARREL, WELL
-from ..sim.farm.farm import LAND, Farm
+from ..sim.farm.farm import LAND, Farm, FarmEvent, summarise_events
 from ..sim.farm.layout import Region, Structure
 from ..sim.farm.traits import describe_stat
 from ..sim.farm.troughs import WATER
@@ -43,12 +43,32 @@ from .trough import Trough
 
 #: The category the farm's income is booked under in the depot
 FARM_INCOME = "Chicken Farm"
+#: The farm's news that must not be missed, in the warning box with a death of neglect (farm_news)
+FARM_WARNINGS = ("herder_left",)
 #: How a structure being built shows its progress: in so many steps
 CONSTRUCTION_STEPS = 5
 #: Grain foods, shown with the grain trough's own pictures
 GRAIN = ("Wheat", "Flour")
 #: Labels of the stats the player is shown
 STAT_LABELS = {"laying": "Laying", "hardiness": "Hardiness", "longevity": "Longevity"}
+
+
+def farm_news(events: Iterable[FarmEvent]) -> Tuple[List[str], List[str]]:
+    """The farm's news of one update as (warnings, hints), each told once (summarise_events): a loss, a
+    death of neglect or the herder leaving (FARM_WARNINGS), for the warning box, which a second box would
+    replace, so the game joins them; something built, chicks hatched or the herder's words for a quiet hint
+    on the map. A death of old age is neither: it only goes in the ledger, where the game writes every event."""
+    warnings: List[str] = []
+    hints: List[str] = []
+    for event in summarise_events(events):
+        if event.kind == "died":
+            if event.cause == "neglect":
+                warnings.append(event.message)
+        elif event.kind in FARM_WARNINGS:
+            warnings.append(event.message)
+        else:
+            hints.append(event.message)
+    return warnings, hints
 
 
 class DepotOwner:

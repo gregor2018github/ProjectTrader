@@ -310,3 +310,23 @@ def test_every_painted_piece_and_gate_is_there():
     names += [gate_picture("h", n, s) for n in (1, 2) for s in ("closed", "open_down", "open_up")]
     names += [gate_picture("v", n, s) for n in (1, 2) for s in ("closed", "open")]
     assert all(os.path.exists(os.path.join(HOUSES, name)) for name in names)
+
+
+# -- the farm's news (farm_news) ------------------------------------------------------------
+
+def test_only_losses_are_warnings_the_rest_quiet_hints():
+    import datetime as _dt
+    from src.models.player_farm import farm_news
+    from src.sim.farm.farm import FarmEvent
+    at = _dt.datetime(1500, 1, 1, 8)
+    events = [FarmEvent(at, "built", "Your Trough is built."),
+              FarmEvent(at, "hatched", "Chicks have hatched on your farm."),
+              FarmEvent(at, "herder_says", "Your herder has no feed left in the bin for the chickens."),
+              FarmEvent(at, "died", "One of your hens died of old age.", "hen", "old_age"),
+              FarmEvent(at, "died", "One of your hens died of neglect.", "hen", "neglect"),
+              FarmEvent(at, "died", "One of your hens died of neglect.", "hen", "neglect"),
+              FarmEvent(at, "herder_left", "Your herder left: you could not pay his wage.")]
+    warnings, hints = farm_news(events)
+    assert warnings == ["2 of your hens died of neglect.", "Your herder left: you could not pay his wage."]
+    assert hints == ["Your Trough is built.", "Chicks have hatched on your farm.",
+                     "Your herder has no feed left in the bin for the chickens."]
