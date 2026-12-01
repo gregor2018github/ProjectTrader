@@ -11,6 +11,10 @@ bounce on landing), and where it lies it leaves ``wood_yield`` units of Wood
 small pine to ``MAX_WOOD`` for a big oak, spread along its length
 (``log_spots``).
 
+A tree left half-chopped heals: its health (``health``, 1 untouched, 0 down)
+grows back evenly over ``HEAL_HOURS`` of game time (``healed_blows``), so a
+tree given up on is whole again a day later.
+
 Which trees are down is ``FelledTrees``, their Tiled object ids, saved under
 ``"felled_trees"``; a felled tree is taken off the map (``TMXMap.set_felled``)
 when the game starts or loads, so it neither draws, blocks nor keeps the farm's
@@ -42,6 +46,8 @@ BASE_BLOWS = 3
 TILES_PER_BLOW = 2.5
 STEM_TILES_PER_BLOW = 1.0
 MAX_BLOWS = 12
+#: Game hours a tree takes to heal from any number of blows short of falling
+HEAL_HOURS = 24.0
 
 # The swing, in seconds and the axe's degrees (0 pointing forward, 90 straight up), as the woodhacking scene's
 REST_ANGLE = 32.0
@@ -89,6 +95,19 @@ def blows_needed(height_tiles: float, stem_thick_tiles: float = 0.0) -> int:
     """How many blows of the axe fell a tree: more for a taller and a thicker one."""
     blows = BASE_BLOWS + height_tiles / TILES_PER_BLOW + stem_thick_tiles / STEM_TILES_PER_BLOW
     return max(BASE_BLOWS, min(MAX_BLOWS, int(blows + 0.5)))
+
+
+def healed_blows(blows: float, hours_since: float) -> float:
+    """The blows still showing on a tree `hours_since` game hours after it was last struck: they grow over
+    evenly, a tree struck to within one blow of falling whole again after ``HEAL_HOURS``."""
+    if blows <= 0:
+        return 0.0
+    return max(0.0, blows * (1.0 - max(0.0, hours_since) / HEAL_HOURS))
+
+
+def health(blows: float, needed: int) -> float:
+    """How much of a tree is left standing: 1 untouched, 0 when the last blow fells it."""
+    return max(0.0, min(1.0, 1.0 - blows / max(1, needed)))
 
 
 def on_own_land(land, trunk_x: float, trunk_y: float, tile: int) -> bool:

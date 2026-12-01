@@ -192,6 +192,52 @@ def test_a_click_gives_one_swing_and_letting_go_stops(pressed):
     assert axe.blows[tree.tmx_id] == 1 and axe.target is None
 
 
+def test_a_tree_given_up_on_heals_over_a_game_day(pressed):
+    import datetime
+    state, axe, tree = _setup()
+    needed = axe.needed(tree)
+    _click(axe, state, tree)
+    pressed["left"] = False
+    _run(axe, state, 0.3 + rules.Swing.LENGTH * 2)
+    assert axe.health_of(tree, state.date) == pytest.approx(1 - 1 / needed)
+    state.date = START_DATE + datetime.timedelta(hours=12)
+    assert axe.health_of(tree, state.date) == pytest.approx(1 - 0.5 / needed)
+    # Struck again half healed: the half blow still showing and the new one
+    _click(axe, state, tree)
+    _run(axe, state, 0.3 + rules.Swing.LENGTH * 2)
+    assert axe.blows_on(tree, state.date) == pytest.approx(1.5)
+    state.date += datetime.timedelta(hours=24)
+    assert axe.health_of(tree, state.date) == 1 and tree.tmx_id not in axe.blows
+
+
+def test_the_health_bar_shows_while_chopping_and_a_moment_after(pressed, monkeypatch):
+    drawn = []
+    monkeypatch.setattr(felling_axe, "draw_health_bar", lambda screen, rect, health: drawn.append(health))
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (0, 0))      # pointing at nothing
+    state, axe, tree = _setup()
+    game_map = state.game.game_map
+    screen = pygame.Surface(VIEW.size)
+    _click(axe, state, tree)
+    pressed["left"] = False
+    _run(axe, state, 0.3 + rules.Swing.LENGTH)
+    axe.draw(screen, VIEW, game_map, state)
+    assert drawn and drawn[-1] == pytest.approx(1 - 1 / axe.needed(tree))
+    _run(axe, state, felling_axe.BAR_LINGER_S + 0.1)
+    drawn.clear()
+    axe.draw(screen, VIEW, game_map, state)
+    assert drawn == []
+
+
+def test_the_bar_over_a_tall_tree_stays_in_the_view(monkeypatch):
+    rects = []
+    monkeypatch.setattr(felling_axe, "draw_health_bar", lambda screen, rect, health: rects.append(rect.copy()))
+    state, axe, tree = _setup()
+    tree.y = 30                                              # its top far above the view
+    axe.target = tree
+    axe.draw(pygame.Surface(VIEW.size), VIEW, state.game.game_map, state)
+    assert rects and rects[0].top >= VIEW.top
+
+
 def test_walking_off_stops_the_chopping(pressed):
     state, axe, tree = _setup()
     _click(axe, state, tree)

@@ -64,7 +64,7 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   the pointer becomes the hammer (painted by `build_tools/Sprite_Manager/hammer_painter.py`,
   `assets/pictures/tool_building_hammer.png`; `cursor.py`'s "hammer", and "hammer_strike" swung down
   on each blow). Standing within `REACH_TILES` (2) of a plan, not in its way, the player holds the left
-  button on it: each `HAMMER_SECONDS_PER_HOUR` (0.5 s) held is an hour of its work (`Farm.hammer`),
+  button on it: each `HAMMER_SECONDS_PER_HOUR` (2 s) held is an hour of its work (`Farm.hammer`),
   a blow and a `hammer_wood_*` sound every `STROKE_SECONDS`, a bar over it showing how far it is
   (hovering one says what it still takes). Its coin, at least one (the config refuses less), is paid
   out of the purse at the first blow; its Wood, and for the large coop and the well, built partly of
@@ -149,7 +149,7 @@ else is priced against that:
 | Herbs / Fish / Meat | 30 / 40 / 50 hen-days; lay ×1 / 1.2 / 1.25 | Herbs heal; Fish and Meat lay more but cost far more than the eggs bring |
 
 Hours of work: fence 2 h, gate 4 h, trough 6 h, barrel 8 h, coops 24 / 36 / 48 h, well 40 h, so with
-the hammer held a fence takes a second, a large coop 24 seconds.
+the hammer held a fence takes 4 seconds, a large coop 96 seconds.
 
 ### What the runner shows
 

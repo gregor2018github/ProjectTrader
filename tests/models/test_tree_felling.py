@@ -27,6 +27,15 @@ def test_bigger_trees_take_more_blows_within_bounds():
     assert rules.blows_needed(100.0, 20.0) == rules.MAX_BLOWS
 
 
+def test_a_tree_given_up_on_heals_over_a_game_day():
+    assert rules.HEAL_HOURS == 24.0
+    assert rules.healed_blows(4, 0) == 4
+    assert rules.healed_blows(4, 6) == pytest.approx(3.0)       # a quarter of a day: a quarter healed
+    assert rules.healed_blows(4, 12) == pytest.approx(2.0)
+    assert rules.healed_blows(4, 24) == 0 and rules.healed_blows(4, 100) == 0
+    assert rules.health(0, 6) == 1 and rules.health(3, 6) == pytest.approx(0.5) and rules.health(6, 6) == 0
+
+
 def test_only_trees_on_owned_tiles_count():
     land = SimpleNamespace(owns_tile=lambda tile: tile == (3, 4))
     assert rules.on_own_land(land, 3 * 32 + 10, 5 * 32, 32)        # its foot is a pixel above the base line

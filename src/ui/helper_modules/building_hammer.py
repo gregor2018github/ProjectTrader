@@ -42,8 +42,9 @@ TOOL_NAME = "Building Hammer"
 TOOL_PICTURE = "tool_building_hammer.png"
 #: Remembered in ``Statistics.minigame_tips_seen`` once the hammer's how-to sheet has been shown
 TIP_SEEN = "building_hammer_howto"
-#: Real seconds of holding the button for an hour of a plan's work (a fence's 2 hours: a second)
-HAMMER_SECONDS_PER_HOUR = 0.5
+#: Real seconds of holding the button for an hour of a plan's work (a fence's 2 hours: 4 seconds, a medium
+#: coop's 36: over a minute, to be done over several goes if need be)
+HAMMER_SECONDS_PER_HOUR = 2.0
 #: How near the player must stand to a plan to work on it, in tiles from its edge
 REACH_TILES = 2.0
 #: How far in front of a plan's base line the player stands, in world pixels, so they are drawn in front of it

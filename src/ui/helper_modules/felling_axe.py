@@ -14,12 +14,16 @@ leaves its Wood lying on the ground (``models/ground_items.py``), to be
 picked up (``ground_items_view.py``). A tree once down is off the map for
 good (``Game.felled_trees``, saved). Walking off, letting go or opening a
 window stops the chopping; the blows already struck are kept while the
-game runs. Escape or a right-click puts the axe away.
+game runs, but a tree given up on heals over a game day (``rules.healed_blows``).
+While it is chopped, and a moment after, a health bar over it shows how much of
+it still stands (``rules.health``), as it does over a tree pointed at with the
+axe. Escape or a right-click puts the axe away.
 
 Sounds: a ``tree_fall`` as it starts to fall and a ``tree_crash*`` as it
 lands are played if there are any in ``assets/sound``; till then the landing
 is a ``sack_drop_*`` with a soft chop.
 """
+import datetime
 import math
 import random
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
@@ -62,8 +66,14 @@ LEAF_COLOURS = {True: ((96, 132, 58), (124, 156, 70), (78, 104, 46)),
 LANDING_BITS = 26
 
 BAR_BACK = (40, 30, 20, 200)
-BAR_FILL = (225, 180, 70)
 BAR_LINE = (250, 230, 170)
+#: The health bar's size in screen pixels, its colour from full to nearly down, and how long it stays after the
+#: last blow, in real seconds
+BAR_SIZE = (72, 9)
+HEALTH_FULL = (96, 186, 72)
+HEALTH_HALF = (226, 190, 64)
+HEALTH_LOW = (206, 70, 52)
+BAR_LINGER_S = 2.5
 TEXT = (250, 240, 215)
 TEXT_SHADOW = (30, 20, 12)
 TEXT_RED = (240, 150, 130)
@@ -108,8 +118,12 @@ class FellingAxe:
         #: The player stepping up to the trunk and swinging (tool_work.py)
         self.work = ToolWork(AXE)
         self.holding = False
-        #: Blows struck so far, by tree (not saved: a tree left half-chopped heals over a reload)
-        self.blows: Dict[int, int] = {}
+        #: Blows struck so far, by tree, as they stood at its last blow (``_struck_at``); they heal over a game
+        #: day (``blows_on``). Not saved: a tree left half-chopped is whole again after a reload
+        self.blows: Dict[int, float] = {}
+        self._struck_at: Dict[int, datetime.datetime] = {}
+        #: The tree last struck and when (``_clock``), to keep its health bar up a moment after
+        self._recent: Optional[Tuple['Tree', float]] = None
         self.falling: Optional[_Falling] = None
         self._last_blow: Dict[int, Tuple['Tree', float, int]] = {}
         self._clock = 0.0
@@ -144,6 +158,8 @@ class FellingAxe:
         """A save loaded: no blows struck, nothing falling."""
         self.stop()
         self.blows = {}
+        self._struck_at = {}
+        self._recent = None
         self._last_blow = {}
         self.falling = None
         self._bits = []
@@ -207,6 +223,22 @@ class FellingAxe:
 
     def needed(self, tree: 'Tree') -> int:
         return rules.blows_needed(*self.size_of(tree))
+
+    def blows_on(self, tree: 'Tree', date: Optional[datetime.datetime]) -> float:
+        """The blows still showing on a tree at `date`, those struck earlier healing over a game day."""
+        key = self._key(tree)
+        blows = self.blows.get(key, 0.0)
+        struck = self._struck_at.get(key)
+        if not blows or struck is None or date is None:
+            return blows
+        left = rules.healed_blows(blows, (date - struck).total_seconds() / 3600.0)
+        if left <= 0:
+            self.blows.pop(key, None)
+            self._struck_at.pop(key, None)
+        return left
+
+    def health_of(self, tree: 'Tree', date: Optional[datetime.datetime]) -> float:
+        return rules.health(self.blows_on(tree, date), self.needed(tree))
 
     def wood_of(self, tree: 'Tree') -> int:
         height, stem = self.size_of(tree)
@@ -304,20 +336,26 @@ class FellingAxe:
     def _blow(self, game_state: 'GameState', tree: 'Tree') -> None:
         game = game_state.game
         key = self._key(tree)
-        blows = self.blows.get(key, 0) + 1
+        date = getattr(game_state, "date", None)
+        blows = self.blows_on(tree, date) + 1
         self.blows[key] = blows
-        self._last_blow[key] = (tree, self._clock, blows)
+        if date is not None:
+            self._struck_at[key] = date
+        self._recent = (tree, self._clock)
+        self._last_blow[key] = (tree, self._clock, math.ceil(blows))
         self._sound(game, "chop_", CHOP_VOLUME)
         tx, ty = tree.trunk
         side = 1 if self.work.facing_right else -1
         self._throw(tx - side * tree.stem_thick * tree.tile_size / 2, ty - tree.tile_size * 0.8, ty + 2,
                     CHIPS_PER_BLOW, CHIP_COLOURS, -side)
-        if blows >= self.needed(tree):
+        if blows >= self.needed(tree) - 1e-9:
             self._fell(game_state, tree, rules.fall_side(tx, game.game_map.map_player.feet[0]))
 
     def _fell(self, game_state: 'GameState', tree: 'Tree', side: int) -> None:
         self.blows.pop(self._key(tree), None)
+        self._struck_at.pop(self._key(tree), None)
         self._last_blow.pop(self._key(tree), None)
+        self._recent = None
         if self.falling is not None:
             self._finish(game_state)
         self.falling = _Falling(tree, side)
@@ -460,16 +498,26 @@ class FellingAxe:
         if self.target is not None:
             self.work.queue_entry(render_queue, game_map, offset_x, offset_y)
 
+    def _shown_tree(self, game_map, game_state: 'GameState') -> Optional['Tree']:
+        """The tree to show the bar over: the one being chopped, else the one pointed at, else the one last struck
+        for a moment after."""
+        if self.target is not None:
+            return self.target
+        world = self._world(pygame.mouse.get_pos())
+        tree = self.tree_at(game_map.tmx_map.trees, world) if world is not None else None
+        if tree is None and self._recent is not None:
+            recent, when = self._recent
+            if self._clock - when < BAR_LINGER_S and recent in game_map.tmx_map.trees:
+                tree = recent
+        return tree
+
     def draw(self, screen: pygame.Surface, view: pygame.Rect, game_map, game_state: 'GameState') -> None:
-        """Over the tree pointed at or chopped: how far it is cut and what it gives, or why it may not be."""
+        """Over the tree chopped or pointed at: its health bar and what it gives, or why it may not be felled."""
         self._view, self._game_map = view, game_map
         if not self.in_hand(game_state) or game_state.info_window:
             return
         game = game_state.game
-        tree = self.target
-        if tree is None:
-            world = self._world(pygame.mouse.get_pos())
-            tree = self.tree_at(game_map.tmx_map.trees, world) if world is not None else None
+        tree = self._shown_tree(game_map, game_state)
         if tree is None or (self.falling is not None and self.falling.tree is tree):
             return
         camera = game_map.camera
@@ -477,28 +525,24 @@ class FellingAxe:
         top = ty - (tree.image.get_height() if tree.image is not None else tree.tile_size * 4)
         sx, sy = camera.apply(tx, top)
         lines: List[Tuple[str, Tuple[int, int, int]]] = []
+        health = None
         if not self.is_own(game, tree):
             lines.append(("Not your land", TEXT_RED))
-            bar = None
         else:
-            needed = self.needed(tree)
-            bar = self.blows.get(self._key(tree), 0) / needed
+            health = self.health_of(tree, getattr(game_state, "date", None))
             lines.append((f"Fell it for {self.wood_of(tree)} Wood", TEXT))
             if self.target is None and not self.near_enough(tree):
                 lines.append(("Step up to it to fell it", TEXT))
-        y = view.y + sy - 4
-        if bar is not None:
-            rect = pygame.Rect(0, 0, 60, 8)
-            rect.midbottom = (view.x + sx, y)
-            back = pygame.Surface(rect.size, pygame.SRCALPHA)
-            back.fill(BAR_BACK)
-            screen.blit(back, rect.topleft)
-            if bar > 0:
-                pygame.draw.rect(screen, BAR_FILL, (rect.x, rect.y, max(2, round(rect.width * bar)), rect.height))
-            pygame.draw.rect(screen, BAR_LINE, rect, 1)
-            y = rect.top - 2
         font = self._font or getattr(game, "small_font", None) or game.font
         self._font = font
+        # Over the treetop, but never above the view, so a tall tree's bar stays in sight
+        needed_above = len(lines) * (font.get_linesize() + 1) + (BAR_SIZE[1] + 2 if health is not None else 0)
+        y = max(view.y + sy - 4, view.y + 6 + needed_above)
+        if health is not None:
+            rect = pygame.Rect((0, 0), BAR_SIZE)
+            rect.midbottom = (view.x + sx, y)
+            draw_health_bar(screen, rect, health)
+            y = rect.top - 2
         for text, colour in reversed(lines):
             shadow = font.render(text, True, TEXT_SHADOW)
             face = font.render(text, True, colour)
@@ -513,6 +557,28 @@ class FellingAxe:
         takes = sorted(name for name in sounds if name.startswith(prefix))
         if takes and hasattr(game, "play_sound"):
             game.play_sound(random.choice(takes), volume)
+
+
+def health_colour(health: float) -> Tuple[int, int, int]:
+    """Green while a tree mostly stands, through yellow to red as it nears falling."""
+    def mix(a, b, t):
+        return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+    health = max(0.0, min(1.0, health))
+    if health >= 0.5:
+        return mix(HEALTH_HALF, HEALTH_FULL, (health - 0.5) * 2)
+    return mix(HEALTH_LOW, HEALTH_HALF, health * 2)
+
+
+def draw_health_bar(screen: pygame.Surface, rect: pygame.Rect, health: float) -> None:
+    """A tree's health bar: what still stands filled from the left, the rest dark."""
+    back = pygame.Surface(rect.size, pygame.SRCALPHA)
+    back.fill(BAR_BACK)
+    screen.blit(back, rect.topleft)
+    if health > 0:
+        inner = rect.inflate(-2, -2)
+        pygame.draw.rect(screen, health_colour(health),
+                         (inner.x, inner.y, max(1, round(inner.width * health)), inner.height))
+    pygame.draw.rect(screen, BAR_LINE, rect, 1)
 
 
 def lean_tree(sprite: pygame.Surface, tree: 'Tree', zoom: float, draw_x: float, draw_y: float, angle: float,
