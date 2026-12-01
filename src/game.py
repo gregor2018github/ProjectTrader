@@ -23,7 +23,7 @@ from .ui import cursor
 from .models.good import Good
 from .models.chickens import Flock
 from .models.player_farm import FARM_INCOME, DepotOwner, FarmOnMap
-from .sim.farm import Farm, load_config as load_farm_config
+from .sim.farm import Farm, load_config as load_farm_config, summarise_events
 from .models.chicken_eggs import EGGS_PER_UNIT, Nest
 from .models.chicken_troughs import FEED, WATER, Troughs, trough_title
 from .models.depot import Depot
@@ -638,10 +638,15 @@ class Game:
             self.depot.book_labor_income(paid, FARM_INCOME)
             self.farm.book_sale(paid)
             self.state.log_event("FARM", f"Your herder sold {units} Eggs at market for {paid:.1f} coins.")
-        for event in self.farm.drain_events():
+        # One drain's news told together: a warning box replaces the one before, so twelve hens dying in
+        # one hour are one message, and what must be seen is joined into one box
+        warnings = []
+        for event in summarise_events(self.farm.drain_events()):
             self.state.log_event("FARM", event.message)
-            if event.kind != "died" or "neglect" in event.message:
-                self.state.show_warning(event.message)
+            if event.kind != "died" or event.cause == "neglect":
+                warnings.append(event.message)
+        if warnings:
+            self.state.show_warning(" ".join(warnings))
         self.farm_map.sync(self.state.date)
 
     def show_troughs(self) -> None:

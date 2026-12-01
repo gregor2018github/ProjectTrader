@@ -97,6 +97,35 @@ class FarmEvent:
     at: datetime.datetime
     kind: str            # "built", "hatched", "died", "herder_left", "herder_says", "spoiled"
     message: str
+    sex: str = ""        # "died": the bird's sex
+    cause: str = ""      # "died": "old_age" or "neglect"
+    count: int = 1       # how many of the same it stands for (``summarise_events``)
+
+
+def _death_words(sex: str, cause: str, count: int) -> str:
+    words = "died of old age" if cause == "old_age" else "died of neglect"
+    who = "One" if count == 1 else str(count)
+    return f"{who} of your {sex}s {words}."
+
+
+def summarise_events(events: Iterable[FarmEvent]) -> List[FarmEvent]:
+    """The events of one drain told once each: the deaths of one sex and cause as one event with their count
+    ("12 of your hens died of neglect."), the same message (chicks hatched, the herder's words) only once;
+    in the order each was first told."""
+    out: List[FarmEvent] = []
+    seen: Dict[Tuple[str, str, str], FarmEvent] = {}
+    for event in events:
+        key = (event.kind, event.sex, event.cause) if event.kind == "died" else (event.kind, event.message, "")
+        first = seen.get(key)
+        if first is None:
+            first = FarmEvent(event.at, event.kind, event.message, event.sex, event.cause, event.count)
+            seen[key] = first
+            out.append(first)
+            continue
+        first.count += event.count
+        if event.kind == "died":
+            first.message = _death_words(event.sex, event.cause, first.count)
+    return out
 
 
 def _floor_hour(moment: datetime.datetime) -> datetime.datetime:
@@ -886,8 +915,8 @@ class Farm:
             if egg.brooder == bird.id:
                 egg.brooder, egg.brood_start = None, None
         self.stats["died_old_age" if cause == "old_age" else "died_neglect"] += 1
-        words = "died of old age" if cause == "old_age" else "died of neglect"
-        self._event(t, "died", f"One of your {bird.sex}s {words}.")
+        cause = "old_age" if cause == "old_age" else "neglect"
+        self.events.append(FarmEvent(t, "died", _death_words(bird.sex, cause, 1), bird.sex, cause))
 
     def _spoil(self, t: datetime.datetime) -> None:
         keep = []

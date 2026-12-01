@@ -6,7 +6,7 @@ plays one headless for years under several strategies. ``docs/chicken_farm.md``
 has the design and the balance. No pygame.
 """
 from .config import FarmConfig, load_config
-from .farm import Farm, FarmEvent, Outcome
+from .farm import Farm, FarmEvent, Outcome, summarise_events
 from .owner import Owner, Purse
 
-__all__ = ["Farm", "FarmConfig", "FarmEvent", "Outcome", "Owner", "Purse", "load_config"]
+__all__ = ["Farm", "FarmConfig", "FarmEvent", "Outcome", "Owner", "Purse", "load_config", "summarise_events"]
