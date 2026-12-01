@@ -45,6 +45,7 @@ from ..calendar import SEASONS, game_date
 from .birds import HEN, ROOSTER, SEXES, Bird
 from .config import COOPS, EDGE_KINDS, TROUGH, WATER_BARREL, WATER_SOURCES, WELL, FarmConfig
 from .eggs import Basket, Egg
+from .ground import Ground
 from .herder import Herder, work
 from .land import Land, Plot, Tile
 from .layout import Edge, Layout, Region, Structure
@@ -155,6 +156,7 @@ class Farm:
         self.barrels: Dict[int, float] = {}            # litres in each water barrel
         self.feed_bin: Dict[str, int] = {}
         self.herder: Optional[Herder] = None
+        self.ground = Ground(config.ground)            # how worn each tile's grass is (ground.py)
         self.for_sale = 0                              # units of Eggs the herder takes to market
         self.clock = _floor_hour(now)
         self.rain = 0.0
@@ -797,6 +799,7 @@ class Farm:
         if carried:
             self._feed_pen(None, carried)
         self._rain_hour()
+        self.ground.hour([(region.tiles, len(by_pen.get(region.key, ()))) for region in pens.pens()])
         if t.hour == self.config.needs.night_hour:
             self._night(by_pen, regions, season)
         if self.herder is not None and t.hour in self.config.herder.work_hours:
@@ -1012,6 +1015,7 @@ class Farm:
             "feed_bin": dict(sorted(self.feed_bin.items())),
             "herder": self.herder.to_dict() if self.herder else None,
             "for_sale": self.for_sale,
+            "ground": self.ground.to_list(),
             "stats": dict(self.stats),
             "books": {k: v for k, v in sorted(self.books.items())},
         }
@@ -1045,6 +1049,7 @@ class Farm:
         for item in data.get("eggs") or ():
             self.eggs.append(_egg_from(item, self.config, rng))
         self.basket = Basket.from_list(data.get("basket"))
+        self.ground.load(data.get("ground"))
         for key, value in (data.get("troughs") or {}).items():
             sid = int(key)
             if sid in self.layout.structures:

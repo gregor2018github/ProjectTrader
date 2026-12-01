@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from ..calendar import SEASONS
+from .ground import DEFAULT_GROUND, GroundConfig, ground_config
 
 #: The data file, from the repository's root
 CONFIG_PATH = os.path.join("assets", "data", "chicken_farm.json")
@@ -208,6 +209,7 @@ class FarmConfig:
     herder: HerderConfig
     traits: Dict[str, TraitDef]
     looks: LookConfig = field(default_factory=lambda: LookConfig(0.0, (), (), {}))
+    ground: GroundConfig = DEFAULT_GROUND
 
     def structure(self, kind: str) -> StructureDef:
         try:
@@ -369,7 +371,11 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
                        {str(k): int(v) for k, v in _need(looks_raw, "colour_odds", "looks").items()})
     if not looks.heads or not looks.tails or not looks.colour_odds:
         raise FarmConfigError("looks: needs heads, tails and colours")
-    return FarmConfig(land_cfg, structures, troughs, foods, birds, laying, needs, eggs, herder, traits, looks)
+    try:
+        ground = ground_config(data.get("ground"))
+    except ValueError as error:
+        raise FarmConfigError(str(error)) from None
+    return FarmConfig(land_cfg, structures, troughs, foods, birds, laying, needs, eggs, herder, traits, looks, ground)
 
 
 _cache: Dict[str, FarmConfig] = {}

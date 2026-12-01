@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 from ...sim.farm.birds import HEN, ROOSTER
 from ...sim.farm.config import COOPS, TROUGH, WATER_BARREL, WATER_SOURCES
 from ...sim.farm.farm import describe_materials
+from ...sim.farm.ground import target_wear
 from ..transaction_feedback import on_goods_received, on_money_received, on_money_spent
 
 if TYPE_CHECKING:
@@ -111,6 +112,26 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
     return options
 
 
+#: From how much wear (or the wear the birds are bringing it to) the pen's sheet speaks of its ground
+GROUND_MUD_FROM = 0.75
+GROUND_BARE_FROM = 0.45
+
+
+def ground_words(farm, region, birds: int) -> str:
+    """What the pen's sheet says of its ground: churned to mud by too many birds, or scratched bare."""
+    tiles = len(region.tiles)
+    wear = farm.ground.mean(region.tiles)
+    coming = target_wear(birds, tiles, farm.config.ground)
+    if coming >= GROUND_MUD_FROM:
+        state = "have churned" if wear >= GROUND_MUD_FROM else "are churning"
+        return f"Too crowded: {birds} birds on {tiles} tiles {state} the ground to mud."
+    if wear >= GROUND_MUD_FROM:
+        return "The ground is still mud from too many birds; the grass will take a while to grow back."
+    if wear >= GROUND_BARE_FROM:
+        return "The grass is scratched bare in places."
+    return ""
+
+
 def pen_report(game, region, now) -> str:
     """The words of a pen's sheet."""
     farm = game.farm
@@ -131,6 +152,9 @@ def pen_report(game, region, now) -> str:
         f"Water lasts {days(summary['water_days'])}, food {days(summary['food_days'])}",
         "How they are: " + (", ".join(f"{n} {stage.lower()}" for stage, n in sorted(worst.items())) or "no birds"),
     ]
+    ground = ground_words(farm, region, summary["birds"])
+    if ground:
+        lines.append(ground)
     if summary["birds"] > summary["places"]:
         lines.append(f"{summary['birds'] - summary['places']} sleep outside: they lay less and suffer in the cold.")
     if farm.feed_bin:

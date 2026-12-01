@@ -102,6 +102,13 @@
     "rooster_share": 0.5
   },
 
+  "ground": {
+    "bare_birds_per_tile": 1.25,
+    "trodden_floor": 0.18,
+    "wear_per_day": 0.3,
+    "regrow_per_day": 0.06
+  },
+
   "herder": {
     "wage_per_day": 0.3,
     "work_hours": [8, 16],

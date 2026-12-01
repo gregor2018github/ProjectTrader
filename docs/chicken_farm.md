@@ -142,6 +142,18 @@ fed), their mood drops, and they lay 75 % the next day. Hens do not brood while 
 breeding stops at the coops' size. I chose this mild effect so overcrowding costs eggs but never
 kills a fed flock.
 
+**The ground.** The birds wear their pen's grass (`src/sim/farm/ground.py`, saved under the farm's
+`"ground"`, numbers in the data file's `"ground"`). Every tile of a pen moves each hour towards the
+pen's target wear, its birds per tile against `bare_birds_per_tile` (1.25: bare all over), at least
+`trodden_floor` (0.18) while any bird is in it; it wears at 0.3 a day and grows back at only 0.06, so a
+crowded pen stays mud a while after it is thinned. It costs nothing yet; it shows the player the
+crowding, and the pen's sheet says so in words (`ground_words` in `farm_menus.py`). The look
+(`src/models/pen_ground.py`, `FarmOnMap.ground`) is worked out from the layout alone: smooth ways from
+every gateway to the coop's front and on to each trough and water, worn patches before them, blotches
+seeded by the map's tiles, then trodden grass, bare scratched earth with droppings and feathers, and
+mud, sooner when the ground is wet. Each pen's threshold map is made once per layout and each wear step
+drawn by pygame's masks, so it costs a blit a frame.
+
 ## Balance
 
 **The egg price sets everything.** A unit of Eggs is 12 eggs (Edric's `EGGS_PER_UNIT`, kept so a

@@ -85,6 +85,11 @@ def draw_map_view(
     _render_map_layers(screen, game_map.tmx_map, game_map.camera, offset_x, offset_y, game_map.water_anim_time)
     # The ground darker where it is wet, under the bridges, the puddles and everyone
     weather = getattr(game_state.game, "weather", None)
+    # The player's pens' ground, trodden and scratched bare by the birds (models/pen_ground.py)
+    farm_map = getattr(game_state.game, "farm_map", None)
+    if farm_map is not None:
+        farm_map.ground.draw(screen, game_map.camera, offset_x, offset_y,
+                             wet_level(weather.wetness, weather.rain) if weather else 0.0)
     if weather:
         game_map.wet_ground.draw(screen, game_map.camera, offset_x, offset_y,
                                  wet_level(weather.wetness, weather.rain), game_map.puddles)

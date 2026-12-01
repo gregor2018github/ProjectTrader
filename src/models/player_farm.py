@@ -34,6 +34,7 @@ from .chicken_coop import KEEP_CLEAR_PX, Coop
 from .chickens import ADULT_KG, CHICK_SIZE, HATCHLING_SHARE, ChickenLook, observation
 from .figurines.animals.chicken import Chicken
 from .gate import OPEN_DOWN_SORT, Gate
+from .pen_ground import PenGround
 from .house import House
 from .player_farm_pictures import (
     COOP_SPRITES, FENCE_H_POST, FENCE_V_POST, GATE_H_POST, GATE_V_POST, PIECE_TILES, TROUGH_EMPTY,
@@ -295,6 +296,7 @@ class FarmOnMap:
         self._gates_open: Dict[int, bool] = {}
         self._pictures: Dict[str, Optional[pygame.Surface]] = {}
         self._grown_hour: Optional[datetime.datetime] = None
+        self.ground = PenGround(self.tile)       # the pens' ground worn by the birds (pen_ground.py)
         tmx_map.farm_chickens = []
         farm.set_trees(tree_tiles(getattr(tmx_map, "trees", ()), farm.land, self.tile))
         # The townsfolk's routes keep off every site of the land, whose fences go up while playing and which the grid,
@@ -338,6 +340,7 @@ class FarmOnMap:
             self._rebuild(now)
         self.show_troughs()
         self._sync_chickens(now)
+        self.ground.update(self.farm)
 
     def _step(self, structure: Structure) -> int:
         """How far a structure shows as built: -1 standing, -2 only planned, else its step of CONSTRUCTION_STEPS."""
