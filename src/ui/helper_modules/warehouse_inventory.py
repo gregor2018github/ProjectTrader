@@ -121,6 +121,8 @@ class WarehouseInventory(InventoryWindow):
         if slot.get("bird") is not None:
             return self._bird_tooltip(slot["bird"], "click: carry it" if section.kind == WAREHOUSE
                                       else "click: put it away here")
+        if slot.get("eggs"):
+            return f"{qty} loose egg{'s' if qty != 1 else ''}  ·  kept in hand until a dozen make a unit of Eggs"
         worth = f"worth {self._price(good_name) * qty:,.0f}g"
         if section.by_hand:
             return f"{good_name}  ·  {worth}  ·  click: store"
@@ -289,6 +291,9 @@ class WarehouseInventory(InventoryWindow):
             slot = (self.depot.warehouse_slots(self.key) if kind == WAREHOUSE
                     else self.depot.pack_slots)[index]
             if slot["good"] is None:
+                return
+            if slot.get("eggs"):
+                self.game_state.show_hint("Loose eggs stay in your hands: a dozen make a unit of Eggs to store.")
                 return
             if slot.get("bird") is not None:
                 # A live chicken goes whole, into a free slot of its own

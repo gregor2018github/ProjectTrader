@@ -15,9 +15,10 @@ pen with birds in it:
 - food comes out of the farm's **feed bin**, goods the player put in for him
   (the food the bin holds most of for an empty trough); with none to give, he
   says so once a day;
-- he gathers the eggs nobody sits on into the basket, and takes the whole
-  dozens to market (the farm's ``for_sale``, sold by the game or the runner)
-  unless told to leave them for the player.
+- he gathers the eggs nobody sits on into a basket of his own
+  (``Farm.herder_basket``) and takes the whole dozens to market (the farm's
+  ``for_sale``, sold by the game or the runner), unless told to leave them
+  lying for the player to pick up.
 
 The rules only; the man on the map is the game's (models/player_farm_view.py).
 No pygame.
@@ -140,12 +141,13 @@ def work(farm: "Farm", now: datetime.datetime) -> List[str]:
                     _fill_from_bin(farm, contents, good, spill=False)
                 else:
                     short_of_feed = True
-        eggs = farm.take_eggs(region)
-        if eggs:
-            farm.basket.add(eggs)
-            farm._count("eggs_collected", len(eggs))
+        if herder.sells_eggs:
+            eggs = farm.take_eggs(region)
+            if eggs:
+                farm.herder_basket.add(eggs)
+                farm._count("eggs_collected", len(eggs))
     if herder.sells_eggs:
-        units = farm.basket.take_dozens(farm.config.laying.eggs_per_unit)
+        units = farm.herder_basket.take_dozens(farm.config.laying.eggs_per_unit)
         if units:
             farm.for_sale += units
     if short_of_feed and herder.out_of_feed_on != now.date():

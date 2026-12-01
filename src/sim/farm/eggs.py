@@ -11,15 +11,19 @@ dies meanwhile). Left in the pen:
   spoil, and ``hatch_days`` after she sat down each hatches with
   ``hatch_chance``, the rest rot.
 
-Collected, the fresh eggs go into the farm's ``Basket`` of loose eggs, each
-keeping its day: whole dozens (``eggs_per_unit``) leave it for the player's
-stock as the good Eggs; what is left spoils ``basket_spoil_days`` after it was
-laid. Packed into a unit of Eggs, an egg keeps (the depot does not age goods).
+An egg lies on the pen's ground at its own ``spot`` (in tiles, drawn and
+picked up there by the game, ui/layout_modules/farm_eggs_view.py). Picked up,
+it goes into the farm's ``Basket`` of loose eggs, which are the ones in the
+player's hands, each keeping its day: whole dozens (``eggs_per_unit``) leave it
+for the player's stock as the good Eggs; what is left spoils
+``basket_spoil_days`` after it was laid. Packed into a unit of Eggs, an egg
+keeps (the depot does not age goods). The hired herder gathers into a basket
+of his own (``Farm.herder_basket``).
 No pygame.
 """
 import datetime
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .config import FarmConfig
 from .land import Tile
@@ -37,6 +41,7 @@ class Egg:
     brooder: Optional[int] = None                   # the hen sitting on it
     brood_start: Optional[datetime.datetime] = None
     generation: int = 1                             # the chick's: one more than its elder parent's
+    spot: Optional[Tuple[float, float]] = None      # where it lies, in tiles (``Farm.place_egg``)
 
     @property
     def fertile(self) -> bool:
@@ -68,7 +73,8 @@ class Egg:
                 "father_genome": self.father_genome.to_dict() if self.father_genome else None,
                 "brooder": self.brooder,
                 "brood_start": self.brood_start.isoformat() if self.brood_start else None,
-                "generation": self.generation}
+                "generation": self.generation,
+                "spot": [round(self.spot[0], 3), round(self.spot[1], 3)] if self.spot else None}
 
 
 @dataclass

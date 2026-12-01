@@ -18,6 +18,7 @@ from ...models.afloat import motion as afloat_motion
 from .quest_marker import draw_quest_marker
 from .ghost_view import draw_ghost_mist, ghost_entry, ghost_lights
 from .ground_items_view import ground_item_entries
+from .farm_eggs_view import farm_egg_entries
 from ..helper_modules.building_hammer import draw_teardown_marks
 from ..helper_modules.felling_axe import lean_tree
 from ...config.colors import *
@@ -151,6 +152,8 @@ def draw_map_view(
     render_queue.extend(crane_entries(game_map, offset_x, offset_y))
     # Goods lying on the ground, such as a felled tree's wood (ground_items_view.py)
     render_queue.extend(ground_item_entries(game_map, offset_x, offset_y))
+    # The eggs lying in the pens of the player's farm (farm_eggs_view.py)
+    render_queue.extend(farm_egg_entries(game_map, offset_x, offset_y))
     # The player swinging the felling axe, and the chips flying (felling_axe.py)
     axe = getattr(game_state.game, "felling_axe", None)
     if axe is not None:

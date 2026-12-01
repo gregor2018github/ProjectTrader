@@ -76,18 +76,12 @@ def test_the_note_names_the_worst_first():
     assert pen_note(calm.game, region, calm.date) == ""
 
 
-def test_it_draws_and_collect_ledger_and_done_do_their_work():
+def test_it_draws_and_ledger_and_done_do_their_work():
     state, coop, _ = _with_birds(hens=6, days=3)
     open_pen_window(state, coop)
     window = state.info_window
     window.draw()
-    farm = state.game.farm
-    lying = sum(1 for e in farm.eggs if not e.brooded)
-    assert lying > 0 and window.handle_click(window.button_rect("collect").center)
-    assert sum(1 for e in farm.eggs if not e.brooded) == 0 and "gathered" in window.answer
-    window.draw()
-    assert window.handle_click(window.button_rect("collect").center)
-    assert window.answer == "There are no eggs lying in the pen." and state.info_window is window
+    assert window.button_rect("collect") is None          # the eggs are picked up off the ground instead
     assert window.handle_click(window.button_rect("ledger").center)
     assert isinstance(state.info_window, FarmLedgerWindow)
     open_pen_window(state, coop)

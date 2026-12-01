@@ -182,6 +182,8 @@ class PlayerInventory(InventoryWindow):
             return "Free hand  ·  fill it at a warehouse you own"
         if slot.get("bird") is not None:
             return self._bird_tooltip(slot["bird"], "let it out in one of your pens")
+        if slot.get("eggs"):
+            return _loose_eggs_words(slot["qty"])
         return f"{slot['good']}  ·  worth {self._price(slot['good']) * slot['qty']:,.0f}g"
 
     def _draw_section(self, surf: pygame.Surface, section: SlotSection, slots: List[Dict[str, Any]]) -> None:
@@ -282,3 +284,9 @@ class PlayerInventory(InventoryWindow):
     def draw(self, alpha_scale: float = 1.0) -> None:
         self._shown = True
         super().draw(alpha_scale)
+
+
+def _loose_eggs_words(count: int) -> str:
+    """A hand of the farm's loose eggs, as its tooltip says it."""
+    return (f"{count} loose egg{'s' if count != 1 else ''} from your farm  ·  a dozen are packed into "
+            f"a unit of Eggs ({12 - count} to go)")

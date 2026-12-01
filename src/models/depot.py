@@ -9,6 +9,8 @@ from .statistics import Statistics
 from ..sim.calendar import seasons_to_days
 
 START = "start"  # the starting storage's key in Depot.storage_order; a warehouse's is its Tiled id
+LOOSE_EGGS = "Loose Eggs"  # what a hand slot of the farm's loose eggs says it holds (no good of goods.json)
+LOOSE_EGGS_PER_SLOT = 12   # loose eggs a hand holds: a dozen, which the farm then packs into a unit of Eggs
 BIRD_GOOD = "Chicken"  # what a slot holding a live chicken of the farm says it holds (no good of goods.json)
 #: Depot.properties' key for the farm land bought from the town, a record per plot (see LAND)
 LAND = "land"
@@ -1046,7 +1048,8 @@ class Depot:
 
     def pack_total(self) -> int:
         """How many units the player carries."""
-        return sum(slot["qty"] for slot in self.pack_slots if slot["good"] is not None)
+        return sum(1 if self.is_special_slot(slot) else slot["qty"] for slot in self.pack_slots
+                   if slot["good"] is not None)
 
     @classmethod
     def _room(cls, storages: List[Storage], good_name: str, filtered: bool) -> int:
@@ -1182,6 +1185,54 @@ class Depot:
             if not (self.carry_bird(bird_id) or self.store_bird(bird_id)):
                 self.starting_slots.append({"good": BIRD_GOOD, "qty": 1, "bird": bird_id})
 
+    # -- loose eggs ------------------------------------------------------------------------
+    #
+    # The eggs the player picked up off their farm's pens and has not got a dozen of
+    # yet (``Farm.basket``) lie in the hands, up to LOOSE_EGGS_PER_SLOT to a slot:
+    # {"good": LOOSE_EGGS, "qty": n, "eggs": True}. Like a chicken's, such a slot is
+    # not in good_stock and has no price; it stays in the hands (``_move`` will not
+    # put it away), and a full dozen leaves it as a unit of Eggs (``Farm.pack_basket``).
+
+    @staticmethod
+    def is_egg_slot(slot: Dict[str, Any]) -> bool:
+        return bool(slot.get("eggs"))
+
+    @classmethod
+    def is_special_slot(cls, slot: Dict[str, Any]) -> bool:
+        """A slot that holds no goods: a chicken's or the loose eggs'."""
+        return cls.is_bird_slot(slot) or cls.is_egg_slot(slot)
+
+    def loose_eggs(self) -> int:
+        """How many loose eggs the hands hold."""
+        return sum(slot["qty"] for slot in self.pack_slots if self.is_egg_slot(slot))
+
+    def loose_egg_room(self) -> int:
+        """How many more loose eggs the hands can take: what the egg slots have room for, and a dozen a
+        free hand (a dozen is packed into a unit of Eggs, which keeps that hand)."""
+        room = 0
+        for slot in self.pack_slots:
+            if self.is_egg_slot(slot):
+                room += max(0, LOOSE_EGGS_PER_SLOT - slot["qty"])
+            elif self._bird_slot_free(slot):
+                room += LOOSE_EGGS_PER_SLOT
+        return room
+
+    def sync_loose_eggs(self, count: int) -> int:
+        """Make the hands hold `count` loose eggs: the egg slots filled first, then free hands, the slots no
+        longer needed emptied. Returns how many found a place (fewer only if the hands are too full)."""
+        left = max(0, int(count))
+        egg_slots = [slot for slot in self.pack_slots if self.is_egg_slot(slot)]
+        free = [slot for slot in self.pack_slots if self._bird_slot_free(slot)]
+        for slot in egg_slots + free:
+            take = min(left, LOOSE_EGGS_PER_SLOT)
+            if take > 0:
+                slot["good"], slot["qty"], slot["eggs"] = LOOSE_EGGS, take, True
+                left -= take
+            elif self.is_egg_slot(slot):
+                slot["good"], slot["qty"] = None, 0
+                del slot["eggs"]
+        return max(0, int(count)) - left
+
     def pick_up(self, good_name: str, quantity: int, date: datetime.datetime) -> bool:
         """Take goods lying on the ground into the player's hands, all of them or none (models/ground_items.py).
 
@@ -1248,6 +1299,8 @@ class Depot:
         slot = source[index]
         if slot["good"] is None or quantity <= 0:
             return 0
+        if self.is_egg_slot(slot):
+            return 0                    # loose eggs stay in the hands till they make a dozen
         if self.is_bird_slot(slot):
             # A chicken goes whole into a free slot of its own, whatever the filters
             if not self._put_bird(target, slot["bird"]):
@@ -1307,20 +1360,22 @@ class Depot:
             self.pack_slots += self.empty_slots(PACK_SLOTS - len(self.pack_slots))
         for slot in self.pack_slots:
             # A pack slot from when they held more: the rest goes back into storage below
-            slot["qty"] = min(slot["qty"], PACK_SLOT_SIZE)
+            if not self.is_egg_slot(slot):
+                slot["qty"] = min(slot["qty"], PACK_SLOT_SIZE)
 
-        # The chickens' slots are left where they are: they hold no goods (sync_birds keeps them)
+        # The chickens' and loose eggs' slots are left where they are: they hold no goods (sync_birds and
+        # sync_loose_eggs keep them)
         held: Dict[str, int] = {}
         for slots, _ in self._storages() + [(self.pack_slots, PACK_SLOT_SIZE)]:
             for slot in slots:
-                if slot["good"] is not None and not self.is_bird_slot(slot):
+                if slot["good"] is not None and not self.is_special_slot(slot):
                     held[slot["good"]] = held.get(slot["good"], 0) + slot["qty"]
         if held == {g: q for g, q in self.good_stock.items() if q > 0}:
             return
 
         carried: Dict[str, int] = {}
         for slot in sorted(self.pack_slots, key=lambda s: -s["qty"]):
-            if slot["good"] is not None and not self.is_bird_slot(slot):
+            if slot["good"] is not None and not self.is_special_slot(slot):
                 slot["qty"] = max(0, min(slot["qty"], self.good_stock.get(slot["good"], 0) - carried.get(slot["good"], 0)))
                 if slot["qty"] == 0:
                     slot["good"] = None
@@ -1329,10 +1384,10 @@ class Depot:
 
         for slots, _ in self._storages():
             for slot in slots:
-                if not self.is_bird_slot(slot):
+                if not self.is_special_slot(slot):
                     slot["good"], slot["qty"] = None, 0
         extra = self.starting_slots[STARTING_STORAGE_SLOTS:]
-        self.starting_slots[STARTING_STORAGE_SLOTS:] = [s for s in extra if self.is_bird_slot(s)]
+        self.starting_slots[STARTING_STORAGE_SLOTS:] = [s for s in extra if self.is_special_slot(s)]
         stored = {g: q - carried.get(g, 0) for g, q in self.good_stock.items()}
         for good_name, quantity in sorted(stored.items(), key=lambda item: -item[1]):
             left = self._store_goods(good_name, quantity) if quantity > 0 else 0

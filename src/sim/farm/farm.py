@@ -62,6 +62,8 @@ FARM_VERSION = 2
 OLD_BUCKET_LITRES = 10.0
 HOUR = datetime.timedelta(hours=1)
 EGGS_GOOD = "Eggs"
+#: How far from a tile's edges an egg lies, as a share of the tile (clear of the fences on its edges)
+EGG_SPOT_MARGIN = 0.22
 
 #: The books' categories (what the owner's ledger is told too) are the ledger's: LAND, BUILDING, BIRDS,
 #: BIRDS_SOLD, WAGES, EGG_SALES (ledger.py)
@@ -149,7 +151,8 @@ class Farm:
         self.next_bird_id = 1
         self.crate: List[int] = []                     # birds the player carries, by id
         self.eggs: List[Egg] = []
-        self.basket = Basket()
+        self.basket = Basket()                         # loose eggs in the player's hands
+        self.herder_basket = Basket()                  # loose eggs the herder gathered, to sell by the dozen
         self.troughs: Dict[int, TroughContents] = {}   # by the trough's structure id
         self.barrels: Dict[int, float] = {}            # litres in each water barrel
         self.feed_bin: Dict[str, int] = {}
@@ -233,6 +236,25 @@ class Farm:
     def eggs_in(self, region: Region) -> List[Egg]:
         pens = self.layout.pens()
         return [e for e in self.eggs if pens.by_tile.get(e.tile) is region]
+
+    def lying_eggs(self) -> List[Egg]:
+        """The eggs lying on the ground of the pens to be picked up (none a hen sits on), each with its spot."""
+        lying = [e for e in self.eggs if not e.brooded]
+        for egg in lying:
+            if egg.spot is None:
+                self.place_egg(egg)
+        return lying
+
+    def place_egg(self, egg: Egg) -> None:
+        """Give an egg its spot on the ground of its pen: a tile of the pen nothing is built on (its mother's
+        tile failing that), somewhere in its middle, drawn from the egg itself so it is the same every time."""
+        rng = self._rng("egg_spot", egg.mother, egg.laid.isoformat())
+        region = self.layout.pens().by_tile.get(egg.tile)
+        occupied = self.layout.occupied()
+        tiles = sorted(t for t in region.tiles if t not in occupied) if region is not None else []
+        tile = rng.choice(tiles) if tiles else egg.tile
+        low, high = EGG_SPOT_MARGIN, 1.0 - EGG_SPOT_MARGIN
+        egg.spot = (tile[0] + rng.uniform(low, high), tile[1] + rng.uniform(low, high))
 
     def pen_at(self, tile: Tile) -> Optional[Region]:
         return self.layout.pens().pen_at(tile)
@@ -754,16 +776,38 @@ class Farm:
             words += f" and packed {units} {EGGS_GOOD}"
         return Outcome(True, words + (f"; {left} loose in your basket." if left else "."))
 
+    def pick_up_eggs(self, eggs: Iterable[Egg], owner: Owner) -> Tuple[int, int]:
+        """Pick eggs up off a pen's ground into the basket (the player's hands) and pack its whole dozens
+        into the owner's stock; (eggs picked up, units of Eggs packed). An egg no longer lying is skipped."""
+        lying = {id(e) for e in self.eggs if not e.brooded}
+        taken = [e for e in eggs if id(e) in lying]
+        if taken:
+            ids = {id(e) for e in taken}
+            self.eggs = [e for e in self.eggs if id(e) not in ids]
+            self.basket.add(taken)
+            self._count("eggs_collected", len(taken))
+        return len(taken), self.pack_basket(owner)
+
     def pack_basket(self, owner: Owner) -> int:
-        """Whole dozens out of the basket into the owner's stock, as many as there is room for."""
+        """Whole dozens out of the basket into the owner's stock, as many as there is room for.
+
+        An owner that keeps the loose eggs somewhere (the game's hands, ``set_loose_eggs``) is told how many
+        are left loose before the units are handed over, so the room they took is free for them."""
         per_unit = self.config.laying.eggs_per_unit
         units = len(self.basket) // per_unit
-        while units > 0 and not owner.receive_goods(EGGS_GOOD, units):
+        set_loose = getattr(owner, "set_loose_eggs", None)
+        while units > 0:
+            if set_loose is not None:
+                set_loose(len(self.basket) - units * per_unit)
+            if owner.receive_goods(EGGS_GOOD, units):
+                break
             units -= 1
         if units > 0:
             self.basket.take_dozens(per_unit, units)
             self._count("units_to_owner", units)
             self.ledger.book_eggs(self.clock, units * self._price(owner, EGGS_GOOD))
+        if set_loose is not None:
+            set_loose(len(self.basket))
         return units
 
     # -- the herder -----------------------------------------------------------------------
@@ -887,6 +931,7 @@ class Farm:
                 continue
             rng = self._rng("egg", hen.id, t.isoformat())
             egg = Egg(t, hen.tile, hen.id, hen.genome)
+            self.place_egg(egg)
             if roosters and rng.random() < fertile:
                 father = rng.choice(roosters)
                 egg.father, egg.father_genome = father.id, father.genome
@@ -949,7 +994,7 @@ class Farm:
             else:
                 keep.append(egg)
         self.eggs = keep
-        spoiled += self.basket.spoil(t, self.config)
+        spoiled += self.basket.spoil(t, self.config) + self.herder_basket.spoil(t, self.config)
         self._count("eggs_spoiled", spoiled)
 
     def _hatch(self, t: datetime.datetime) -> None:
@@ -1027,6 +1072,7 @@ class Farm:
             "crate": list(self.crate),
             "eggs": [e.to_dict() for e in self.eggs],
             "basket": self.basket.to_list(),
+            "herder_basket": self.herder_basket.to_list(),
             "troughs": {str(k): v.to_list() for k, v in sorted(self.troughs.items())},
             "barrels": {str(k): v for k, v in sorted(self.barrels.items())},
             "feed_bin": dict(sorted(self.feed_bin.items())),
@@ -1067,6 +1113,7 @@ class Farm:
         for item in data.get("eggs") or ():
             self.eggs.append(_egg_from(item, self.config, rng))
         self.basket = Basket.from_list(data.get("basket"))
+        self.herder_basket = Basket.from_list(data.get("herder_basket"))
         self.ground.load(data.get("ground"))
         for key, value in (data.get("troughs") or {}).items():
             sid = int(key)
@@ -1100,7 +1147,15 @@ def _egg_from(item: Dict[str, Any], config: FarmConfig, rng: random.Random) -> E
     return Egg(datetime.datetime.fromisoformat(item["laid"]), (int(item["tile"][0]), int(item["tile"][1])),
                int(item["mother"]), genome("mother_genome"), item.get("father"), genome("father_genome"),
                item.get("brooder"), datetime.datetime.fromisoformat(start) if start else None,
-               int(item.get("generation", 1)))
+               int(item.get("generation", 1)), _spot_from(item.get("spot")))
+
+
+def _spot_from(value: Any) -> Optional[Tuple[float, float]]:
+    """A saved egg's spot; None (placed again) for one saved before eggs had spots."""
+    try:
+        return float(value[0]), float(value[1])
+    except (TypeError, ValueError, IndexError):
+        return None
 
 
 def _describe_hours(hours: float) -> str:

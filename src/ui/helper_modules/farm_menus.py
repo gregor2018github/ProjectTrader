@@ -1,8 +1,7 @@
 """The menus of the player's chicken farm: its buildings, the farmer who sells birds, the player, the birds.
 
 A click on one of the farm's structures (a ``House`` whose ``farm_id`` is set,
-models/player_farm.py) opens ``show_farm_menu``: a coop gathers the pen's eggs,
-shows the pen (pen_window.py) and the farm's ledger (farm_ledger_window.py), stocks the feed bin
+models/player_farm.py) opens ``show_farm_menu``: a coop shows the pen (pen_window.py) and the farm's ledger (farm_ledger_window.py), stocks the feed bin
 and hires the herder; a trough takes the
 water in the player's bucket or a food from the stock, or is tipped out
 (food comes out of the player's stores wherever it lies, as each option says;
@@ -23,13 +22,12 @@ from ...sim.farm.birds import HEN, ROOSTER
 from ...sim.farm.config import COOPS, TROUGH, WATER_BARREL, WATER_SOURCES
 from ...sim.farm.farm import describe_materials
 from ...sim.farm.ground import target_wear
-from ..transaction_feedback import on_goods_received, on_money_received, on_money_spent
+from ..transaction_feedback import on_money_received, on_money_spent
 
 if TYPE_CHECKING:
     from ...game_state import GameState
 
 BUILD_OPTION = "Build on Your Farm"
-COLLECT_OPTION = "Collect Eggs"
 PEN_OPTION = "Look at the Pen"
 LEDGER_OPTION = "Farm Ledger"            # farm_ledger_window.py
 FETCH_OPTION = "Fill Your Bucket"
@@ -41,7 +39,7 @@ KEEP_OPTION = "Keep It Standing"
 HIRE_OPTION = "Hire a Herder"
 DISMISS_OPTION = "Dismiss the Herder"
 HERDER_SELLS_OPTION = "Herder: Sell the Eggs"
-HERDER_KEEPS_OPTION = "Herder: Keep the Eggs for Me"
+HERDER_KEEPS_OPTION = "Herder: Leave the Eggs for Me"
 FILL_PREFIX = "Fill with "
 BIN_PREFIX = "Feed Bin: Put in "
 BUY_HEN_OPTION = "Buy a Hen"
@@ -92,7 +90,8 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
         return [CALL_OFF_OPTION, BUILD_OPTION]
     options: List[str] = []
     if structure.kind in COOPS:
-        options += [COLLECT_OPTION, PEN_OPTION, LEDGER_OPTION]
+        # The eggs are not collected from the menu: they lie in the pen to be picked up (farm_eggs_view.py)
+        options += [PEN_OPTION, LEDGER_OPTION]
         options += [_food_option(game, BIN_PREFIX, good) for good in _foods_held(game)]
         if farm.herder is None:
             options.append(f"{HIRE_OPTION} ({farm.config.herder.wage_per_day:g} a day)")
@@ -105,7 +104,6 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
         options += [_food_option(game, FILL_PREFIX, good) for good in _foods_held(game)]
         if contents is not None and not contents.empty:
             options.append(TIP_OPTION)
-        options.append(COLLECT_OPTION)
     elif structure.kind in WATER_SOURCES:
         options.append(FETCH_OPTION)
         if structure.kind == WATER_BARREL:
@@ -167,13 +165,6 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
     elif option == LEDGER_OPTION:
         from .farm_ledger_window import open_farm_ledger
         open_farm_ledger(game_state, house)
-    elif option == COLLECT_OPTION:
-        if region is None:
-            game_state.show_hint("This stands in no pen.")
-            return
-        eggs_before = owner.holds("Eggs")
-        if _say(game_state, farm.collect_eggs(region, owner)) and owner.holds("Eggs") > eggs_before:
-            on_goods_received(game_state, {"Eggs": owner.holds("Eggs") - eggs_before})
     elif option == PEN_OPTION:
         if region is None:
             game_state.show_hint("This coop stands in no pen.")
@@ -190,7 +181,7 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
     elif option in (HERDER_SELLS_OPTION, HERDER_KEEPS_OPTION) and farm.herder is not None:
         farm.herder.sells_eggs = option == HERDER_SELLS_OPTION
         game_state.show_hint("Your herder will take the eggs to market." if farm.herder.sells_eggs
-                                else "Your herder will leave the eggs in your basket.")
+                                else "Your herder will leave the eggs lying in the pens for you.")
     elif option in (POUR_OPTION, FETCH_OPTION):
         from .water_bucket import BARREL, TROUGH as TROUGH_TARGET, WELL, use_on
         target = (TROUGH_TARGET if structure.kind == TROUGH else BARREL if structure.kind == WATER_BARREL

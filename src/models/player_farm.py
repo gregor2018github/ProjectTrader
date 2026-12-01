@@ -106,6 +106,10 @@ class DepotOwner:
     def price_of(self, good: str) -> float:
         return next((g.price for g in self.game.goods if g.name == good), 0.0)
 
+    def set_loose_eggs(self, count: int) -> None:
+        """The farm's loose eggs (its basket) are in the player's hands: let the hands hold `count`."""
+        self.game.depot.sync_loose_eggs(count)
+
 
 class HandsOwner(DepotOwner):
     """The farm's owner as the building hammer sees them: cash, and only the goods in their hands (a

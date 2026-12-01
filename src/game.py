@@ -235,6 +235,8 @@ class Game:
         # what they build and keep there (models/player_farm.py). Edric's pen above is not touched by it.
         self.farm: Farm = Farm(load_farm_config(), self.sim.seed, self.state.date)
         self.farm_owner: DepotOwner = DepotOwner(self)
+        #: The map asks for the farm by this, for the eggs lying in its pens (ui/layout_modules/farm_eggs_view.py)
+        self.game_map.farm_source = lambda: self.farm
         #: The trees the player has cut down on their land, off the map (models/tree_felling.py); saved
         self.felled_trees = FelledTrees()
         #: Goods lying on the map's ground to be picked up, a felled tree's wood (models/ground_items.py); saved.
@@ -632,6 +634,7 @@ class Game:
         if crate != getattr(self, "_crate_seen", None):
             self.depot.sync_birds(crate)
             self._crate_seen = crate
+        self._sync_loose_eggs()
         units = self.farm.take_for_sale()
         if units:
             paid = self.sim.trade_with_player("Eggs", units, buying=False) * (1.0 - self.depot.fee_rate_on("Eggs", self.state.date))
@@ -648,6 +651,18 @@ class Game:
         if hints:
             self.state.show_hint(" ".join(hints))
         self.farm_map.sync(self.state.date)
+
+    def _sync_loose_eggs(self) -> None:
+        """Keep the loose eggs in the hands in step with the farm's basket (spoiling, a loaded save): a whole
+        dozen is packed into Eggs, and eggs the hands cannot hold are broken (ui/layout_modules/farm_eggs_view.py)."""
+        basket = self.farm.basket
+        if len(basket) == self.depot.loose_eggs():
+            return
+        if len(basket) >= self.farm.config.laying.eggs_per_unit:
+            self.farm.pack_basket(self.farm_owner)
+        placed = self.depot.sync_loose_eggs(len(basket))
+        if placed < len(basket):
+            del basket.laid[placed:]
 
     def show_troughs(self) -> None:
 

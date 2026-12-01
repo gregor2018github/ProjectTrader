@@ -54,7 +54,7 @@ def test_each_structure_offers_its_own_work():
     state, tmx = _game()
     farm = state.game.farm
     coop = farm_menus.farm_options(state, _house(tmx, "coop_small", farm))
-    assert farm_menus.COLLECT_OPTION in coop and farm_menus.PEN_OPTION in coop
+    assert farm_menus.PEN_OPTION in coop and "Collect Eggs" not in coop     # eggs are picked up off the ground
     assert any(o.startswith(farm_menus.HIRE_OPTION) for o in coop)
     wheat = state.game.farm_owner.holds("Wheat")
     assert f"{farm_menus.BIN_PREFIX}Wheat ({wheat} in your stores)" in coop

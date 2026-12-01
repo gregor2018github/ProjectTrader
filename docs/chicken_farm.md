@@ -100,16 +100,22 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   40 (four), or a food (**Fill with …**, saying how much the stores hold), or is tipped out. Food
   comes out of the player's stores wherever it lies, the herder's feed bin's too; only a building's
   Wood and Stone must be carried to it in the hands (see Building). A trough holds
-  water or one food at a time and shows which. **Collect Eggs** at a coop or trough gathers the pen's
-  eggs; whole dozens go into the stock as Eggs, loose ones stay in a basket. **Look at the Pen** at a coop
+  water or one food at a time and shows which. The hens lay on the pen's ground: each egg lies at a
+  spot of its own (`Farm.place_egg`, a tile nothing is built on), drawn as a small egg
+  (`src/ui/layout_modules/farm_eggs_view.py`), and is picked up with a click on it near the player
+  (**Pick Up**, or **Pick Up All** for those within 2.5 tiles; `Farm.pick_up_eggs`). Picked up, it is a
+  loose egg in the hands, a dozen to a hand (`Depot.sync_loose_eggs`, a slot of its own that stays in
+  the hands); a whole dozen is packed at once into a unit of Eggs in that hand. An egg a broody hen
+  sits on is under her and not shown. **Look at the Pen** at a coop
   sums it up on a parchment sheet (`pen_window.py`): water and food bars filled by the days the pen's
   troughs last its birds (full at a week, red under a day), each trough drawn as it looks on the map,
-  the coops' places, the eggs, the laying, how the birds are, the feed bin, the herder, basket and
-  bucket, a red note for the worst that is wrong (no water or food, birds sleeping out, mud), and
-  **Collect Eggs**, **Farm Ledger** and **Done**.
+  the coops' places, the eggs, the laying, how the birds are, the feed bin, the herder, the loose
+  eggs in hand and the bucket, a red note for the worst that is wrong (no water or food, birds
+  sleeping out, mud), and **Farm Ledger** and **Done**.
 - **Herder.** Hired at a coop for a daily wage, he fills the troughs twice a day (water from a well
   on the land, endless, or else drawn out of its water barrels; food from the **feed bin** the player
-  stocks at the coop), gathers the eggs and sells the dozens at market (or leaves them in the basket).
+  stocks at the coop), gathers the eggs into a basket of his own and sells the dozens at market (or leaves them lying for
+  the player to pick up).
   With no well and the barrels dry he has no water to give, says so once a day, and an empty trough
   gets food instead. A day he cannot be paid, he leaves.
 - **Ledger.** **Farm Ledger** in a coop's menu opens the farm's books on a sheet of the depot's
@@ -144,7 +150,7 @@ Laying: 1.0, 1.0, 0.8, 0.5 eggs a day by season (Spring to Winter), times the bi
 trait, its food's laying, its mood (0.9 to 1) and its age (a pullet half from day 9, full from day
 14, falling to a quarter over the last 40 % of its life). Brooding hens and roosters lay nothing.
 
-Eggs left in the pen spoil after 5 days, in the basket after 7. An egg is fertile when a grown
+Eggs left in the pen spoil after 5 days, loose in the hands (or the herder's basket) after 7. An egg is fertile when a grown
 rooster shares the pen (one serves 12 hens, 90 %). Each night a hen may go broody (12 % a day in
 Spring, 10 % Summer, 4 % Autumn, none in Winter) and takes up to 8 fertile eggs under her, while
 the pen's birds stay below its coop places. 21 days later each hatches with 80 %, half of them

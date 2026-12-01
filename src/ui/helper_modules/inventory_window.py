@@ -486,6 +486,10 @@ class InventoryWindow:
         icon = self._slot_icon(slot, HAND_ICON_SIZE)
         if icon:
             surf.blit(icon, icon.get_rect(center=box.center))
+        if slot.get("eggs"):
+            # The farm's loose eggs: how many of the dozen the hand holds
+            count = self.small_font.render(str(slot["qty"]), True, DARK_BROWN)
+            surf.blit(count, count.get_rect(bottomright=(box.right - 4, box.bottom - 2)))
 
     # A live chicken of the farm in a slot of its own (chicken_carrying.py): that very chicken's picture
 
@@ -494,6 +498,18 @@ class InventoryWindow:
         if slot.get("bird") is not None:
             from .chicken_carrying import bird_icon
             return bird_icon(self.game_state.game, slot["bird"], icon_size)
+        if slot.get("eggs"):
+            # The farm's loose eggs (farm_eggs_view.py): as many eggs as it holds, up to three
+            from ..layout_modules.farm_eggs_view import egg_icon
+            egg = egg_icon(round(icon_size * 0.55))
+            shown = max(1, min(3, slot["qty"]))
+            picture = pygame.Surface((icon_size, icon_size), pygame.SRCALPHA)
+            step = egg.get_width() * 0.7
+            left = (icon_size - egg.get_width() - step * (shown - 1)) / 2
+            for i in range(shown):
+                picture.blit(egg, (round(left + i * step), round((icon_size - egg.get_height()) / 2
+                                                                 + (4 if i % 2 else 0))))
+            return picture
         return self._icon(slot["good"], icon_size)
 
     def _bird_name(self, bird_id: int) -> str:

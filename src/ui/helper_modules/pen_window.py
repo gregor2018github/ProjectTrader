@@ -10,11 +10,12 @@ with
   picture shows what is in it and how full), with what it holds;
 - beside them what there is to tell (``pen_lines``): the birds and the coops'
   places, the eggs lying and under broody hens, the laying, how the birds are,
-  the feed bin, the herder, the basket and the bucket;
+  the feed bin, the herder, the loose eggs in hand and the bucket;
 - a note in red when something is wrong (``pen_note``): no water or food left,
   birds sleeping out, or the ground churned to mud;
-- "Collect Eggs" (as in the menu, its answer shown under the buttons), "Farm
-  Ledger" (farm_ledger_window.py) and "Done".
+- "Farm Ledger" (farm_ledger_window.py) and "Done". The eggs are not
+  collected here: they lie on the pen's ground to be picked up
+  (ui/layout_modules/farm_eggs_view.py).
 
 It follows the farm as it changes while open, and closes if the coop no longer
 stands in a pen. Any click off the sheet, "Done" or Escape puts it away; it
@@ -30,7 +31,6 @@ from ...config.constants import FONTS_PATH, SCREEN_HEIGHT, SCREEN_WIDTH, SIDEBAR
 from ...models.minigames.tutorial_sheet import INK, RUBRIC, draw_divider, framed_sheet
 from ...sim.farm.config import TROUGH
 from ...sim.farm.troughs import WATER
-from ..transaction_feedback import on_goods_received
 from .charter_style import draw_button
 from .loan_dialog import _close_dialog
 
@@ -110,7 +110,7 @@ def pen_lines(game, region, now) -> List[Tuple[str, str]]:
     coops = (f"{summary['places']} places, room for {room} more" if room > 0
              else f"{summary['places']} places, all taken" if room == 0
              else f"{summary['places']} places, {-room} sleep outside")
-    eggs = _plural(summary["eggs"], "egg") + " lying"
+    eggs = _plural(summary["eggs"], "egg") + (" lying, to pick up" if summary["eggs"] else " lying")
     if summary["brooded"]:
         eggs += f", {summary['brooded']} under broody hens"
     lines = [("Coops", coops), ("Eggs", eggs),
@@ -122,7 +122,7 @@ def pen_lines(game, region, now) -> List[Tuple[str, str]]:
     if farm.herder is not None:
         lines.append(("Herder", f"{_plural(farm.herder.days_worked, 'day')} worked, "
                                 f"{farm.herder.wages_paid:.1f} coins paid"))
-    lines.append(("Your basket", _plural(len(farm.basket), "loose egg")))
+    lines.append(("In your hands", _plural(len(farm.basket), "loose egg")))
     bucket = getattr(getattr(game, "player", None), "bucket", None)
     if bucket is not None:
         lines.append(("Your bucket", bucket.describe().capitalize()))
@@ -171,15 +171,6 @@ class PenWindow:
 
     # -- the buttons ----------------------------------------------------------------
 
-    def _collect(self) -> Optional[str]:
-        game = self.game_state.game
-        owner = game.farm_owner
-        before = owner.holds("Eggs")
-        outcome = game.farm.collect_eggs(self.region, owner)
-        if outcome and owner.holds("Eggs") > before:
-            on_goods_received(self.game_state, {"Eggs": owner.holds("Eggs") - before})
-        return outcome.message
-
     def _ledger(self) -> Optional[str]:
         from .farm_ledger_window import open_farm_ledger
         open_farm_ledger(self.game_state, self.house)
@@ -187,13 +178,7 @@ class PenWindow:
 
     def buttons(self) -> List[Tuple[str, str, Callable[[], Optional[str]], Optional[str]]]:
         """(key, label, action, why it cannot be pressed or None) for each button."""
-        farm = self.game_state.game.farm
-        region = self.region
-        eggs = sum(1 for e in farm.eggs_in(region) if not e.brooded) if region is not None else 0
-        whole_dozens = len(farm.basket) >= farm.config.laying.eggs_per_unit
         return [
-            ("collect", "Collect Eggs", self._collect,
-             None if eggs or whole_dozens else "There are no eggs lying in the pen."),
             ("ledger", "Farm Ledger", self._ledger, None),
             ("done", "Done", lambda: _close_dialog(self.game_state), None),
         ]

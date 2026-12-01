@@ -130,7 +130,10 @@ def get_hovered_map_object(
     figurine = get_hovered_figurine(mouse_pos, game_map, view_rect)
     # Goods lying on the ground (models/ground_items.py), sorted in by where they lie like the rest
     item = get_hovered_ground_item(mouse_pos, game_map, view_rect)
-    found = [thing for thing in (house, figurine, item) if thing is not None]
+    # and the eggs lying in the farm's pens (farm_eggs_view.py)
+    from ..layout_modules.farm_eggs_view import get_hovered_farm_egg
+    egg = get_hovered_farm_egg(mouse_pos, game_map, view_rect)
+    found = [thing for thing in (house, figurine, item, egg) if thing is not None]
     if not found:
         return None
     # Later ones win a tie: a figurine over a house, an item lying over both
