@@ -99,8 +99,8 @@
   },
 
   "happiness": {
-    "_comment": "src/sim/farm/happiness.py: the five needs' weights add up to 1; a bird is content with full_belly of its crop, space_tiles_full free tiles each, company_from to company_to birds in its pen (lonely_per_bird lost for each short, crowded_per_bird for each over) and foods_for_full_variety foods in the troughs; petting adds pet_bonus, wearing off over pet_hours; each chick in the pen chick_bonus_each up to chick_bonus_max; a night outside costs outside_penalty. Its happiness glides to all that by glide_per_day.",
-    "weights": {"hunger": 0.25, "thirst": 0.25, "space": 0.2, "company": 0.15, "variety": 0.15},
+    "_comment": "src/sim/farm/happiness.py: the five needs' weights and the bonuses' maxima (pet_bonus, chick_bonus_max, the biggest coop_bonus, tree_bonus) add up to 1, so only a bird with everything is 100 % happy; a bird is content with full_belly of its crop, space_tiles_full free tiles each, company_from to company_to birds in its pen (lonely_per_bird lost for each short, crowded_per_bird for each over) and foods_for_full_variety foods in the troughs; petting adds pet_bonus, wearing off over pet_hours; each chick in the pen chick_bonus_each up to chick_bonus_max; a night in a coop its coop_bonus (the biggest coops fill first), a night outside costs outside_penalty; a tree in the pen tree_bonus. Its happiness glides to all that by glide_per_day.",
+    "weights": {"hunger": 0.2, "thirst": 0.2, "space": 0.13, "company": 0.11, "variety": 0.11},
     "full_belly": 0.8,
     "space_tiles_full": 1.5,
     "space_tiles_none": 0.25,
@@ -109,11 +109,13 @@
     "lonely_per_bird": 0.3,
     "crowded_per_bird": 0.06,
     "foods_for_full_variety": 3,
-    "pet_bonus": 0.12,
+    "pet_bonus": 0.08,
     "pet_hours": 24,
     "chick_bonus_each": 0.02,
-    "chick_bonus_max": 0.06,
+    "chick_bonus_max": 0.04,
+    "coop_bonus": {"coop_small": 0.02, "coop_medium": 0.05, "coop_large": 0.08},
     "outside_penalty": 0.15,
+    "tree_bonus": 0.05,
     "glide_per_day": 0.5,
     "start": 0.6
   },

@@ -152,21 +152,32 @@ trait, its food's laying, its happiness (0.9 to 1) and its age (a pullet half fr
 
 **Happiness.** Each bird's happiness (`Bird.mood`, 0 to 1, starting at 0.6) glides 0.5 a day towards
 a target worked out every hour (`src/sim/farm/happiness.py`, numbers in the data file's
-`"happiness"`). Five needs make up the whole of it, each scored 0 to 1 and weighed:
+`"happiness"`). A bird is 100 % happy only with everything there at once: the needs' weights and
+the bonuses' maxima add up to exactly 1 (`best_total`; the data file is refused otherwise), so with
+anything missing it stays below, and the whole is rarely reached. The five needs, each scored 0 to 1
+and weighed, are 75 % of it:
 
 | Need | Weight | Full marks | Nothing |
 |---|---|---|---|
-| Hunger | 25 % | crop 80 % full of food | after an hour without |
-| Thirst | 25 % | crop 80 % full of water | after an hour without |
-| Space | 20 % | 1.5 free tiles (not built on) a bird in the pen | 0.25 a bird, or carried |
-| Company | 15 % | 4 to 15 birds in the pen | 0.3 lost a bird short (lonely), 0.06 a bird over (overwhelmed) |
-| Food variety | 15 % | 3 different foods in the pen's troughs | none |
+| Hunger | 20 % | crop 80 % full of food | after an hour without |
+| Thirst | 20 % | crop 80 % full of water | after an hour without |
+| Space | 13 % | 1.5 free tiles (not built on) a bird in the pen | 0.25 a bird, or carried |
+| Company | 11 % | 4 to 15 birds in the pen | 0.3 lost a bird short (lonely), 0.06 a bird over (overwhelmed) |
+| Food variety | 11 % | 3 different foods in the pen's troughs | none |
 
-On top come a petting ("Pet Chicken" in a farm bird's menu, `Farm.pet`, `Bird.petted`, saved): +12 %
-at once, wearing off over 24 hours; and chicks in the pen, +2 % each up to +6 % (a chick does not
-count itself). A night outside takes 15 % off. A bird fed on Wheat alone in a well-sized pen is thus
-at 90 % at best, and petting or a second and third food bring it to the top. The foods no longer
-carry a mood of their own. "Observe" shows it all on the chicken's sheet, a "Happiness" tab with a
+The bonuses are the other 25 %:
+
+| Bonus | At most | How |
+|---|---|---|
+| Petted | 8 % | "Pet Chicken" in a farm bird's menu (`Farm.pet`, `Bird.petted`, saved): all of it at once, wearing off over 24 hours |
+| Chicks about | 4 % | 2 % for each chick in the pen (a chick does not count itself) |
+| Shelter | 8 % | a night in a coop by its size, +2 % small, +5 % medium, +8 % large; each night the biggest coops of the pen fill first (`Bird.slept_in`, saved) |
+| Shade tree | 5 % | a tree standing in the pen (a trunk's tile, `Farm.trees`) |
+
+A night outside takes 15 % off instead of the shelter's bonus. A bird fed on Wheat alone in a
+well-sized pen with a medium coop is at about 73 % ("happy"); to reach 100 % it needs three foods, the
+large coop, a tree, two chicks about and a petting within the hour. The foods no longer carry a mood
+of their own. "Observe" shows it all on the chicken's sheet, a "Happiness" tab with a
 bar per factor and a note on each when hovered (`ChickenWindow`).
 
 Eggs left in the pen spoil after 5 days, loose in the hands (or the herder's basket) after 7. An egg is fertile when a grown

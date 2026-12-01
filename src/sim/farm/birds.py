@@ -71,6 +71,7 @@ class Bird:
     father: Optional[int] = None
     generation: int = 0
     petted: Optional[datetime.datetime] = None   # when the player last petted it
+    slept_in: Optional[str] = None              # the kind of coop it slept in last night, None outside or not yet
 
     # -- age ----------------------------------------------------------------------------
 
@@ -171,14 +172,14 @@ class Bird:
                 "brooding_until": self.brooding_until.isoformat() if self.brooding_until else None,
                 "outside": self.outside, "mother": self.mother, "father": self.father,
                 "generation": self.generation,
-                "petted": self.petted.isoformat() if self.petted else None}
+                "petted": self.petted.isoformat() if self.petted else None, "slept_in": self.slept_in}
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any], genome: Genome) -> "Bird":
         tile = data.get("tile")
         until = data.get("brooding_until")
         petted = data.get("petted")
-        return cls(int(data["id"]), data["sex"] if data.get("sex") in SEXES else HEN, genome,
+        bird = cls(int(data["id"]), data["sex"] if data.get("sex") in SEXES else HEN, genome,
                    datetime.datetime.fromisoformat(data["hatched"]),
                    (int(tile[0]), int(tile[1])) if tile else None,
                    float(data.get("health", 1.0)), float(data.get("food", 1.0)), float(data.get("water", 0.5)),
@@ -189,3 +190,6 @@ class Bird:
                    datetime.datetime.fromisoformat(until) if until else None, bool(data.get("outside", False)),
                    data.get("mother"), data.get("father"), int(data.get("generation", 0)),
                    datetime.datetime.fromisoformat(petted) if petted else None)
+        slept_in = data.get("slept_in")
+        bird.slept_in = slept_in if isinstance(slept_in, str) else None
+        return bird

@@ -3,8 +3,12 @@
 A bird's happiness (``Bird.mood``, 0 to 1) glides each hour towards a target
 worked out here from what it lacks and what it has (``happiness``):
 
+Its whole, 100 %, is reached only with everything there at once: every need
+met and every bonus at its most. The needs' weights and the bonuses' maxima add
+up to 1 (``best_total``, checked), so with something missing it stays below.
+
 Five needs, each scored 0 (wretched) to 1 (content) and weighed by
-``HappinessConfig.weights`` (summing to 1), so they make up the whole of it:
+``HappinessConfig.weights`` (together most of it, 75 %):
 
 - ``hunger``: how full its crop is (full marks from ``full_belly`` of it);
   nothing once it has gone without food;
@@ -18,13 +22,16 @@ Five needs, each scored 0 (wretched) to 1 (content) and weighed by
 - ``variety``: how many different foods the pen's troughs hold, full marks at
   ``foods_for_full_variety``.
 
-Then what comes on top or off it, outside the weights:
+Then the rest of it, the bonuses (each 0 up to its most), and what comes off:
 
 - ``petted``: up to ``pet_bonus`` just after the player has petted it, wearing
   off evenly over ``pet_hours`` (``Bird.petted``);
 - ``chicks``: ``chick_bonus_each`` for every chick in its pen besides itself,
   at most ``chick_bonus_max``;
-- ``outside``: ``outside_penalty`` off after a night out of the coop.
+- ``shelter``: after a night in a coop its ``coop_bonus`` (the bigger the coop,
+  the more: the night fills the biggest first, farm.py), after a night out of
+  one ``outside_penalty`` off;
+- ``tree``: ``tree_bonus`` while a tree stands in its pen, for shade.
 
 A happier hen lays more (``LayingConfig.mood_floor``, birds.py). Every number is
 in the data file's ``happiness`` (``happiness_config``). No pygame.
@@ -41,11 +48,14 @@ VARIETY = "variety"
 NEEDS = (HUNGER, THIRST, SPACE, COMPANY, VARIETY)
 PETTED = "petted"
 CHICKS = "chicks"
-OUTSIDE = "outside"
+SHELTER = "shelter"
+TREE = "tree"
 
 #: What each factor is called on the chicken's sheet
 NAMES = {HUNGER: "Hunger", THIRST: "Thirst", SPACE: "Space", COMPANY: "Company", VARIETY: "Food variety",
-         PETTED: "Petted", CHICKS: "Chicks about", OUTSIDE: "Slept outside"}
+         PETTED: "Petted", CHICKS: "Chicks about", SHELTER: "Shelter", TREE: "Shade tree"}
+#: What a coop is called in the shelter's words, by its kind (config.COOPS)
+COOP_WORDS = {"coop_small": "the small coop", "coop_medium": "the medium coop", "coop_large": "the large coop"}
 
 #: The kinds of factor: a need is part of the whole, a bonus comes on top, a penalty comes off
 NEED, BONUS, PENALTY = "need", "bonus", "penalty"
@@ -66,16 +76,20 @@ class HappinessConfig:
     pet_hours: float
     chick_bonus_each: float
     chick_bonus_max: float
+    coop_bonus: Dict[str, float]
     outside_penalty: float
+    tree_bonus: float
     glide_per_day: float
     start: float
 
 
 DEFAULT_HAPPINESS = HappinessConfig(
-    weights={HUNGER: 0.25, THIRST: 0.25, SPACE: 0.2, COMPANY: 0.15, VARIETY: 0.15},
+    weights={HUNGER: 0.2, THIRST: 0.2, SPACE: 0.13, COMPANY: 0.11, VARIETY: 0.11},
     full_belly=0.8, space_tiles_full=1.5, space_tiles_none=0.25, company_from=4, company_to=15,
-    lonely_per_bird=0.3, crowded_per_bird=0.06, foods_for_full_variety=3, pet_bonus=0.12, pet_hours=24.0,
-    chick_bonus_each=0.02, chick_bonus_max=0.06, outside_penalty=0.15, glide_per_day=0.5, start=0.6)
+    lonely_per_bird=0.3, crowded_per_bird=0.06, foods_for_full_variety=3, pet_bonus=0.08, pet_hours=24.0,
+    chick_bonus_each=0.02, chick_bonus_max=0.04,
+    coop_bonus={"coop_small": 0.02, "coop_medium": 0.05, "coop_large": 0.08}, outside_penalty=0.15,
+    tree_bonus=0.05, glide_per_day=0.5, start=0.6)
 
 
 def happiness_config(raw: Optional[Mapping[str, Any]]) -> HappinessConfig:
@@ -86,11 +100,12 @@ def happiness_config(raw: Optional[Mapping[str, Any]]) -> HappinessConfig:
     weights.update({str(k): float(v) for k, v in (raw.get("weights") or {}).items()})
     if set(weights) != set(NEEDS) or any(w < 0 for w in weights.values()):
         raise ValueError(f"happiness.weights: needs a weight of at least 0 for each of {', '.join(NEEDS)}")
-    if abs(sum(weights.values()) - 1.0) > 1e-6:
-        raise ValueError("happiness.weights: must add up to 1")
-    values: Dict[str, Any] = {"weights": weights}
+    coop_bonus = {str(k): float(v) for k, v in (raw.get("coop_bonus") or DEFAULT_HAPPINESS.coop_bonus).items()}
+    if any(v < 0 for v in coop_bonus.values()):
+        raise ValueError("happiness.coop_bonus: a coop's bonus cannot be below 0")
+    values: Dict[str, Any] = {"weights": weights, "coop_bonus": coop_bonus}
     for name, kind in HappinessConfig.__annotations__.items():
-        if name == "weights":
+        if name in values:
             continue
         value = raw.get(name, getattr(DEFAULT_HAPPINESS, name))
         value = int(value) if kind in ("int", int) else float(value)
@@ -104,9 +119,18 @@ def happiness_config(raw: Optional[Mapping[str, Any]]) -> HappinessConfig:
         raise ValueError("happiness.space_tiles_full: must be more than space_tiles_none")
     if not 1 <= config.company_from <= config.company_to:
         raise ValueError("happiness.company_from: must be at least 1 and no more than company_to")
+    if abs(best_total(config) - 1.0) > 1e-6:
+        raise ValueError(f"happiness: the needs' weights and the bonuses' maxima (pet_bonus, chick_bonus_max, the "
+                         f"biggest coop_bonus, tree_bonus) must add up to 1, not {best_total(config):g}")
     if config.foods_for_full_variety < 1 or config.pet_hours <= 0 or not 0 <= config.start <= 1:
         raise ValueError("happiness: foods_for_full_variety and pet_hours must be positive, start within 0 to 1")
     return config
+
+
+def best_total(config: HappinessConfig) -> float:
+    """The happiest a bird can be: every need met, every bonus at its most (1 in a sound config)."""
+    return (sum(config.weights.values()) + config.pet_bonus + config.chick_bonus_max
+            + max(config.coop_bonus.values(), default=0.0) + config.tree_bonus)
 
 
 @dataclass(frozen=True)
@@ -117,6 +141,7 @@ class PenView:
     foods: Tuple[str, ...]             # the different foods in its troughs, by name
     chicks: int                        # chicks in it, itself included if it is one
     carried: bool = False              # in the player's hands, not in a pen
+    trees: int = 0                     # trees standing in it (the tiles under their trunks)
 
 
 @dataclass(frozen=True)
@@ -261,11 +286,34 @@ def happiness(bird, pen: PenView, now: datetime.datetime, needs, config: Happine
     factors.append(Factor(CHICKS, BONUS, cheer / config.chick_bonus_max if config.chick_bonus_max else 0.0,
                           cheer, words))
 
-    if bird.outside:
-        factors.append(Factor(OUTSIDE, PENALTY, 1.0, -config.outside_penalty,
-                              f"It slept outside last night, with no place in a coop: "
-                              f"-{config.outside_penalty * 100:.0f} %. Build more coop places."))
+    factors.append(shelter(bird, config))
+
+    best = config.tree_bonus
+    if pen.trees:
+        words = f"A tree stands in the pen, to scratch and doze in its shade: +{best * 100:.0f} %."
+    else:
+        words = f"No tree in the pen. Chickens like one for shade: +{best * 100:.0f} %."
+    factors.append(Factor(TREE, BONUS, 1.0 if pen.trees else 0.0, best if pen.trees else 0.0, words))
     return Happiness(tuple(factors))
+
+
+def shelter(bird, config: HappinessConfig) -> Factor:
+    """Where it slept last night: in a coop, the bigger the better, or outside."""
+    if bird.outside:
+        return Factor(SHELTER, PENALTY, 1.0, -config.outside_penalty,
+                      f"It slept outside last night, with no place in a coop: "
+                      f"-{config.outside_penalty * 100:.0f} %. Build more coop places.")
+    best = max(config.coop_bonus.values(), default=0.0)
+    slept_in = getattr(bird, "slept_in", None)
+    if slept_in is None:
+        return Factor(SHELTER, BONUS, 0.0, 0.0,
+                      f"It has not slept in a coop here yet. A night inside cheers it, the more the bigger "
+                      f"the coop: up to +{best * 100:.0f} %.")
+    bonus = config.coop_bonus.get(slept_in, 0.0)
+    words = f"It slept in {COOP_WORDS.get(slept_in, 'a coop')} last night: +{bonus * 100:.0f} %."
+    if bonus < best:
+        words += f" Chickens like a bigger coop best (up to +{best * 100:.0f} %)."
+    return Factor(SHELTER, BONUS, bonus / best if best else 0.0, bonus, words)
 
 
 def describe(level: float) -> str:

@@ -28,7 +28,7 @@ Each game hour (``_hour``), in this order:
    ``hens_per_rooster``), lost if the pen's nest is full;
 4. the rain tops up water troughs and barrels;
 5. at the night hour the first birds of each pen, as many as its coops hold,
-   go in; the rest sleep out, losing a little health (more in Winter) and
+   go in, the biggest coops filling first; the rest sleep out, losing a little health (more in Winter) and
    laying less the next day;
 6. at the herder's hours he does his round (herder.py);
 7. at midnight the day's business: old age, spoiled eggs, hatching, hens going
@@ -296,7 +296,8 @@ class Farm:
         free = sum(1 for tile in region.tiles if tile not in occupied)
         if troughs is None:
             troughs = self.trough_contents_in(region)
-        return PenView(len(birds), free, foods_in(troughs), chicks)
+        trees = sum(1 for tile in region.tiles if tile in self.trees)
+        return PenView(len(birds), free, foods_in(troughs), chicks, trees=trees)
 
     def _happiness(self, bird: Bird, pen: PenView, now: datetime.datetime) -> Happiness:
         return happiness(bird, pen, now, self.config.needs, self.config.happiness,
@@ -992,9 +993,17 @@ class Farm:
         needs = self.config.needs
         cold = needs.winter_outside_factor if season == "Winter" else 1.0
         for key, birds in by_pen.items():
-            places = self.layout.coop_places(regions[key]) if regions[key] is not None else 0
+            # The biggest coops fill first (the birds like them best, happiness.py), each bird
+            # remembering which kind it slept in
+            beds: List[str] = []
+            if regions[key] is not None:
+                coops = sorted(self.layout.in_pen(regions[key], *COOPS),
+                               key=lambda s: (-self.config.structure(s.kind).capacity, s.id))
+                for coop in coops:
+                    beds += [coop.kind] * self.config.structure(coop.kind).capacity
             for index, bird in enumerate(birds):
-                bird.outside = index >= places
+                bird.outside = index >= len(beds)
+                bird.slept_in = None if bird.outside else beds[index]
                 if bird.outside:
                     bird.health -= needs.outside_health_per_night * cold / bird.genome.stat("hardiness")
 

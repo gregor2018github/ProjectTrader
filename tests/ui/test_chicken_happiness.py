@@ -88,7 +88,7 @@ def test_every_factor_has_a_bar_and_hovering_it_tells_why(farm_state):
     assert NAMES[PETTED] in headings
     variety = next(rect for rect, heading, _ in window.hot if heading == NAMES["variety"])
     heading, words = window.hovered(_on_screen(window, variety))
-    assert heading == "Food variety" and "Wheat" in words and "Counts for up to 15 %" in words
+    assert heading == "Food variety" and "Wheat" in words and "Counts for up to 11 %" in words
     assert window.hovered((5, 5)) is None
     window.show_page(ABOUT)
     assert window.hovered(_on_screen(window, variety)) is None           # only the happiness page has notes
