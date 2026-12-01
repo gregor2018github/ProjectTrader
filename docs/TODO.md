@@ -92,6 +92,7 @@ See docs/chicken_farm.md (design, balance, placeholders, limitations).
 
 ## Planned Features
 
+- [ ] music must be dependent on location or situation (forest, night, market, rain, etc.)
 - [ ] add a profit overview in the depot detail view, where you can see how much profit you made and where it came from (goods, contracts, interest, etc.)
 - [ ] upscale town hall sprite (it is a bit mushy right now)
 - [ ] upscale church sprite (it is a bit mushy right now)
