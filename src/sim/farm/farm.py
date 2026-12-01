@@ -21,7 +21,9 @@ Each game hour (``_hour``), in this order:
    its pen's troughs (troughs.py: shared out evenly, the food's effects mixed
    in by rations); a bird carried in the crate gets hungrier and thirstier
    with nothing to eat or drink;
-3. its neglect, health and mood follow (birds.py), and a hen lays her share of
+3. its neglect, health and happiness follow (birds.py, happiness.py: its mood
+   glides towards what its belly, its pen's room, company and foods, a
+   petting, chicks about and a night out make it), and a hen lays her share of
    the day's eggs: fertile if a grown rooster shares her pen (one serves
    ``hens_per_rooster``), lost if the pen's nest is full;
 4. the rain tops up water troughs and barrels;
@@ -44,17 +46,18 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from ..calendar import SEASONS, game_date
-from .birds import HEN, ROOSTER, SEXES, Bird
+from .birds import CHICK, HEN, ROOSTER, SEXES, Bird
 from .config import COOPS, EDGE_KINDS, TROUGH, WATER_BARREL, WATER_SOURCES, WELL, FarmConfig
 from .eggs import Basket, Egg
 from .ground import Ground
+from .happiness import Happiness, PenView, happiness
 from .herder import Herder, work
 from .ledger import BIRDS, BIRDS_SOLD, BUILDING, EGG_SALES, LAND, WAGES, FarmLedger
 from .land import Land, Plot, Tile
 from .layout import Edge, Layout, Region, Structure
 from .owner import Owner
 from .traits import Genome, inherit, random_genome
-from .troughs import WATER, TroughContents, diet_of, share_out, units_to_fill
+from .troughs import WATER, TroughContents, diet_of, foods_in, share_out, units_to_fill
 
 #: 2: the barrels' water in litres (before, in buckets of 10 litres), the player's bucket theirs, not the farm's
 FARM_VERSION = 2
@@ -280,6 +283,45 @@ class Farm:
             return None
         held = sum(c.rations for c in self.trough_contents_in(region) if not c.empty and (c.kind == WATER) == water)
         return held / (birds * self.config.needs.per_day)
+
+    # -- happiness -----------------------------------------------------------------------
+
+    def _pen_view(self, region: Optional[Region], birds: List[Bird], now: datetime.datetime,
+                  troughs: Optional[List[TroughContents]] = None) -> PenView:
+        """What `birds`' happiness takes from their pen (`region`), or from the crate while region is None."""
+        chicks = sum(1 for b in birds if b.stage(now, self.config) == CHICK)
+        if region is None:
+            return PenView(len(birds), 0, (), chicks, carried=True)
+        occupied = self.layout.occupied()
+        free = sum(1 for tile in region.tiles if tile not in occupied)
+        if troughs is None:
+            troughs = self.trough_contents_in(region)
+        return PenView(len(birds), free, foods_in(troughs), chicks)
+
+    def _happiness(self, bird: Bird, pen: PenView, now: datetime.datetime) -> Happiness:
+        return happiness(bird, pen, now, self.config.needs, self.config.happiness,
+                         is_chick=bird.stage(now, self.config) == CHICK)
+
+    def happiness_of(self, bird_id: int, now: datetime.datetime) -> Optional[Happiness]:
+        """What a bird's happiness is heading for now and why (its mood is where it has got to), or None
+        for no such bird. A bird on a tile no pen holds any more counts as carried."""
+        bird = self.birds.get(bird_id)
+        if bird is None:
+            return None
+        if bird.tile is None:
+            return self._happiness(bird, self._pen_view(None, self.carried(), now), now)
+        region = self.layout.pens().by_tile.get(bird.tile)
+        if region is None or not region.is_pen:
+            return self._happiness(bird, self._pen_view(None, [bird], now), now)
+        return self._happiness(bird, self._pen_view(region, self.birds_in(region), now), now)
+
+    def pet(self, bird_id: int, now: datetime.datetime) -> Outcome:
+        """The player pets a bird: it is happier for a while (happiness.py, pet_bonus)."""
+        bird = self.birds.get(bird_id)
+        if bird is None:
+            return Outcome(False, "There is no such chicken.")
+        bird.petted = now
+        return Outcome(True, "")
 
     # -- land ----------------------------------------------------------------------------
 
@@ -551,7 +593,7 @@ class Farm:
                   generation: int = 0, mother: Optional[int] = None, father: Optional[int] = None) -> Bird:
         needs = self.config.needs
         bird = Bird(self.next_bird_id, sex, genome, hatched, tile, food=needs.food_belly, water=needs.water_belly,
-                    mood=needs.start_mood, diet_mood=needs.start_mood, mother=mother, father=father,
+                    mood=self.config.happiness.start, mother=mother, father=father,
                     generation=generation)
         bird.egg_progress = self._rng("phase", bird.id).random()
         self.birds[bird.id] = bird
@@ -852,13 +894,13 @@ class Farm:
             by_pen.setdefault(key, []).append(bird)
             regions[key] = region
         for key, birds in by_pen.items():
-            self._feed_pen(regions[key], birds)
+            self._feed_pen(regions[key], birds, t)
             self._lay(regions[key], birds, t, season)
         # Birds carried in the crate get hungry and thirsty too, with nothing to eat or drink: let out
         # late, they weaken, and left long enough they die (they do not lay while carried)
         carried = self.carried()
         if carried:
-            self._feed_pen(None, carried)
+            self._feed_pen(None, carried, t)
         self._rain_hour()
         self.ground.hour([(region.tiles, len(by_pen.get(region.key, ()))) for region in pens.pens()])
         if t.hour == self.config.needs.night_hour:
@@ -872,19 +914,20 @@ class Farm:
             if bird.health <= 0:
                 self._bury(bird, t, "neglect")
 
-    def _feed_pen(self, region: Optional[Region], birds: List[Bird]) -> None:
+    def _feed_pen(self, region: Optional[Region], birds: List[Bird], t: datetime.datetime) -> None:
         needs = self.config.needs
         drain = needs.per_day / 24.0
         for bird in birds:
             bird.food = max(0.0, bird.food - drain)
             bird.water = max(0.0, bird.water - drain)
         troughs = self.trough_contents_in(region) if region is not None else []
+        pen = self._pen_view(region, birds, t, troughs)      # the foods to choose from before this hour's meal
         foods = [c for c in troughs if not c.empty and c.kind != WATER]
         waters = [c for c in troughs if not c.empty and c.kind == WATER]
         eaten, taken = share_out(foods, [needs.food_belly - b.food for b in birds])
         drunk, _ = share_out(waters, [needs.water_belly - b.water for b in birds])
         diet = diet_of(taken, self.config)
-        glide = needs.mood_glide_per_day / 24.0
+        glide = self.config.happiness.glide_per_day / 24.0
         for bird, food, water in zip(birds, eaten, drunk):
             bird.food = min(needs.food_belly, bird.food + food)
             bird.water = min(needs.water_belly, bird.water + water)
@@ -892,7 +935,6 @@ class Farm:
                 weight = min(1.0, food / needs.food_belly * 4.0)
                 bird.diet_laying += (diet[0] - bird.diet_laying) * weight
                 bird.diet_health += (diet[1] - bird.diet_health) * weight
-                bird.diet_mood += (diet[2] - bird.diet_mood) * weight
             bird.hunger_hours = bird.hunger_hours + 1 if bird.food <= 1e-9 else 0.0
             bird.thirst_hours = bird.thirst_hours + 1 if bird.water <= 1e-9 else 0.0
             hardy = bird.genome.stat("hardiness")
@@ -902,12 +944,7 @@ class Farm:
                 bird.health -= needs.thirst_health_per_day / 24.0 / hardy
             if bird.hunger_hours == 0 and bird.thirst_hours == 0:
                 bird.health = min(1.0, bird.health + (needs.regen_per_day + bird.diet_health) / 24.0 * hardy)
-            starving = (bird.food < needs.hungry_below * needs.food_belly
-                        or bird.water < needs.hungry_below * needs.water_belly)
-            target = needs.hungry_mood if starving else bird.diet_mood
-            if bird.outside:
-                target -= needs.outside_mood
-            target = min(1.0, max(0.0, target))
+            target = self._happiness(bird, pen, t).target
             bird.mood += max(-glide, min(glide, target - bird.mood))
 
     def _lay(self, region: Optional[Region], birds: List[Bird], t: datetime.datetime, season: str) -> None:

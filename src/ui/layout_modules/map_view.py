@@ -359,10 +359,11 @@ def _get_heart_surface(pixel_size: int) -> pygame.Surface:
 
 
 def _draw_pet_hearts(screen: pygame.Surface, game_map: 'GameMap', offset_x: int, offset_y: int) -> None:
-    """Draw a small heart rising from each recently petted sheep and fading out."""
+    """Draw a small heart rising from each recently petted sheep or farm chicken and fading out."""
     camera = game_map.camera
-    for sheep in game_map.tmx_map.sheep:
-        if sheep.heart_age is None:
+    tmx = game_map.tmx_map
+    for sheep in (*tmx.sheep, *getattr(tmx, "farm_chickens", ())):
+        if getattr(sheep, "heart_age", None) is None:
             continue
         progress = sheep.heart_age / HEART_DURATION
         # Quick fade in, then a long fade out

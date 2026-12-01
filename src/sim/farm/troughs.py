@@ -96,12 +96,12 @@ def share_out(troughs: List[TroughContents], wants: List[float]) -> Tuple[List[f
     return [want * ratio for want in wants], taken
 
 
-def diet_of(taken: Dict[str, float], config: FarmConfig) -> Optional[Tuple[float, float, float]]:
-    """(laying, health, mood) of a meal of these rations of each food, or None for no food."""
+def diet_of(taken: Dict[str, float], config: FarmConfig) -> Optional[Tuple[float, float]]:
+    """(laying, health) of a meal of these rations of each food, or None for no food."""
     total = sum(taken.values())
     if total <= 0:
         return None
-    laying = health = mood = 0.0
+    laying = health = 0.0
     for good, rations in taken.items():
         food = config.foods.get(good)
         if food is None:
@@ -109,5 +109,9 @@ def diet_of(taken: Dict[str, float], config: FarmConfig) -> Optional[Tuple[float
         share = rations / total
         laying += food.laying * share
         health += food.health * share
-        mood += food.mood * share
-    return laying, health, mood
+    return laying, health
+
+
+def foods_in(troughs: List[TroughContents]) -> Tuple[str, ...]:
+    """The different foods these troughs hold, by name (water left out)."""
+    return tuple(sorted({t.kind for t in troughs if not t.empty and t.kind != WATER}))

@@ -147,8 +147,27 @@ neglect stages:
 Health mends 0.1 a day while fed and watered, more on Herbs.
 
 Laying: 1.0, 1.0, 0.8, 0.5 eggs a day by season (Spring to Winter), times the bird's `laying`
-trait, its food's laying, its mood (0.9 to 1) and its age (a pullet half from day 9, full from day
+trait, its food's laying, its happiness (0.9 to 1) and its age (a pullet half from day 9, full from day
 14, falling to a quarter over the last 40 % of its life). Brooding hens and roosters lay nothing.
+
+**Happiness.** Each bird's happiness (`Bird.mood`, 0 to 1, starting at 0.6) glides 0.5 a day towards
+a target worked out every hour (`src/sim/farm/happiness.py`, numbers in the data file's
+`"happiness"`). Five needs make up the whole of it, each scored 0 to 1 and weighed:
+
+| Need | Weight | Full marks | Nothing |
+|---|---|---|---|
+| Hunger | 25 % | crop 80 % full of food | after an hour without |
+| Thirst | 25 % | crop 80 % full of water | after an hour without |
+| Space | 20 % | 1.5 free tiles (not built on) a bird in the pen | 0.25 a bird, or carried |
+| Company | 15 % | 4 to 15 birds in the pen | 0.3 lost a bird short (lonely), 0.06 a bird over (overwhelmed) |
+| Food variety | 15 % | 3 different foods in the pen's troughs | none |
+
+On top come a petting ("Pet Chicken" in a farm bird's menu, `Farm.pet`, `Bird.petted`, saved): +12 %
+at once, wearing off over 24 hours; and chicks in the pen, +2 % each up to +6 % (a chick does not
+count itself). A night outside takes 15 % off. A bird fed on Wheat alone in a well-sized pen is thus
+at 90 % at best, and petting or a second and third food bring it to the top. The foods no longer
+carry a mood of their own. "Observe" shows it all on the chicken's sheet, a "Happiness" tab with a
+bar per factor and a note on each when hovered (`ChickenWindow`).
 
 Eggs left in the pen spoil after 5 days, loose in the hands (or the herder's basket) after 7. An egg is fertile when a grown
 rooster shares the pen (one serves 12 hens, 90 %). Each night a hen may go broody (12 % a day in
@@ -160,7 +179,7 @@ stat as the parents' mean plus a small mutation. Birds live 112 days times their
 
 **Overcrowding.** At night the first birds of a pen, as many as its coops hold, go in. The rest
 sleep outside: they lose 0.015 health a night (twice that in Winter, against 0.1 a day mended when
-fed), their mood drops, and they lay 75 % the next day. Hens do not brood while the pen is full, so
+fed), their happiness drops, and they lay 75 % the next day. Hens do not brood while the pen is full, so
 breeding stops at the coops' size. I chose this mild effect so overcrowding costs eggs but never
 kills a fed flock.
 

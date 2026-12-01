@@ -67,6 +67,8 @@ CLIMB_FRAME_S = 0.16
 ROOST_IN_FRONT_PX = 6        # asleep outside, it lies at least this far in front of the coop's base
 SLEEP_FRAME_S = (1.7, 1.3)   # breathed out, breathed in: asleep outside it breathes slowly
 DETOUR_PX = 2                # walking round a trough, it keeps this far off its keep-out's corners
+PET_CALM_S = 4.0             # petted, it stands still and does not run from the player for so long
+HEART_DURATION = 1.4         # seconds the heart floats up after petting (drawn by map_view, as over a sheep)
 JUMP_MINUTES = 30            # a jump of the clock past this puts it where it would be by then
 #: What it does by day, the only states it leaves for the night
 DAY_STATES = ("idle", "walk", "peck")
@@ -148,6 +150,9 @@ class Chicken(Animal):
         self._after_flight: Optional[str] = None    # what it was on its way to when the player scared it
         #: Seconds it has been asleep outside, for the "zzz" over it (map_view)
         self.asleep_s = 0.0
+        #: Seconds since it was petted while its heart floats up, else None; and how long it stays calm
+        self.heart_age: Optional[float] = None
+        self.calm_s = 0.0
         self.place_feet(*self._free_spot())
         self._set_frame()
         if now is not None:
@@ -320,6 +325,14 @@ class Chicken(Animal):
         else:
             self.timer = self.rng.uniform(*IDLE_SECONDS)
 
+    def pet(self) -> None:
+        """Petted by the player: a heart rises from it, and awake by day it stands still for a while."""
+        self.heart_age = 0.0
+        if self.state in DAY_STATES:
+            self.calm_s = PET_CALM_S
+            self._start("idle")
+            self.timer = PET_CALM_S
+
     def _next(self) -> None:
         if self.rng.random() < TROUGH_CHANCE and self._go_to_trough():
             return
@@ -439,11 +452,16 @@ class Chicken(Animal):
         """
         self.wants_sound = None
         self.alarm_wait -= dt
+        self.calm_s = max(0.0, self.calm_s - dt)
+        if self.heart_age is not None:
+            self.heart_age += dt
+            if self.heart_age >= HEART_DURATION:
+                self.heart_age = None
         if now is not None:
             self._keep_hours(now)
         if self.state == "inside":
             return
-        if (player_feet is not None and not self.fleeing and self.state not in CLIMBING
+        if (player_feet is not None and not self.fleeing and self.calm_s <= 0 and self.state not in CLIMBING
                 and math.dist(self.feet, player_feet) < FLEE_TILES * self.tile_size):
             self._flee_from(player_feet)
         if self.state in WALKING:

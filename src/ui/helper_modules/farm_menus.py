@@ -11,7 +11,7 @@ as a click with the bucket in hand, water_bucket.py); anything can be taken down
 being built called off. The farmer's menu sells hens and roosters into the
 player's crate and buys carried ones back (``farmer_options``); the player's
 own menu lets the carried birds out in the pen they stand in
-(``player_options``); a farm chicken can be picked up (``chicken_options``).
+(``player_options``); a farm chicken can be petted or picked up (``chicken_options``).
 
 Every action is a method of the farm (src/sim/farm/farm.py) and shows its
 ``Outcome``'s words.
@@ -47,6 +47,8 @@ BUY_ROOSTER_OPTION = "Buy a Rooster"
 SELL_BIRDS_OPTION = "Sell Carried Chickens"
 RELEASE_OPTION = "Let Chickens Out"
 PICK_UP_OPTION = "Pick Up"
+#: A farm chicken petted: happier for a while (src/sim/farm/happiness.py)
+PET_OPTION = "Pet Chicken"
 #: How many units of a food go into the feed bin at a time
 BIN_STEP = 10
 
@@ -272,7 +274,13 @@ def release_where_standing(game_state: 'GameState') -> None:
 
 
 def chicken_options(game_state: 'GameState', chicken) -> List[str]:
-    return [PICK_UP_OPTION] if hasattr(chicken, "bird_id") else []
+    return [PET_OPTION, PICK_UP_OPTION] if hasattr(chicken, "bird_id") else []
+
+
+def pet(game_state: 'GameState', chicken) -> None:
+    """Pet a farm chicken: a heart rises from it and it is happier for a while."""
+    if game_state.game.farm.pet(chicken.bird_id, game_state.date):
+        chicken.pet()
 
 
 def pick_up(game_state: 'GameState', chicken) -> None:

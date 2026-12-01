@@ -27,6 +27,7 @@ import pygame
 from ..sim.farm.birds import CHICK, OLD, ROOSTER, YOUNG, Bird
 from ..sim.farm.config import COOPS, FENCE, GATE, TROUGH, WATER_BARREL, WELL
 from ..sim.farm.farm import LAND, Farm, FarmEvent, summarise_events
+from ..sim.farm.happiness import Happiness, describe as describe_happiness
 from ..sim.farm.layout import Region, Structure
 from ..sim.farm.traits import describe_stat
 from ..sim.farm.troughs import WATER
@@ -173,11 +174,30 @@ class FarmHenView:
             return f"Young {word}"
         return f"Old {word}" if stage == OLD else word.capitalize()
 
+    @property
+    def is_hen(self) -> bool:
+        return self.bird.sex != ROOSTER
+
+    @property
+    def mood(self) -> float:
+        """How happy it is now, 0 to 1 (gliding towards ``happiness``'s target)."""
+        return self.bird.mood
+
+    def happiness(self, now: datetime.datetime) -> Optional[Happiness]:
+        """What its happiness is heading for and why (src/sim/farm/happiness.py)."""
+        return self.farm.happiness_of(self.bird.id, now)
+
+    def laying_boost(self) -> float:
+        """The share more eggs its happiness lets it lay than if it were miserable."""
+        floor = self.config.laying.mood_floor
+        return (floor + (1 - floor) * self.bird.mood) / floor - 1 if floor > 0 else 0.0
+
     def observation(self, now: datetime.datetime) -> List[Tuple[str, str]]:
         """Edric's pen's lines, and what only the player's own birds show: health, how it is doing, traits."""
         bird = self.bird
         lines = observation(self, now)
         lines.append(("Health", f"{bird.health * 100:.0f} %, {bird.neglect(self.config).lower()}"))
+        lines.append(("Happiness", f"{bird.mood * 100:.0f} %, {describe_happiness(bird.mood).lower()}"))
         if bird.sex != ROOSTER:
             rate = bird.laying_rate(now, _season(now), self.config)
             lines.append(("Laying", f"{rate:.2f} eggs a day" + (", sitting on eggs" if bird.is_brooding(now) else "")))

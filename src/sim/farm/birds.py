@@ -11,8 +11,10 @@ and how it is doing:
   weakens after half the hours).
 - ``health``, 0 to 1: falls once it has gone hungry or thirsty long enough,
   more slowly for a hardy bird, mends while it is fed and watered; at 0 it dies.
-- ``mood``, 0 to 1: glides towards what its food brings, low while hungry and
-  lower for a night out in the cold; it makes it lay a little more or less.
+- ``mood``, 0 to 1, its happiness: glides towards what its needs and comforts
+  make it (happiness.py: hunger, thirst, space, company, the foods to choose
+  from, a petting, chicks about, a night out); it makes it lay a little more
+  or less. ``petted`` is when the player last petted it.
 - ``diet_*``: what the food it has been eating does (laying, health), gliding
   with every meal by how much of a belly it ate.
 
@@ -62,13 +64,13 @@ class Bird:
     mood: float = 0.6
     diet_laying: float = 1.0
     diet_health: float = 0.0
-    diet_mood: float = 0.6
     egg_progress: float = 0.0
     brooding_until: Optional[datetime.datetime] = None
     outside: bool = False                       # slept out last night (no place in a coop)
     mother: Optional[int] = None
     father: Optional[int] = None
     generation: int = 0
+    petted: Optional[datetime.datetime] = None   # when the player last petted it
 
     # -- age ----------------------------------------------------------------------------
 
@@ -164,23 +166,26 @@ class Bird:
                 "health": self.health, "food": self.food, "water": self.water,
                 "hunger_hours": self.hunger_hours, "thirst_hours": self.thirst_hours,
                 "mood": self.mood, "diet_laying": self.diet_laying,
-                "diet_health": self.diet_health, "diet_mood": self.diet_mood,
+                "diet_health": self.diet_health,
                 "egg_progress": self.egg_progress,
                 "brooding_until": self.brooding_until.isoformat() if self.brooding_until else None,
                 "outside": self.outside, "mother": self.mother, "father": self.father,
-                "generation": self.generation}
+                "generation": self.generation,
+                "petted": self.petted.isoformat() if self.petted else None}
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any], genome: Genome) -> "Bird":
         tile = data.get("tile")
         until = data.get("brooding_until")
+        petted = data.get("petted")
         return cls(int(data["id"]), data["sex"] if data.get("sex") in SEXES else HEN, genome,
                    datetime.datetime.fromisoformat(data["hatched"]),
                    (int(tile[0]), int(tile[1])) if tile else None,
                    float(data.get("health", 1.0)), float(data.get("food", 1.0)), float(data.get("water", 0.5)),
                    float(data.get("hunger_hours", 0.0)), float(data.get("thirst_hours", 0.0)),
                    float(data.get("mood", 0.6)), float(data.get("diet_laying", 1.0)),
-                   float(data.get("diet_health", 0.0)), float(data.get("diet_mood", 0.6)),
+                   float(data.get("diet_health", 0.0)),
                    float(data.get("egg_progress", 0.0)),
                    datetime.datetime.fromisoformat(until) if until else None, bool(data.get("outside", False)),
-                   data.get("mother"), data.get("father"), int(data.get("generation", 0)))
+                   data.get("mother"), data.get("father"), int(data.get("generation", 0)),
+                   datetime.datetime.fromisoformat(petted) if petted else None)

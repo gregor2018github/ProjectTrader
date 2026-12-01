@@ -221,6 +221,10 @@ def show_figurine_menu(
             farm_menus.release_where_standing(game_state)
             menu.close()
             return
+        if option_text == farm_menus.PET_OPTION:
+            farm_menus.pet(game_state, figurine)
+            menu.close()
+            return
         if option_text == farm_menus.PICK_UP_OPTION:
             farm_menus.pick_up(game_state, figurine)
             close_menu_keeping_question()

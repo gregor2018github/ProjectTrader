@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from ..calendar import SEASONS
 from .ground import DEFAULT_GROUND, GroundConfig, ground_config
+from .happiness import DEFAULT_HAPPINESS, HappinessConfig, happiness_config
 
 #: The data file, from the repository's root
 CONFIG_PATH = os.path.join("assets", "data", "chicken_farm.json")
@@ -104,7 +105,6 @@ class FoodDef:
     rations: float        # hen-days a unit feeds
     laying: float         # laying multiplier while eaten
     health: float         # health regained a day on top of the usual
-    mood: float           # the contentment it brings, 0 to 1
 
 
 @dataclass(frozen=True)
@@ -142,12 +142,8 @@ class NeedsConfig:
     starving_health_per_day: float
     thirst_health_per_day: float
     regen_per_day: float
-    mood_glide_per_day: float
-    hungry_mood: float
-    outside_mood: float
     outside_health_per_night: float
     winter_outside_factor: float
-    start_mood: float
     night_hour: int                   # when the birds are counted into the coops for the night
 
 
@@ -210,6 +206,7 @@ class FarmConfig:
     traits: Dict[str, TraitDef]
     looks: LookConfig = field(default_factory=lambda: LookConfig(0.0, (), (), {}))
     ground: GroundConfig = DEFAULT_GROUND
+    happiness: HappinessConfig = DEFAULT_HAPPINESS
 
     def structure(self, kind: str) -> StructureDef:
         try:
@@ -322,8 +319,7 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
 
     foods = {good: FoodDef(good, _positive(_need(raw, "rations", f"foods.{good}"), f"foods.{good}.rations"),
                            _positive(_need(raw, "laying", f"foods.{good}"), f"foods.{good}.laying", True),
-                           float(_need(raw, "health", f"foods.{good}")),
-                           _positive(_need(raw, "mood", f"foods.{good}"), f"foods.{good}.mood", True))
+                           float(_need(raw, "health", f"foods.{good}")))
              for good, raw in _need(data, "foods", "farm").items()}
     if not foods:
         raise FarmConfigError("foods: the chickens must be able to eat something")
@@ -341,7 +337,7 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
                           _positive(_need(laying_raw, "outside_share", "laying"), "laying.outside_share", True),
                           int(_positive(_need(laying_raw, "eggs_per_unit", "laying"), "laying.eggs_per_unit")))
     needs = _dataclass(NeedsConfig, _need(data, "needs", "farm"), "needs",
-                       zero=("hungry_mood", "outside_mood", "outside_health_per_night"))
+                       zero=("outside_health_per_night",))
     eggs_raw = dict(_need(data, "eggs", "farm"))
     eggs_raw["broody_per_day"] = _seasonal(_need(eggs_raw, "broody_per_day", "eggs"), "eggs.broody_per_day")
     eggs = _dataclass(EggConfig, eggs_raw, "eggs")
@@ -373,9 +369,11 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
         raise FarmConfigError("looks: needs heads, tails and colours")
     try:
         ground = ground_config(data.get("ground"))
+        happiness = happiness_config(data.get("happiness"))
     except ValueError as error:
         raise FarmConfigError(str(error)) from None
-    return FarmConfig(land_cfg, structures, troughs, foods, birds, laying, needs, eggs, herder, traits, looks, ground)
+    return FarmConfig(land_cfg, structures, troughs, foods, birds, laying, needs, eggs, herder, traits, looks, ground,
+                      happiness)
 
 
 _cache: Dict[str, FarmConfig] = {}
