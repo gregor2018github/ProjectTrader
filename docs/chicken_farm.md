@@ -25,13 +25,13 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
 
 - **Land.** Plots of 3 × 3 tiles on one lattice from tile (40, 96), sold in three sites
   (`LandConfig.sites`, the data file's first site and its `more_sites`): **Land West of Town**,
-  8 × 9 plots from (40, 96) on the empty grass west of the market (no trees, buildings, water or
-  doors on it or within two tiles; the market is about 40 tiles east); **Meadow South of Town**,
+  8 × 9 plots from (40, 96) on the grass west of the market (no buildings, water or doors on it or
+  within two tiles; the market is about 40 tiles east); **Meadow South of Town**,
   14 × 7 plots from (100, 216), the wide grass below the town between the south road and the
   birch wood; and **Land Across the River**, 8 × 7 plots from (241, 120), east of the
-  river south of the east road. The farm does not know the map's trees, water or roads, so a new
-  site must be drawn on open grass; the config refuses one off the lattice, overlapping or touching
-  another. In each site the first plot may be any of its own and later ones must border the land
+  river south of the east road. The farm knows the map's trees (below) but not its water, roads
+  or buildings, so a new site must be drawn on open grass; the config refuses one off the lattice,
+  overlapping or touching another. In each site the first plot may be any of its own and later ones must border the land
   owned there. A few trees stand on every site (four on the west land, four on the south meadow, three
   across the river), so the plots are not all alike: the tiles under their trunks (`Farm.trees`,
   from the map's trees by `FarmOnMap`, not saved) take no building and no fence along them; the price grows with every plot owned, wherever. The sidebar's **Build** pictogram
@@ -53,7 +53,11 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   and the merchant rank but not as a building, its own "Land" line under Property in the expenses,
   `Depot.land_history` in the property chart, and "Land plots bought" / "Spent on land" in the
   statistics; a save from before has its plots' records filled in on loading (`Depot.sync_land`).
-- **Building** (build mode, keys 1–0): fences and gates go on tile edges, one tile at a time (drawn joined, see below), where
+- **Building** (build mode, `farm_build_menu.py`): the tools are sorted into five categories,
+  **Land**, **Fences** (fence, gate), **Coops** (small, medium, large), **Water & Feed** (trough,
+  barrel, well) and, apart in red, **Take Down**, chosen with keys 1 to 5; the chosen one opens a
+  drawer of cards (picture, cost, hours, what it holds), and its key again or Tab goes on to the next
+  card in it. Fences and gates go on tile edges, one tile at a time (drawn joined, see below), where
   either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
   the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and
   says why on its bar. Coops and troughs only go inside a pen; the barrel or well anywhere owned.
@@ -72,9 +76,13 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   each unit's share (the first at the first blow), out of what the player **carries** (`HandsOwner`,
   `Depot.carried`, `use_carried`), so with ten hands a big building takes more than one trip from the
   storage; out of it, the work waits where it is (`Structure.worked`, `paid`, `used`, saved). Letting
-  go, walking off or Escape / a right-click (puts the hammer away) stop it. Taking down a plan drops
-  it; something half built is called off and gives back its coin and what went into it; nothing can be
-  built where the player stands, and no fence can come down while it would let chickens out. A save
+  go, walking off or Escape / a right-click (puts the hammer away) stop it. **Take Down** drops a plan
+  nothing was done on at once; anything else it only marks (`Farm.mark_teardown`, `Structure.teardown`,
+  saved), standing under a red cross until the hammer takes it down over its `teardown_hours` (half its
+  build hours, the bar red and emptying) and `Farm.demolish` removes it, something half built giving
+  back its coin and what went into it; Take Down on it again, or **Keep It Standing** in its menu,
+  unmarks it. Nothing can be built where
+  the player stands, and no fence can come down while it would let chickens out. A save
   from before the hammer has whatever was still going up standing. `Farm.build` plans and hammers at
   once, for the headless runner and the tests.
 - **Chickens.** A bird bought from the farmer, or picked up out of a pen, is carried in a hand of
@@ -148,7 +156,7 @@ else is priced against that:
 | Coop small / medium / large | 2+3W / 5+7W / 9+12W+6 Stone; 8 / 25 / 50 places | about 0.5 coin a place |
 | Trough, barrel, well | 1+1W, 1+2W, 8+4W+8 Stone | the well never runs dry; the barrel holds 40 litres (four buckets) and refills with rain (5 l an hour) and 30 l a day |
 | Hen / rooster | 1 / 1.5 | under a year's eggs |
-| Herder | 0.3 a day | pays from about 20 hens |
+| Herder | 0.3 a day | +23 a year with 45 hens after his wage, not yet his setup in 8 years |
 | Wheat / Flour / Bread | 100 / 110 / 130 hen-days a unit | Bread is the cheapest per day, but lays 85 % |
 | Herbs / Fish / Meat | 30 / 40 / 50 hen-days; lay ×1 / 1.2 / 1.25 | Herbs heal; Fish and Meat lay more but cost far more than the eggs bring |
 
@@ -159,24 +167,29 @@ the hammer held a fence takes 4 seconds, a large coop 96 seconds.
 
 `python -m src.sim.farm.run --years 8 --seeds 1 2 3`. Every strategy builds the same 2 × 2-plot pen
 (6 × 6 tiles) on the real land, buys its Wood and feed at a new game's market and sells its eggs
-there with the fee. The table is the mean of three seeds over 8 game years. Profit is the money at
-the end of year 8 against the start, setup included; hens are counted at the end of each year (the
-neglected farm's have all died since its last visit). The three seeds are separated by dots.
+there with the fee. The table is the mean of three seeds over 8 game years (run again after the
+herder had to draw his water from the barrel; his year changed by 0.1). Profit is the money at
+the end of year 8 against the start, setup included, each seed's in brackets; hens are counted at
+the end of each year (the neglected farm's have all died since its last visit). The three seeds are
+separated by dots. Against the table before, every strategy earns the same a year; only the setup
+costs about 23 coins more, since a fence costs a coin now (it was free): the pen's two dozen edges
+are the whole fall in the profit after 8 years.
 
 | Strategy | Setup | Grown hens, years 1 / 4 / 8 | Eggs a day | Dead a year | Mean health | Profit after 8 years | A year, years 2–8 |
 |---|---:|---|---:|---:|---:|---:|---:|
-| well fed | 99 | 20/19/20 · 20/20/19 · 20/20/20 | 13.1 | 5.0 | 1.00 | +26 | +14.7 |
-| fed meat | 99 | 20/19/20 · 20/20/19 · 20/20/20 | 16.9 | 5.0 | 1.00 | -429 | -41.0 |
-| cheap feed | 99 | 20/19/20 · 20/20/19 · 20/20/20 | 11.1 | 5.0 | 1.00 | +7 | +12.2 |
-| neglected | 99 | 0/0/0 · 0/0/0 · 0/0/0 | 12.2 | 39.9 | 0.75 | -370 | -36.0 |
-| overcrowded | 90 | 20/19/20 · 20/20/19 · 20/20/20 | 10.9 | 5.0 | 1.00 | -4 | +9.9 |
-| breeding | 100 | 18/7/4 · 18/9/13 · 18/12/18 | 8.8 | 3.8 | 1.00 | -5 | +11.2 |
-| breed to fill | 102 | 8/29/34 · 8/34/18 · 8/29/25 | 13.6 | 5.3 | 1.00 | -31 | +10.9 |
-| herder | 137 | 45/44/44 · 45/44/44 · 45/45/44 | 29.6 | 11.2 | 1.00 | -2 | +22.8 |
-| left alone | 91 | 10/14/19 · 10/20/16 · 10/17/19 | 10.5 | 3.5 | 1.00 | -130 | -4.8 |
+| well fed | 122 | 20/19/20 · 20/20/19 · 20/20/20 | 13.1 | 5.0 | 1.00 | +3 (+1 / +13 / -6) | +14.7 |
+| fed meat | 122 | 20/19/20 · 20/20/19 · 20/20/20 | 16.9 | 5.0 | 1.00 | -452 (-444 / -455 / -456) | -41.0 |
+| cheap feed | 122 | 20/19/20 · 20/20/19 · 20/20/20 | 11.1 | 5.0 | 1.00 | -16 (-18 / -4 / -25) | +12.2 |
+| neglected | 122 | 0/0/0 · 0/0/0 · 0/0/0 | 12.2 | 39.9 | 0.75 | -393 (-387 / -388 / -403) | -36.0 |
+| overcrowded | 113 | 20/19/20 · 20/20/19 · 20/20/20 | 10.9 | 5.0 | 1.00 | -27 (-28 / -21 / -33) | +9.9 |
+| breeding | 123 | 18/7/4 · 18/9/13 · 18/12/18 | 8.8 | 3.8 | 1.00 | -28 (-65 / -24 / +5) | +11.2 |
+| breed to fill | 135 | 8/29/34 · 8/34/18 · 8/29/25 | 13.6 | 5.3 | 1.00 | -64 (-81 / -27 / -84) | +10.9 |
+| herder | 171 | 45/44/44 · 45/44/44 · 45/45/44 | 29.6 | 11.2 | 1.00 | -35 (-46 / -15 / -43) | +22.7 |
+| left alone | 114 | 10/14/19 · 10/20/16 · 10/17/19 | 10.5 | 3.5 | 1.00 | -153 (-146 / -152 / -160) | -4.8 |
 
 - **Well fed on Wheat** (20 hens, coop and two troughs, chores daily, dead hens replaced) earns
-  about +15 coins a year and has paid back its setup of about 100 coins by year 7 (+26 after 8).
+  about +15 coins a year and has only just paid back its setup of about 120 coins after 8 years
+  (+3, between -6 and +13 by the seed).
 - **Cheap feed** (Bread) saves a little feed and loses more eggs: +12 a year against Wheat's +15.
 - **Meat** lays a third more and loses money fast: at today's egg price, premium food is for
   healing or showing off, not for profit.
@@ -188,8 +201,9 @@ neglected farm's have all died since its last visit). The three seeds are separa
   year 3 to 4, and the flock dips (down to 4 hens on one seed) before the chicks refill it. It earns
   +11 a year, less than buying replacements, since hens cost only 1 coin. **Breed to fill** (8 hens
   and a rooster in a large coop, eggs left until 40 birds) grows to 25 to 34 hens.
-- **The herder** with 45 hens in a large coop earns +23 a year after his wage (8.4 a year) and pays
-  back its setup by year 7. More birds bring less than their share: they push the egg price down.
+- **The herder** with 45 hens in a large coop earns +23 a year after his wage (8.4 a year), drawing
+  his water from the barrel, but its setup of about 170 is still 35 short after 8 years. More birds
+  bring less than their share: they push the egg price down.
 - **Left alone** (a rooster, fed, eggs never taken) stays at 10 to 20 hens for 8 years. Breeding
   balances old age and stops at the coop's size, so the flock neither explodes nor dies out.
 
