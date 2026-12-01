@@ -218,8 +218,8 @@ numbers would then want lowering again: hens laying less, or feed dearer.
 
 | What | Now | Where |
 |---|---|---|
-| Water barrel | drawn by code | `player_farm_pictures.barrel_picture` |
-| Well | drawn by code | `well_picture` |
+| Water barrel | `farm_water/water_barrel.png`, painted by `build_tools/Sprite_Manager/farm_water_painter.py` | `player_farm_pictures.barrel_picture` |
+| Well | `farm_water/farm_well.png`, painted by `farm_water_painter.py` after the town's well | `well_picture` |
 | Anything being built | its picture faded with scaffold poles | `under_construction` |
 | Rooster | a hen drawn 10 % bigger | `FarmHenView.adult_size` |
 | Plot borders, pens, ghosts | lines and tints in the build mode only | `farm_build_mode.py` |

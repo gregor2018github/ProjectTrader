@@ -6,9 +6,11 @@ grain, water, bread, herbs, fish and meat), the fence and its gates
 (``fences/farm_fence/farm_fence_<h|v><1|2>.png``, ``gates/farm_gate_<h|v><1|2>_<state>.png``: pieces of
 1 and 2 tiles with a post at each end, gates of 1 and 2 tiles between gateposts, painted by
 ``build_tools/Sprite_Manager/farm_fence_painter.py``; ``fence_picture``, ``gate_picture``). What has none
-yet is drawn here and listed in ``docs/chicken_farm.md`` for the artist:
+yet is drawn here and listed in ``docs/chicken_farm.md`` for the artist. The water barrel and the well
+(``farm_water/water_barrel.png``, ``farm_water/farm_well.png``, painted by
+``build_tools/Sprite_Manager/farm_water_painter.py`` after the town's well; ``barrel_picture``,
+``well_picture``) are drawn by code here only if their pictures are missing.
 
-- ``water_barrel`` and ``well`` (``barrel_picture``, ``well_picture``);
 - a trough of a food with no picture of its own (``tinted_feed``: the grain
   picture tinted by ``FOOD_TINTS``; Bread, Herbs, Fish and Meat have theirs,
   painted by ``trough_painter.py``, so this is only a fallback);
@@ -81,8 +83,25 @@ def load(file_name: str) -> Optional[pygame.Surface]:
     return image.convert_alpha() if pygame.display.get_surface() is not None else image
 
 
+#: The painted pictures of the barrel and the well, at the map's own TILE_PX a tile
+BARREL_FILE = "farm_water/water_barrel.png"
+WELL_FILE = "farm_water/farm_well.png"
+TILE_PX = 32
+
+
+def _painted(file_name: str, tile: int) -> Optional[pygame.Surface]:
+    """A painted picture, scaled without smoothing from TILE_PX to `tile` a tile."""
+    image = load(file_name)
+    if image is None or tile == TILE_PX:
+        return image
+    return pygame.transform.scale_by(image, tile / TILE_PX)
+
+
 def barrel_picture(tile: int) -> pygame.Surface:
-    """A rain barrel standing on a tile: staves, two iron hoops, water at the top."""
+    """A rain barrel standing on a tile: its painted picture, else a stand-in drawn here."""
+    painted = _painted(BARREL_FILE, tile)
+    if painted is not None:
+        return painted
     w, h = tile, int(tile * 1.4)
     surface = pygame.Surface((w, h), pygame.SRCALPHA)
     body = pygame.Rect(5, 8, w - 10, h - 10)
@@ -98,7 +117,10 @@ def barrel_picture(tile: int) -> pygame.Surface:
 
 
 def well_picture(tile: int) -> pygame.Surface:
-    """A stone well with a little roof and a bucket on its rope."""
+    """A stone well with a roof over its windlass: its painted picture, else a stand-in drawn here."""
+    painted = _painted(WELL_FILE, tile)
+    if painted is not None:
+        return painted
     w, h = tile * 2, int(tile * 2.6)
     surface = pygame.Surface((w, h), pygame.SRCALPHA)
     ring = pygame.Rect(6, h - 30, w - 12, 26)
