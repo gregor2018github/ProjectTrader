@@ -10,6 +10,13 @@ model: the walk stays exactly the original's, the looks change.
   (`commons_mechthild`), a dyer's daughter: only recoloured (a woad-blue
   dress, an undyed linen apron, her bonnet a madder headscarf, black hair)
   and a long braid laid over her back, nothing of her head taken off.
+- `wendel.py` turns Ralph (`commons_ralph`) into Wendel (`commons_wendel`):
+  his tunic dyed woad blue and his head replaced by Tristan's (from Tristan's
+  standing frame, lined up by outline), its ginger hair and full beard blond,
+  under a moss-green felt hat with a leather band and a white plume. The hat
+  is drawn in `heads/wendel/hat_<dir>.txt`; `build_heads()` makes the head
+  files `<dir>.txt` from it and Tristan's head on every run (above the brim
+  only the hat), so edit the hat files, not those.
 
 ```bash
 python build_tools/Figure_Restyler/konrad.py --preview out.png   # contact sheet only
