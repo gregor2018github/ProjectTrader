@@ -30,6 +30,7 @@ once per step of the wear (``WEAR_STEPS``) and the wet (``WET_STEPS``), and
 scaled to the zoom once; drawing is one blit per pen in view.
 """
 import math
+import os
 import random
 import zlib
 from collections import deque
@@ -45,10 +46,24 @@ Point = Tuple[float, float]
 WEAR_STEPS = 32           # the wear is drawn in these steps
 WET_STEPS = 4             # and the mud by these steps of wetness
 HALF = 127                # a threshold or wear of 1 in the grey surfaces
-TRAMPLED_AHEAD = 0.22     # the grass pales and is trodden this much wear before it goes bare
-MUD_BEHIND_DRY = 0.58     # dry, mud lies where the wear is this far past bare
-MUD_BEHIND_WET = 0.2      # wet, already this far past
-SPECKS_FROM = (0.3, 0.6)  # the mean wear from which the first and second lot of droppings and feathers lie
+TRAMPLED_AHEAD = 0.34     # the grass pales and is trodden this much wear before it goes bare
+#: Each layer in bands, (offset from where it begins, alpha), so its edge fades in rather than cuts
+TRAMPLED_BANDS = ((TRAMPLED_AHEAD, 55), (TRAMPLED_AHEAD * 0.5, 95))
+BARE_BANDS = ((0.06, 90), (0.0, 130), (-0.15, 170), (-0.35, 205))
+LUSH_FROM = 0.42          # untouched this far from bare, the grass stands darker and lusher
+LUSH_ALPHA = 70
+MOSS_ALPHA = 95           # the strip along the fence, greener
+#: Mud follows blotches of its own (of half and a third of a tile), and the ways only a little
+#: (MUD_WAYS of the threshold), so it lies in scattered patches; it lies where those are this far
+#: below the wear, dry, and sooner when wet
+MUD_BLOTCH = (0.34, 0.2)
+MUD_WAYS = 0.35
+MUD_BEHIND_DRY = 0.7
+MUD_BEHIND_WET = 0.6
+MUD_BANDS = ((0.06, 150), (0.0, 225))
+SPECKS_FROM = (0.0, 0.3, 0.6)   # the mean wear from which each lot of droppings and feathers lies
+PLANT_CHANCE = 0.4        # a tuft, clover or dandelion on a tile
+PLANT_CLEAR = 0.08        # gone once its foot is this near going bare
 
 # The threshold: base, blotches large and small, grain
 BASE = 0.14
@@ -69,13 +84,26 @@ DRY = (168, 164, 86)
 DIRT = (142, 116, 78)
 SCRATCHED = (128, 102, 68)
 FURROW = (96, 74, 48)
-RIM = (106, 82, 54)
 MUD_DRY = (104, 80, 54)
 MUD_WET = (70, 52, 37)
 MUD_SHINE = (150, 140, 128)
 DROPPINGS = ((226, 222, 206), (120, 106, 80))
 FEATHERS = ((246, 240, 226), (196, 150, 96), (150, 96, 56))
+LUSH = (64, 104, 38)
+WALL_MOSS = (70, 92, 46)
 TEXTURE = 64
+
+#: The plants that grow in a pen, cut from the deco atlas (the demo pen's motifs, 36 px or less), and how often each
+DECO_ATLAS = os.path.join("assets", "map_sprites", "non_collision_deco", "non_collision_deco.png")
+PLANTS = {
+    "grass": (22, ((1378, 896, 29, 31), (1409, 896, 28, 29), (1505, 903, 27, 23), (1380, 930, 27, 32),
+                   (1409, 928, 28, 32), (1442, 936, 31, 24), (1474, 936, 27, 20), (1918, 1184, 31, 29),
+                   (1953, 1194, 32, 25), (1169, 1314, 30, 23), (1206, 1314, 30, 24), (1242, 1308, 29, 30),
+                   (1450, 1308, 30, 30), (1206, 1343, 31, 27), (1242, 1344, 26, 25), (1322, 1341, 29, 29),
+                   (1396, 1341, 27, 28), (1206, 1381, 30, 23))),
+    "clover": (5, ((1427, 1347, 19, 22), (1292, 1373, 25, 31), (1399, 1380, 20, 24), (1426, 1376, 19, 28))),
+    "dandelions": (2, ((1766, 868, 21, 24), (1832, 867, 20, 25), (1604, 993, 21, 25), (1294, 1265, 25, 27))),
+}
 
 
 def _hash(*parts) -> float:
@@ -92,36 +120,39 @@ def _texture(name: str) -> pygame.Surface:
     if name not in _textures:
         rng = random.Random(zlib.crc32(name.encode()))
         surface = pygame.Surface((TEXTURE, TEXTURE), pygame.SRCALPHA)
-        if name == "trampled":
+        if name in ("trampled", "lush", "moss"):
+            colour = {"trampled": DRY, "lush": LUSH, "moss": WALL_MOSS}[name]
             for y in range(TEXTURE):
                 for x in range(TEXTURE):
-                    if rng.random() < 0.1:
-                        surface.set_at((x, y), (*DIRT, 150))
+                    if name == "trampled" and rng.random() < 0.08:
+                        surface.set_at((x, y), (*DIRT, 255))
                     else:
-                        k = rng.uniform(0.92, 1.06)
-                        surface.set_at((x, y), (*(min(255, round(c * k)) for c in DRY), 112))
+                        surface.set_at((x, y), (*shade(colour, rng.uniform(0.9, 1.08)), 255))
         elif name == "dirt":
             for y in range(TEXTURE):
                 for x in range(TEXTURE):
                     base = SCRATCHED if rng.random() < 0.7 else DIRT
-                    k = rng.uniform(0.93, 1.06)
-                    surface.set_at((x, y), (*(min(255, round(c * k)) for c in base), 238))
+                    surface.set_at((x, y), (*shade(base, rng.uniform(0.93, 1.06)), 255))
+            for _ in range(70):                    # blades of grass standing up through it, in little clumps
+                x, y = rng.randrange(TEXTURE), rng.randrange(TEXTURE)
+                for dx, dy in ((0, 0), (0, -1), (1, 0), (-1, 1)):
+                    if rng.random() < 0.7:
+                        surface.set_at(((x + dx) % TEXTURE, (y + dy) % TEXTURE), (*SCRATCHED, 70))
             for _ in range(14):                    # scratches: a few short strokes fanning back
                 x, y = rng.randrange(TEXTURE), rng.randrange(TEXTURE)
                 back = rng.choice((-1, 1))
                 for i in range(rng.randint(2, 3)):
                     for s in range(rng.randint(3, 5)):
                         surface.set_at(((x + back * s) % TEXTURE, (y + i * 2 + (s * (i - 1)) // 3) % TEXTURE),
-                                       (*FURROW, 240))
+                                       (*FURROW, 255))
             for _ in range(40):                    # grit
-                surface.set_at((rng.randrange(TEXTURE), rng.randrange(TEXTURE)), (170, 150, 116, 240))
+                surface.set_at((rng.randrange(TEXTURE), rng.randrange(TEXTURE)), (170, 150, 116, 255))
         elif name.startswith("mud"):
             wet = int(name[3:]) / (WET_STEPS - 1)
             colour = tuple(round(a + (b - a) * wet) for a, b in zip(MUD_DRY, MUD_WET))
             for y in range(TEXTURE):
                 for x in range(TEXTURE):
-                    k = rng.uniform(0.9, 1.07)
-                    surface.set_at((x, y), (*(min(255, round(c * k)) for c in colour), 240))
+                    surface.set_at((x, y), (*shade(colour, rng.uniform(0.9, 1.07)), 255))
             for _ in range(int(30 * wet)):         # wet shine
                 x, y = rng.randrange(TEXTURE), rng.randrange(TEXTURE)
                 surface.set_at((x, y), (*MUD_SHINE, 230))
@@ -129,20 +160,21 @@ def _texture(name: str) -> pygame.Surface:
             for _ in range(10):                    # footprints: a three-toed fork
                 x, y = rng.randrange(TEXTURE), rng.randrange(TEXTURE)
                 for dx, dy in ((0, 0), (0, 1), (-1, -1), (1, -1), (0, -1)):
-                    surface.set_at(((x + dx) % TEXTURE, (y + dy) % TEXTURE), (*shade(colour, 0.7), 245))
+                    surface.set_at(((x + dx) % TEXTURE, (y + dy) % TEXTURE), (*shade(colour, 0.7), 255))
         elif name.startswith("specks"):
-            for _ in range(7):                     # droppings: a white cap over a dark curl
+            lot = int(name[6:])
+            for _ in range((4, 5, 7)[lot - 1]):    # droppings: a white cap over a dark curl
                 x, y = rng.randrange(1, TEXTURE - 2), rng.randrange(1, TEXTURE - 2)
-                surface.set_at((x, y), (*DROPPINGS[0], 255))
-                surface.set_at((x, y + 1), (*DROPPINGS[1], 255))
-                surface.set_at((x + 1, y + 1), (*DROPPINGS[1], 255))
-            for _ in range(4):                     # a dropped feather: quill and vane
-                x, y = rng.randrange(2, TEXTURE - 4), rng.randrange(2, TEXTURE - 3)
+                for dx, dy in rng.choice(([(0, 1), (1, 1), (1, 2)], [(0, 1), (1, 1)], [(0, 1)])):
+                    surface.set_at((x + dx, y + dy), (*DROPPINGS[1], 240))
+                surface.set_at((x + rng.randint(0, 1), y), (*DROPPINGS[0], 250))
+            for _ in range((1, 1, 2)[lot - 1]):    # a dropped feather: quill and vane
+                x, y = rng.randrange(2, TEXTURE - 6), rng.randrange(2, TEXTURE - 3)
                 vane = rng.choice(FEATHERS)
-                for s in range(3):
-                    surface.set_at((x + s, y + (s == 2)), (*vane, 255))
-                    surface.set_at((x + s, y + 1 + (s == 2)), (*shade(vane, 0.85), 255))
-                surface.set_at((x + 3, y + 2), (*FEATHERS[0], 255))
+                slope = rng.choice((-1, 0, 1))
+                for i in range(rng.randint(3, 5)):
+                    surface.set_at((x + i, y + (i * slope) // 3), (*vane, 230 if i else 160))
+                surface.set_at((x, y + 1), (*vane, 120))
         _textures[name] = surface
     return _textures[name]
 
@@ -284,8 +316,21 @@ class PenLook:
         self._picture: Optional[pygame.Surface] = None
         self._scaled: Dict[int, pygame.Surface] = {}
         self.ways: List[List[Point]] = []
+        self._strip_rects: List[Tuple[int, int, int, int]] = []
         self.threshold = self._make_threshold(gate_edges, spots, blocked)
-        self._layers = {name: _tiled(name, self.size, self.origin) for name in ("trampled", "dirt", "specks1", "specks2")}
+        strip = pygame.Surface(self.size, pygame.SRCALPHA)
+        for rect in self._strip_rects:
+            strip.fill((255, 255, 255, 255), pygame.Rect(rect).inflate(2, 2))
+        self.fence_strip = pygame.mask.from_surface(strip)
+        self.mud_base = self._noise(2, MUD_BLOTCH[0], "mud")
+        self.mud_base.blit(self._noise(3, MUD_BLOTCH[1], "mud fleck"), (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        ways = self.threshold.copy()
+        share = round(255 * MUD_WAYS)
+        ways.fill((share, share, share), special_flags=pygame.BLEND_RGB_MULT)
+        self.mud_base.blit(ways, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        self.plants = self._sow(blocked)
+        self._layers = {name: _tiled(name, self.size, self.origin)
+                        for name in ("trampled", "lush", "moss", "dirt", "specks1", "specks2", "specks3")}
         self._mud: Dict[int, pygame.Surface] = {}
 
     # -- making the threshold ----------------------------------------------------------------
@@ -332,6 +377,7 @@ class PenLook:
                                          ((tx - 1, ty), (tx, ty, "v"), (lx, ly, FENCE_STRIP_PX, t)),
                                          ((tx + 1, ty), (tx + 1, ty, "v"), (lx + t - FENCE_STRIP_PX, ly, FENCE_STRIP_PX, t))):
                 if (nx, ny) not in self.tiles and edge not in gate_set:
+                    self._strip_rects.append(rect)
                     threshold.fill((strip, strip, strip), rect, special_flags=pygame.BLEND_RGB_ADD)
         # The ways and the worn patches, drawn as the most any of them lowers each pixel
         worn = pygame.Surface(self.size)
@@ -428,6 +474,35 @@ class PenLook:
                 self._picture, (self.size_tiles[0] * tile_px, self.size_tiles[1] * tile_px)))
         return self._scaled[tile_px]
 
+    def _sow(self, blocked) -> List[Tuple[pygame.Surface, Tuple[int, int], Tuple[int, int]]]:
+        """Tufts, clover and dandelions at spots of their own (seeded by the tile), off the ways and the fence:
+        each (picture, its top-left, its foot), local px."""
+        pictures = _plant_pictures()
+        if not pictures:
+            return []
+        kinds = [(kind, weight) for kind, (weight, _) in PLANTS.items() if pictures.get(kind)]
+        total = sum(weight for _, weight in kinds)
+        plants = []
+        for tx, ty in sorted(self.tiles):
+            if (tx, ty) in blocked or _hash("plant", tx, ty) >= PLANT_CHANCE:
+                continue
+            pick = _hash("plant kind", tx, ty) * total
+            for kind, weight in kinds:
+                pick -= weight
+                if pick < 0:
+                    break
+            options = pictures[kind]
+            picture = options[int(_hash("plant look", tx, ty) * len(options))]
+            fx = round((tx + 0.2 + 0.6 * _hash("plant x", tx, ty)) * self.t) - self.origin[0]
+            fy = round((ty + 0.35 + 0.6 * _hash("plant y", tx, ty)) * self.t) - self.origin[1]
+            if not (0 <= fx < self.size[0] and 0 <= fy < self.size[1]):
+                continue
+            if self.threshold.get_at((fx, fy))[0] < HALF * 0.3 or self.fence_strip.get_at((fx, fy)):
+                continue
+            w, h = picture.get_size()
+            plants.append((picture, (fx - w // 2, fy - h + 2), (fx, fy)))
+        return plants
+
     def _draw(self, steps: Tuple[int, ...], wet_step: int) -> pygame.Surface:
         w_tiles, h_tiles = self.size_tiles
         out = pygame.Surface(self.size, pygame.SRCALPHA)
@@ -443,36 +518,69 @@ class PenLook:
         level.blit(self.threshold, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         level.blit(worn, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
 
-        def under(offset: float) -> pygame.Mask:
+        def under(surface: pygame.Surface, offset: float) -> pygame.Mask:
             cut = max(1, min(255, round(128 + offset * HALF)))
-            mask = pygame.mask.from_threshold(level, (0, 0, 0, 255), (cut, cut, cut, 255))
+            mask = pygame.mask.from_threshold(surface, (0, 0, 0, 255), (cut, cut, cut, 255))
             return mask.overlap_mask(self.allowed, (0, 0))
 
-        trampled = under(TRAMPLED_AHEAD)
-        bare = under(0.0)
+        def lay(mask: pygame.Mask, source: pygame.Surface, alpha: int) -> None:
+            layer = mask.to_surface(setsurface=source, unsetcolor=(0, 0, 0, 0))
+            layer.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
+            out.blit(layer, (0, 0))
+
+        grass = under(level, 0.0)
+        grass.invert()
+        grass = grass.overlap_mask(self.allowed, (0, 0))
+        lush = under(level, LUSH_FROM)
+        lush.invert()
+        lay(lush.overlap_mask(self.allowed, (0, 0)), self._layers["lush"], LUSH_ALPHA)
+        lay(self.fence_strip.overlap_mask(grass, (0, 0)), self._layers["moss"], MOSS_ALPHA)
+        for offset, alpha in TRAMPLED_BANDS:
+            lay(under(level, offset), self._layers["trampled"], alpha)
+        for offset, alpha in BARE_BANDS:
+            lay(under(level, offset), self._layers["dirt"], alpha)
         wet = wet_step / (WET_STEPS - 1)
-        mud = under(-(MUD_BEHIND_DRY + (MUD_BEHIND_WET - MUD_BEHIND_DRY) * wet))
-        trampled.to_surface(out, setsurface=self._layers["trampled"], unsetcolor=None)
-        bare.to_surface(out, setsurface=self._layers["dirt"], unsetcolor=None)
-        # The bare earth's rim: its pixels with grass beside them
-        inner = bare.copy()
-        outside = bare.copy()
-        outside.invert()
-        for offset in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            inner.erase(outside, offset)
-        rim = bare.copy()
-        rim.erase(inner, (0, 0))
-        rim.to_surface(out, setcolor=(*RIM, 210), unsetcolor=None)
+        muddy = pygame.Surface(self.size)
+        muddy.fill((128, 128, 128))
+        muddy.blit(self.mud_base, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        muddy.blit(worn, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
+        behind = MUD_BEHIND_DRY + (MUD_BEHIND_WET - MUD_BEHIND_DRY) * wet
+        mud = None
+        for offset, alpha in MUD_BANDS:
+            mud = under(muddy, offset - behind)
+            if mud.count():
+                if wet_step not in self._mud:
+                    self._mud[wet_step] = _tiled(f"mud{wet_step}", self.size, self.origin)
+                lay(mud, self._mud[wet_step], alpha)
         mean = sum(steps) / WEAR_STEPS / max(1, sum(1 for s in steps if s))
-        for name, start in zip(("specks1", "specks2"), SPECKS_FROM):
-            if mean >= start:
-                specks = pygame.mask.from_surface(self._layers[name]).overlap_mask(inner, (0, 0))
-                specks.to_surface(out, setsurface=self._layers[name], unsetcolor=None)
-        if mud.count():
-            if wet_step not in self._mud:
-                self._mud[wet_step] = _tiled(f"mud{wet_step}", self.size, self.origin)
-            mud.to_surface(out, setsurface=self._mud[wet_step], unsetcolor=None)
+        for lot, start in enumerate(SPECKS_FROM, 1):
+            if mean > start:
+                specks = pygame.mask.from_surface(self._layers[f"specks{lot}"]).overlap_mask(self.allowed, (0, 0))
+                if mud is not None:
+                    specks.erase(mud, (0, 0))
+                specks.to_surface(out, setsurface=self._layers[f"specks{lot}"], unsetcolor=None)
+        clear = 128 + PLANT_CLEAR * HALF
+        for picture, at, foot in self.plants:
+            if level.get_at(foot)[0] >= clear:
+                out.blit(picture, at)
         return out
+
+
+_plants_cache: Optional[Dict[str, List[pygame.Surface]]] = None
+
+
+def _plant_pictures() -> Dict[str, List[pygame.Surface]]:
+    """The plants' pictures, cut once out of the deco atlas (none if it is missing)."""
+    global _plants_cache
+    if _plants_cache is None:
+        _plants_cache = {}
+        if os.path.exists(DECO_ATLAS):
+            atlas = pygame.image.load(DECO_ATLAS)
+            if pygame.display.get_surface() is not None:
+                atlas = atlas.convert_alpha()
+            for kind, (_, rects) in PLANTS.items():
+                _plants_cache[kind] = [atlas.subsurface(pygame.Rect(r)).copy() for r in rects]
+    return _plants_cache
 
 
 _grain_surface: Optional[pygame.Surface] = None
@@ -499,6 +607,7 @@ class PenGround:
         self.looks: List[PenLook] = []
         self._layout_seen = None
         self._wear: Dict[Tile, float] = {}
+        _plant_pictures()           # cut while the game loads, not when the first pen is drawn
 
     def update(self, farm) -> None:
         """Keep up with the farm: make the looks again when the pens changed, take the wear."""

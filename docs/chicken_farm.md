@@ -172,8 +172,10 @@ crowded pen stays mud a while after it is thinned. It costs nothing yet; it show
 crowding, and the pen's sheet says so in words (`ground_words` in `farm_menus.py`). The look
 (`src/models/pen_ground.py`, `FarmOnMap.ground`) is worked out from the layout alone: smooth ways from
 every gateway to the coop's front and on to each trough and water, worn patches before them, blotches
-seeded by the map's tiles, then trodden grass, bare scratched earth with droppings and feathers, and
-mud, sooner when the ground is wet. Each pen's threshold map is made once per layout and each wear step
+seeded by the map's tiles, then, in soft see-through bands as the demo pen's ground is painted, trodden
+grass, bare scratched earth with grass blades through it, droppings and feathers all over, and mud in
+scattered patches of its own, sooner when the ground is wet; tufts, clover and dandelions (the demo pen's
+motifs) grow at spots of their own and go as their spot wears bare. Each pen's threshold map is made once per layout and each wear step
 drawn by pygame's masks, so it costs a blit a frame.
 
 ## Balance

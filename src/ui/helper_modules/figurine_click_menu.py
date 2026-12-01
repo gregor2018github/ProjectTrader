@@ -24,7 +24,7 @@ from .figurine_bubbles import (  # noqa: F401  (figurine_screen_pos and Figurine
 from .figurine_talks import (
     introduction_of, lend_a_hand, minigame_introduced, open_introduction, open_thanks, waiting_thanks,
 )
-from .house_click_menu import get_hovered_house, is_player_near
+from .house_click_menu import HOUSE_INTERACTION_DISTANCE, get_hovered_house, is_player_near
 from .lost_sheep_talks import (
     COAX_OPTION, can_coax, coax_flip, open_shepherdess_talk, shepherdess_talk, talk_option,
 )
@@ -93,7 +93,8 @@ def get_hovered_figurine(
 
     ghost = map_ghost(game_map)
     for figurine in (*iter_figurines(game_map), *((ghost,) if ghost is not None else ())):
-        if not is_player_near(player, figurine):
+        # A figurine may reach further: a chicken, which runs from a player any nearer (chicken.py)
+        if not is_player_near(player, figurine, getattr(figurine, "interaction_reach", HOUSE_INTERACTION_DISTANCE)):
             continue
 
         sprite = figurine._get_scaled_sprite(camera.zoom)

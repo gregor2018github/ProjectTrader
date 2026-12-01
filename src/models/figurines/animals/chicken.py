@@ -43,6 +43,9 @@ CHICKEN_SPEED = 22.0         # px per second at tile_size 32, trotting about
 FLEE_SPEED = 58.0            # px per second, scurrying away from the player
 FLEE_TILES = 1.3             # the player this near makes it run
 FLEE_DISTANCE = (2.0, 3.5)   # tiles it runs, at the least and the most
+#: How far off the player may click it (to observe it, or pick up a farm bird), in tiles from the player's middle:
+#: well beyond FLEE_TILES, or it would always have run before the player came near enough
+CLICK_REACH_TILES = 3.0
 WANDER_TILES = 4.0           # how far off the next spot may be
 IDLE_SECONDS = (0.8, 4.0)
 PECK_SECONDS = (1.2, 4.5)
@@ -420,6 +423,11 @@ class Chicken(Animal):
         if self.state in CLIMBING and self.coop is not None:
             return max(self.feet[1], self.coop.base_y + 1)
         return self.y + self.sprite_height
+
+    @property
+    def interaction_reach(self) -> float:
+        """How far off the player may click it, in world px (figurine_click_menu.get_hovered_figurine)."""
+        return CLICK_REACH_TILES * self.tile_size
 
     def update(self, dt: float, player_feet: Optional[Tuple[float, float]] = None, now=None) -> None:
         """Advance behaviour and animation by dt seconds.

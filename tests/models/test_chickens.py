@@ -407,3 +407,20 @@ def test_by_day_it_keeps_out_of_the_coop():
     for _ in range(3000):
         chicken._start("walk")
         assert not COOP.blocks(*chicken.target)
+
+
+def test_a_chicken_can_be_clicked_from_beyond_where_it_runs():
+    """It runs from a player FLEE_TILES near, so the player must reach it from further off, every way round
+    (the reach is from the player's middle, a figure 52 px tall standing with its feet a tile off the chicken's)."""
+    from src.ui.helper_modules.house_click_menu import is_player_near
+    chicken = _chicken()
+    chicken.place_feet(5 * TILE, 4 * TILE)
+    fx, fy = chicken.feet
+    away = (FLEE_TILES + 0.2) * TILE
+    for angle in range(0, 360, 30):
+        px = fx + away * math.cos(math.radians(angle))
+        py = fy + away * math.sin(math.radians(angle))
+        player = SimpleNamespace(x=px - TILE / 2, y=py - 52, width=TILE, height=52)
+        assert is_player_near(player, chicken, chicken.interaction_reach), angle
+    far = SimpleNamespace(x=fx + 6 * TILE, y=fy - 52, width=TILE, height=52)
+    assert not is_player_near(far, chicken, chicken.interaction_reach)
