@@ -27,8 +27,10 @@ What is placed is only a plan, for nothing, shown as a faint preview: the
 player raises it with the building hammer (building_hammer.py), paying its coin
 and carrying its Wood and Stone to it.
 
-Every pen laid out is outlined, gold when it is a pen and red with the gap
-marked when it is not (a gap, or no gate), and why is written on the bar.
+Every pen laid out is tinted gold, a fence closed round without a gate red, and
+every loose end of a fence (a run that stops without meeting another, so it
+closes nothing) gets a red post mark; why is written under the bar. Land left
+open beside a pen is not marked.
 Keys: 1 to 5 choose a category, the same key again or Tab the next tool in
 it, Enter buys the chosen plots, Escape, a right-click or the red Close
 button at the bar's right end closes it.
@@ -46,7 +48,7 @@ import pygame
 
 from ...sim.farm.config import EDGE_KINDS
 from ...sim.farm.land import Plot
-from ...sim.farm.layout import Edge
+from ...sim.farm.layout import Edge, loose_ends
 from .farm_build_menu import (
     BAR_HEIGHT, BUY, CATEGORIES, CLEAR, CLOSE, CLOSE_FILL, CLOSE_HOVER, DEMOLISH, HOW_TO, PLOT,
     BuildMenu, Category, category_of, draw_tag,
@@ -75,6 +77,8 @@ CHOSEN_FILL = (235, 180, 60, 110)
 CHOSEN_LINE = (250, 205, 90)
 PEN_LINE = (230, 190, 70)
 GAP_LINE = (230, 70, 60)
+#: A loose fence end's red mark, its radius in tiles (at least 4 screen px)
+LOOSE_END_RADIUS = 0.12
 
 
 def open_build_mode(game_state: 'GameState', choose_land: bool = False, site: Optional[str] = None) -> None:
@@ -521,15 +525,21 @@ class FarmBuildMode:
                 pygame.draw.rect(overlay, (200, 200, 200, 50), rect, 1)
 
     def _draw_pens(self, overlay, game, tile) -> None:
-        for region in game.farm.layout.pens(built_only=False).regions:
-            if not region.fenced:
+        layout = game.farm.layout
+        for region in layout.pens(built_only=False).regions:
+            # Land merely left open beside a pen is not marked: only pens, and fences closed round
+            # without a gate in them
+            if not region.fenced or not region.closed:
                 continue
             colour = PEN_LINE if region.is_pen else GAP_LINE
             for (x, y) in region.tiles:
                 rect = self._rect(x, y, 1, 1, tile)
                 overlay.fill((*colour, 28), rect)
-            if region.gap is not None:
-                self._edge_line(overlay, region.gap, tile, (*GAP_LINE, 255), 4)
+        radius = max(4, round(tile * self._game_map.camera.zoom * LOOSE_END_RADIUS))
+        for (x, y) in loose_ends(layout.edges(built_only=False)):
+            centre = self._game_map.camera.apply(x * tile, y * tile)
+            pygame.draw.circle(overlay, (*GAP_LINE, 230), centre, radius)
+            pygame.draw.circle(overlay, (255, 235, 220, 255), centre, radius, 2)
 
     def _edge_line(self, overlay, edge: Edge, tile: int, colour, width: int) -> None:
         x, y, way = edge

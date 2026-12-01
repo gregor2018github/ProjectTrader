@@ -90,7 +90,7 @@ def test_coops_and_troughs_stand_only_inside_a_pen(config, owner):
     fence_rect(farm, owner, 0, 0, 5, 4)
     assert farm.build("coop_small", (1, 1), owner, START).ok          # a pen laid out counts for placing
     assert "stands there" in farm.build("trough", (2, 2), owner, START).message
-    assert "no closed pen" in farm.build("trough", (5, 1), owner, START).message   # outside the fence
+    assert "inside a pen" in farm.build("trough", (5, 1), owner, START).message    # outside the fence
     assert farm.build("water_barrel", (6, 1), owner, START).ok        # the water may stand anywhere owned
     assert "own land" in farm.build("water_barrel", (9, 1), owner, START).message
 
@@ -298,3 +298,16 @@ def test_a_fence_cannot_come_down_while_chickens_would_get_out(config, owner):
     assert "get out" in farm.demolish(side.id, owner).message
     farm.catch(next(iter(farm.birds)))
     assert farm.demolish(side.id, owner).ok
+
+
+def test_only_a_fence_that_stops_has_loose_ends():
+    """A fence closed round has no loose end, however much land lies open beside it; one with a
+    fence taken out has one either side of the gap."""
+    from src.sim.farm.layout import loose_ends
+    ring = [(x, 0, "h") for x in range(1, 4)] + [(x, 3, "h") for x in range(1, 4)] \
+        + [(1, y, "v") for y in range(3)] + [(4, y, "v") for y in range(3)]
+    assert loose_ends(ring) == []
+    gapped = [edge for edge in ring if edge != (2, 3, "h")]
+    assert loose_ends(gapped) == [(2, 3), (3, 3)]
+    # A fence across open land beside a closed pen (as along a pen's outer side) stops at both ends
+    assert loose_ends([(5, 1, "h"), (6, 1, "h")]) == [(5, 1), (7, 1)]

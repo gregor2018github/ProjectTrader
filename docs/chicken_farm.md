@@ -59,8 +59,9 @@ The farm reuses only the drawing (`Chicken`, `chicken_look`, `ChickenWindow`), t
   drawer of cards (picture, cost, hours, what it holds), and its key again or Tab goes on to the next
   card in it. Fences and gates go on tile edges, one tile at a time (drawn joined, see below), where
   either side is owned. A **pen** is a region of owned tiles closed all round with at least one gate;
-  the build mode outlines every fenced region, gold for a pen, red with the gap marked when not, and
-  says why on its bar. Coops and troughs only go inside a pen; the barrel or well anywhere owned.
+  the build mode tints each pen gold and a fence closed round without a gate red, puts a red post
+  mark on every loose end of a fence (`layout.loose_ends`: a run that stops without meeting another),
+  and says why under its bar; land merely left open beside a pen is not marked. Coops and troughs only go inside a pen; the barrel or well anywhere owned.
   What the build mode places is only a **plan**, for nothing (`Farm.plan`), shown on the map as a faint
   cool preview that blocks nobody. Nothing builds itself: the player raises a plan with the **building
   hammer** (`src/ui/helper_modules/building_hammer.py`), a tool in their inventory (`Player.tools`,

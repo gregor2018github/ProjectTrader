@@ -192,6 +192,26 @@ def find_pens(land: Land, edges: Dict[Edge, Structure]) -> Pens:
     return pens
 
 
+Corner = Tuple[int, int]             # a tile corner, where fence posts stand
+
+
+def edge_corners(edge: Edge) -> Tuple[Corner, Corner]:
+    """The two tile corners an edge runs between."""
+    x, y, way = edge
+    return ((x, y), (x + 1, y)) if way == "h" else ((x, y), (x, y + 1))
+
+
+def loose_ends(edges: Iterable[Edge]) -> List[Corner]:
+    """The corners where a run of fences and gates stops without meeting another: the ends of a
+    fence that does not close round. A fence closed all round has none; land left open beside a
+    pen is no gap, only a fence that stops is."""
+    count: Dict[Corner, int] = {}
+    for edge in edges:
+        for corner in edge_corners(edge):
+            count[corner] = count.get(corner, 0) + 1
+    return sorted(corner for corner, n in count.items() if n == 1)
+
+
 class Layout:
     """The structures on the farm, by id, and the rules for where new ones may go."""
 
@@ -292,7 +312,7 @@ class Layout:
             region = pens.pen_at(tiles[0])
             if region is None or any(pens.pen_at(t) is not region for t in tiles):
                 around = pens.by_tile.get(tiles[0])
-                if around is not None and around.fenced and around.problem():
+                if around is not None and around.fenced and around.closed and around.problem():
                     return around.problem()
                 return "Coops and troughs must stand inside a pen."
         return None

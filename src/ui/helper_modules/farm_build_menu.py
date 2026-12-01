@@ -37,7 +37,11 @@ import pygame
 
 from ...config.constants import FONTS_PATH, PICTURES_PATH
 from ...models import player_farm_pictures as farm_pictures
+from ...sim.farm.layout import loose_ends
 from .land_deed import describe_plots
+
+#: Said under the drawer while a fence stops loose (its end marked red on the map)
+LOOSE_END_NOTICE = "A fence ends loose (marked red): close it all round to make a pen."
 
 PLOT = "plot"
 DEMOLISH = "demolish"
@@ -481,9 +485,13 @@ class BuildMenu:
         return rect
 
     def _draw_notice(self, screen, view, drawer: pygame.Rect, game) -> None:
-        """A pen laid out but not closed, said in red under the drawer."""
-        pens = game.farm.layout.pens(built_only=False)
-        problems = [r.problem() for r in pens.regions if r.fenced and r.problem()]
+        """A pen laid out but not closed, said in red under the drawer: a fence that stops loose, or
+        a fence closed round with no gate in it (land merely left open beside a pen is no problem)."""
+        layout = game.farm.layout
+        problems = [r.problem() for r in layout.pens(built_only=False).regions
+                    if r.fenced and r.closed and r.problem()]
+        if loose_ends(layout.edges(built_only=False)):
+            problems.insert(0, LOOSE_END_NOTICE)
         if not problems:
             return
         label = font(16).render(problems[0], True, (255, 226, 214))
