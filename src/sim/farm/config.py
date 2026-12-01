@@ -73,6 +73,7 @@ class StructureDef:
     refill_per_day: float = 0.0             # litres a barrel gets back a day
     rain_fill_per_hour: float = 0.0         # ...and litres an hour at full rain
     stone: int = 0                          # Stone it takes besides its wood (the big coop's and the well's masonry)
+    teardown_hours: float = 0.0             # hours of hammering to take it down once marked for it
 
     def materials(self) -> Dict[str, int]:
         """The goods it is built of, by name, leaving out any it needs none of."""
@@ -304,7 +305,8 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
             _positive(_need(raw, "build_hours", where), where + ".build_hours"),
             footprint, int(raw.get("capacity", 0)), float(raw.get("litres", 0.0)),
             float(raw.get("refill_per_day", 0.0)), float(raw.get("rain_fill_per_hour", 0.0)),
-            int(_positive(raw.get("stone", 0), where + ".stone", True)))
+            int(_positive(raw.get("stone", 0), where + ".stone", True)),
+            _positive(_need(raw, "teardown_hours", where), where + ".teardown_hours"))
         if structures[kind].coin < 1:
             raise FarmConfigError(f"{where}.coin: nothing is built for less than 1 coin")
     for kind in (FENCE, GATE, TROUGH, WATER_BARREL, WELL, *COOPS):

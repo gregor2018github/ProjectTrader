@@ -21,6 +21,13 @@ the swing in hand is through; walking off or running out of what it takes
 stops it at once. What was done is kept. Escape or a
 right-click puts the hammer away. A bar over the plan shows how far it is, and
 hovering one says what it still takes.
+
+What the build mode's Take Down marked (``Structure.teardown``) stands with a
+red cross over it (``draw_teardown_marks``, drawn whether the hammer is in hand
+or not) until it is hammered down the same way: its ``teardown_hours`` of work
+(``Farm.hammer`` tears it, ``Farm.teardown_progress``), the bar red and
+emptying, and then it is gone (``Farm.demolish``: something half built pays
+back its coin and materials).
 """
 import math
 import random
@@ -64,6 +71,14 @@ BAR_FILL = (225, 180, 70)
 BAR_LINE = (250, 230, 170)
 TEXT = (250, 240, 215)
 TEXT_SHADOW = (30, 20, 12)
+#: Taking down: the bar's colour, and the cross over what is marked to come down
+TEAR_FILL = (205, 70, 52)
+CROSS = (214, 40, 34)
+CROSS_OUTLINE = (60, 12, 10)
+#: The cross's size over a building, as a share of its smaller side, and over a fence, in tiles
+CROSS_SHARE = 0.6
+CROSS_EDGE_TILES = 0.55
+CROSS_MIN_PX = 10
 
 
 def has_tool(game, tool: str = TOOL) -> bool:
@@ -144,11 +159,12 @@ class BuildingHammer:
         return pygame.Rect(structure.tile[0] * tile, structure.tile[1] * tile, width * tile, height * tile)
 
     def plan_at(self, farm, world: Tuple[float, float], tile: int):
-        """The plan (a structure not built yet) the pointer is on, the nearest if several."""
+        """The plan (a structure not built yet, or one marked to come down) the pointer is on, the nearest if
+        several."""
         wx, wy = world
         best, best_distance = None, None
         for structure in farm.layout.structures.values():
-            if structure.built:
+            if structure.built and not structure.teardown:
                 continue
             area = self._area(farm, structure, tile)
             if structure.is_edge:
@@ -263,7 +279,7 @@ class BuildingHammer:
             return False                       # nothing planned there: a click on the map as ever
         name = farm.config.structure(plan.kind).name
         if not self.near_enough(game, plan):
-            game_state.show_hint(f"Step up to the {name} to build it.")
+            game_state.show_hint(f"Step up to the {name} to {'take it down' if plan.teardown else 'build it'}.")
             return True
         why = farm.why_not_hammer(plan.id, HandsOwner(game))
         if not why and self.in_the_way(game, plan):
@@ -285,7 +301,7 @@ class BuildingHammer:
         farm = getattr(game, "farm", None)
         plan = farm.structure(self.working) if farm is not None else None
         player = self._game_map.map_player if self._game_map is not None else None
-        if (plan is None or plan.built or not self.in_hand(game_state) or game_state.info_window or player is None
+        if (plan is None or (plan.built and not plan.teardown) or not self.in_hand(game_state) or game_state.info_window or player is None
                 or not getattr(game_state, "is_map_visible", True)
                 or getattr(player, "vel_x", 0) or getattr(player, "vel_y", 0)):
             self.stop()
@@ -294,7 +310,8 @@ class BuildingHammer:
             self.holding = False
         if not self.work.stepping and (not self.near_enough(game, plan) or self.in_the_way(game, plan)):
             name = farm.config.structure(plan.kind).name
-            game_state.show_hint(f"Step out of the way of the {name} to build it." if self.near_enough(game, plan)
+            doing = "take it down" if plan.teardown else "build it"
+            game_state.show_hint(f"Step out of the way of the {name} to {doing}." if self.near_enough(game, plan)
                                     else f"You stepped away from the {name}.")
             self.stop()
             return
@@ -353,7 +370,7 @@ class BuildingHammer:
         if plan is None:
             world = self._world(pygame.mouse.get_pos())
             plan = self.plan_at(farm, world, tile) if world is not None else None
-        if plan is None or plan.built:
+        if plan is None or (plan.built and not plan.teardown):
             return
         definition = farm.config.structure(plan.kind)
         area = self._area(farm, plan, tile)
@@ -371,15 +388,23 @@ class BuildingHammer:
         back = pygame.Surface(bar.size, pygame.SRCALPHA)
         back.fill(BAR_BACK)
         screen.blit(back, bar.topleft)
-        share = plan.progress(definition)
+        if plan.teardown:
+            torn = farm.teardown_progress(plan)
+            share = 1.0 - torn                  # what still stands, emptying as it comes down
+            fill = TEAR_FILL
+            lines = [f"Taking down the {definition.name}  {round(torn * 100)} %"]
+        else:
+            share = plan.progress(definition)
+            fill = BAR_FILL
+            lines = [f"{definition.name}  {round(share * 100)} %"]
         if share > 0:
-            pygame.draw.rect(screen, BAR_FILL, (bar.x, bar.y, max(2, round(bar.width * share)), bar.height))
+            pygame.draw.rect(screen, fill, (bar.x, bar.y, max(2, round(bar.width * share)), bar.height))
         pygame.draw.rect(screen, BAR_LINE, bar, 1)
-        lines = [f"{definition.name}  {round(share * 100)} %"]
         if self.working is None:
-            lines.append(self._needs(game, farm, plan))
+            if not plan.teardown:
+                lines.append(self._needs(game, farm, plan))
             if not self.near_enough(game, plan):
-                lines.append("Step up to it to build")
+                lines.append("Step up to it to take it down" if plan.teardown else "Step up to it to build")
         font = self._font or getattr(game, "small_font", None) or game.font
         self._font = font
         y = bar.top - 2
@@ -406,3 +431,42 @@ class BuildingHammer:
             return ""
         carried = [f"{game.depot.carried(good)} {good}" for good in needed]
         return "Takes " + " + ".join(parts) + (f"  (in hand: {', '.join(carried)})" if carried else "")
+
+
+def draw_teardown_marks(screen: pygame.Surface, view: pygame.Rect, game_map, game) -> None:
+    """A red cross over everything of the farm marked to come down, until the hammer has taken it down."""
+    farm = getattr(game, "farm", None)
+    if farm is None:
+        return
+    marked = [s for s in farm.layout.structures.values() if s.teardown]
+    if not marked:
+        return
+    tile = game_map.tmx_map.tile_size
+    zoom = game_map.camera.zoom
+    houses = getattr(getattr(game, "farm_map", None), "houses", {}) or {}
+    for structure in marked:
+        if structure.is_edge:
+            x, y, way = structure.edge
+            cx, cy = ((x + 0.5) * tile, y * tile) if way == "h" else (x * tile, (y + 0.5) * tile)
+            size = CROSS_EDGE_TILES * tile
+            cy -= tile * 0.5 if way == "h" else 0          # over the fence's picture, which rises over its line
+        else:
+            width, height = farm.config.structure(structure.kind).footprint
+            area = pygame.Rect(structure.tile[0] * tile, structure.tile[1] * tile, width * tile, height * tile)
+            house = houses.get(structure.id)
+            image = getattr(house, "image", None)
+            top = area.top
+            if image is not None and getattr(house, "y", None) is not None:
+                top = min(top, house.y - image.get_height())
+            cx, cy = area.centerx, (top + area.bottom) / 2
+            size = CROSS_SHARE * min(area.width, area.bottom - top)
+        sx, sy = game_map.camera.apply(cx, cy)
+        half = max(CROSS_MIN_PX, size * zoom) / 2
+        centre = (view.x + sx, view.y + sy)
+        if not view.inflate(half * 2, half * 2).collidepoint(centre):
+            continue
+        thick = max(3, round(half / 4))
+        for colour, width in ((CROSS_OUTLINE, thick + 2), (CROSS, thick)):
+            for dx in (-1, 1):
+                pygame.draw.line(screen, colour, (centre[0] - half, centre[1] - dx * half),
+                                 (centre[0] + half, centre[1] + dx * half), width)

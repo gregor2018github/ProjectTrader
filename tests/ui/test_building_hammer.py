@@ -229,3 +229,30 @@ def test_with_their_own_side_blocked_they_go_round_to_the_other(depot, pressed):
     assert _press(hammer, state)
     _run(hammer, state, 1.0)
     assert hammer._game_map.map_player.feet[0] > area.right and not hammer.work.facing_right
+
+
+def test_a_building_marked_to_come_down_is_hammered_down_under_a_red_cross(depot, pressed, monkeypatch):
+    state, hammer, plan = _setup(depot)
+    farm = state.game.farm
+    _carry(depot, "Wood", 1)
+    _press(hammer, state)
+    _run(hammer, state, 6 * HAMMER_SECONDS_PER_HOUR + 3.0)
+    assert plan.built
+    assert farm.mark_teardown(plan.id, Purse(0, {})).ok
+    assert plan.teardown and plan.id in farm.layout.structures          # it still stands
+    strokes = []
+    line = pygame.draw.line
+    monkeypatch.setattr(pygame.draw, "line", lambda *a, **k: (strokes.append(a), line(*a, **k)))
+    game_map = SimpleNamespace(camera=SimpleNamespace(zoom=1.0, x=0, y=0, apply=lambda x, y: (x, y)),
+                               tmx_map=SimpleNamespace(tile_size=TILE))
+    building_hammer.draw_teardown_marks(pygame.Surface(VIEW.size), VIEW, game_map, state.game)
+    assert len(strokes) == 4                                            # a cross of two strokes, each outlined
+    # Held on it, the hammer takes it down
+    pressed["left"] = True
+    assert _press(hammer, state) and hammer.working == plan.id
+    _run(hammer, state, farm.config.structure("trough").teardown_hours * HAMMER_SECONDS_PER_HOUR + 3.0)
+    assert plan.id not in farm.layout.structures and hammer.working is None
+    assert any("taken down" in w for w in state.warnings)
+    strokes.clear()
+    building_hammer.draw_teardown_marks(pygame.Surface(VIEW.size), VIEW, game_map, state.game)
+    assert strokes == []

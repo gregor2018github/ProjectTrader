@@ -373,8 +373,8 @@ class BuildMenu:
         if category.key == "land":
             return self._draw_land_drawer(screen, view, tile, mode, game, mouse)
         if category.key == "remove":
-            text = ("Click a fence, gate or building of yours to take it down. A plan is dropped for nothing; "
-                    "something half built pays back what it cost.")
+            text = ("Click a fence, gate or building of yours to mark it with a red cross, then take it down "
+                    "with the building hammer. Click it again to keep it. A plan not begun is dropped at once.")
             return self._draw_words_drawer(screen, view, tile, text, remove=True)
         cards = len(category.tools)
         width = cards * CARD_SIZE[0] + (cards - 1) * CARD_GAP + 2 * DRAWER_PAD

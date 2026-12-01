@@ -193,6 +193,41 @@ def test_without_wood_or_coin_nothing_is_built_or_taken(config):
     assert poor.goods["Wood"] == 50 and not farm2.layout.structures
 
 
+def test_taking_down_marks_it_and_the_hammer_takes_it_down(config, owner):
+    farm = _farm_with_land(config, owner)
+    fence_rect(farm, owner, 0, 0, 5, 4)
+    plan = _plan(farm, "coop_small", (1, 1))
+    assert "plan" in farm.mark_teardown(plan.id, owner).message      # nothing done on it yet: dropped at once
+    assert plan.id not in farm.layout.structures
+    farm.build("coop_small", (1, 1), owner, START)
+    coop = next(s for s in farm.layout.structures.values() if s.kind == "coop_small")
+    hours = config.structure("coop_small").teardown_hours
+    assert hours == 12
+    assert farm.mark_teardown(coop.id, owner).ok and coop.teardown and coop.built
+    assert farm.why_not_hammer(coop.id, owner) is None
+    assert farm.hammer(coop.id, owner, hours / 2, START).ok
+    assert coop.id in farm.layout.structures and farm.teardown_progress(coop) == pytest.approx(0.5)
+    # Clicked again it stays, the work on it forgotten
+    assert "stays" in farm.mark_teardown(coop.id, owner).message
+    assert not coop.teardown and coop.torn == 0 and farm.why_not_hammer(coop.id, owner)
+    farm.mark_teardown(coop.id, owner)
+    assert "taken down" in farm.hammer(coop.id, owner, hours, START).message
+    assert coop.id not in farm.layout.structures
+
+
+def test_a_mark_to_take_down_is_saved(config, owner):
+    from src.sim.farm.layout import Structure
+    farm = _farm_with_land(config, owner)
+    fence_rect(farm, owner, 0, 0, 5, 4)
+    farm.build("coop_small", (1, 1), owner, START)
+    coop = next(s for s in farm.layout.structures.values() if s.kind == "coop_small")
+    farm.mark_teardown(coop.id, owner)
+    farm.hammer(coop.id, owner, 2, START)
+    back = Structure.from_dict(coop.to_dict())
+    assert back.teardown and back.torn == 2
+    assert not Structure.from_dict({k: v for k, v in coop.to_dict().items() if k not in ("teardown", "torn")}).teardown
+
+
 def test_calling_off_a_building_pays_back_what_went_into_it_but_a_built_one_is_just_gone(config, owner):
     farm = _farm_with_land(config, owner)
     fence_rect(farm, owner, 0, 0, 5, 4)

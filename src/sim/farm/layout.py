@@ -63,6 +63,8 @@ class Structure:
     worked: float = 0.0                # hours of hammering done on it
     paid: bool = False                 # its coin paid (at the first stroke)
     used: Dict[str, int] = field(default_factory=dict)   # the materials used up on it so far
+    teardown: bool = False             # marked to be taken down with the hammer (it stands till then)
+    torn: float = 0.0                  # hours of tearing down done on it
 
     @property
     def edge(self) -> Optional[Edge]:
@@ -93,7 +95,8 @@ class Structure:
 
     def to_dict(self) -> Dict:
         return {"id": self.id, "kind": self.kind, "tile": list(self.tile), "way": self.way, "built": self.built,
-                "worked": self.worked, "paid": self.paid, "used": dict(self.used)}
+                "worked": self.worked, "paid": self.paid, "used": dict(self.used), "teardown": self.teardown,
+                "torn": self.torn}
 
     @classmethod
     def from_dict(cls, data: Dict) -> "Structure":
@@ -103,7 +106,8 @@ class Structure:
             built = True
         return cls(int(data["id"]), str(data["kind"]), (int(data["tile"][0]), int(data["tile"][1])),
                    str(data.get("way", "")), built, float(data.get("worked", 0.0)), bool(data.get("paid", False)),
-                   {str(k): int(v) for k, v in (data.get("used") or {}).items()})
+                   {str(k): int(v) for k, v in (data.get("used") or {}).items()},
+                   bool(data.get("teardown", False)), float(data.get("torn", 0.0)))
 
 
 @dataclass(frozen=True)

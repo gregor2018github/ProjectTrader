@@ -18,7 +18,10 @@ tag beside the pointer:
 - **Fence**, **Gate**: the tile edge nearest the pointer, a click plans one there;
 - **Coops**, **Trough**, **Barrel**, **Well**: its footprint centred on the
   pointer, green where it may stand and red (with why not) where not;
-- **Take down**: the fence or building under the pointer (a plan is dropped).
+- **Take down**: the fence or building under the pointer is marked to come
+  down, a red cross over it, and stands until the player takes it down with the
+  building hammer; clicked again it stays (a plan nothing was done on is
+  dropped at once).
 
 What is placed is only a plan, for nothing, shown as a faint preview: the
 player raises it with the building hammer (building_hammer.py), paying its coin
@@ -434,7 +437,7 @@ class FarmBuildMode:
             return
         money = owner.money
         if what == DEMOLISH:
-            outcome = farm.demolish(where.id, owner)
+            outcome = farm.mark_teardown(where.id, owner)
         elif what in EDGE_KINDS:
             outcome = farm.plan(what, where[:2], where[2])
         else:
@@ -571,7 +574,8 @@ class FarmBuildMode:
                 return f"Choose this plot ({farm.land.price(len(farm.land.owned) + count):.0f} coins)."
             return f"Buy this plot for {farm.land.price():.0f} coins."
         if what == DEMOLISH:
-            return "Take this down (a plan is dropped, something half built paid back)."
+            return ("Mark this to come down with the building hammer (a plan not begun is dropped at once; "
+                    "a marked one clicked again stays).")
         definition = farm.config.structure(what)
         extra = f", room for {definition.capacity} chickens" if definition.capacity else ""
         return (f"Plan a {definition.name}: building it takes {farm.describe_cost(what)} "

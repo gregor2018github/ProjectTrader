@@ -294,6 +294,8 @@ class Farm:
         structure = self.layout.structures.get(structure_id)
         if structure is None:
             return "There is nothing there to build."
+        if structure.teardown:
+            return self.why_not_demolish(structure_id)
         if structure.built:
             return "That is built already."
         definition = self.config.structure(structure.kind)
@@ -338,6 +340,8 @@ class Farm:
             return Outcome(False, why)
         structure = self.layout.structures[structure_id]
         definition = self.config.structure(structure.kind)
+        if structure.teardown:
+            return self._tear(structure, owner, hours)
         total = definition.build_hours
         target = min(total, structure.worked + max(0.0, hours), self._work_allowed(structure, owner))
         if not structure.paid:
@@ -397,6 +401,36 @@ class Farm:
             self.troughs.setdefault(structure.id, TroughContents())
         if not structure.is_edge:
             self._event(t, "built", f"Your {name} is built.")
+
+    def teardown_progress(self, structure: Structure) -> float:
+        """How far a structure marked to come down is taken down, 0 to 1."""
+        hours = self.config.structure(structure.kind).teardown_hours
+        return 1.0 if hours <= 0 else min(1.0, max(0.0, structure.torn / hours))
+
+    def _tear(self, structure: Structure, owner: Owner, hours: float) -> Outcome:
+        """Hammer `hours` at taking a marked structure down: it comes down once its teardown hours are done."""
+        structure.torn += max(0.0, hours)
+        if self.teardown_progress(structure) >= 1.0 - 1e-9:
+            return self.demolish(structure.id, owner)
+        return Outcome(True)
+
+    def mark_teardown(self, structure_id: int, owner: Owner) -> Outcome:
+        """Mark something to be taken down with the hammer (it stands until then), or, marked already, keep it
+        after all. A plan nothing was done on yet is only dropped, at once."""
+        structure = self.layout.structures.get(structure_id)
+        if structure is None:
+            return Outcome(False, "There is nothing there.")
+        name = self.config.structure(structure.kind).name
+        if structure.teardown:
+            structure.teardown, structure.torn = False, 0.0
+            return Outcome(True, f"The {name} stays.")
+        if not structure.started:
+            return self.demolish(structure_id, owner)
+        why = self.why_not_demolish(structure_id)
+        if why:
+            return Outcome(False, why)
+        structure.teardown, structure.torn = True, 0.0
+        return Outcome(True, f"The {name} is marked to come down: take it down with the building hammer.")
 
     def why_not_demolish(self, structure_id: int) -> Optional[str]:
         structure = self.layout.structures.get(structure_id)

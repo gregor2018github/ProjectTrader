@@ -32,6 +32,7 @@ POUR_OPTION = "Pour in Your Bucket"
 TIP_OPTION = "Tip It Out"
 TAKE_DOWN_OPTION = "Take Down"
 CALL_OFF_OPTION = "Call Off Building"
+KEEP_OPTION = "Keep It Standing"
 HIRE_OPTION = "Hire a Herder"
 DISMISS_OPTION = "Dismiss the Herder"
 HERDER_SELLS_OPTION = "Herder: Sell the Eggs"
@@ -70,6 +71,8 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
     structure = game.farm_map.structure_of(house)
     if structure is None:
         return []
+    if structure.teardown:
+        return [KEEP_OPTION, BUILD_OPTION]
     if not structure.built:
         return [CALL_OFF_OPTION, BUILD_OPTION]
     options: List[str] = []
@@ -157,8 +160,8 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
     region = farm.layout.pen_of(structure) if structure.kind in (*COOPS, TROUGH) else None
     if option == BUILD_OPTION:
         open_build_mode(game_state)
-    elif option in (TAKE_DOWN_OPTION, CALL_OFF_OPTION):
-        _say(game_state, farm.demolish(structure.id, owner))
+    elif option in (TAKE_DOWN_OPTION, CALL_OFF_OPTION, KEEP_OPTION):
+        _say(game_state, farm.mark_teardown(structure.id, owner))     # taken down with the hammer
     elif option == COLLECT_OPTION:
         if region is None:
             game_state.show_hint("This stands in no pen.")

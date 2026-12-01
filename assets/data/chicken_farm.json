@@ -21,14 +21,14 @@
   },
 
   "structures": {
-    "fence":        {"name": "Fence",          "coin": 1,  "wood": 1,  "build_hours": 2},
-    "gate":         {"name": "Gate",           "coin": 1,  "wood": 2,  "build_hours": 4},
-    "coop_small":   {"name": "Small Coop",     "coin": 2,  "wood": 3,  "build_hours": 24, "footprint": [2, 2], "capacity": 8},
-    "coop_medium":  {"name": "Medium Coop",    "coin": 5,  "wood": 7,  "build_hours": 36, "footprint": [4, 2], "capacity": 25},
-    "coop_large":   {"name": "Large Coop",     "coin": 9,  "wood": 12, "stone": 6, "build_hours": 48, "footprint": [5, 3], "capacity": 50},
-    "trough":       {"name": "Trough",         "coin": 1,  "wood": 1,  "build_hours": 6,  "footprint": [2, 1]},
-    "water_barrel": {"name": "Water Barrel",   "coin": 1,  "wood": 2,  "build_hours": 8,  "footprint": [1, 1], "litres": 40, "refill_per_day": 30, "rain_fill_per_hour": 5},
-    "well":         {"name": "Well",           "coin": 8,  "wood": 4,  "stone": 8,  "build_hours": 40, "footprint": [2, 2]}
+    "fence":        {"name": "Fence",          "coin": 1,  "wood": 1,  "build_hours": 2, "teardown_hours": 1},
+    "gate":         {"name": "Gate",           "coin": 1,  "wood": 2,  "build_hours": 4, "teardown_hours": 2},
+    "coop_small":   {"name": "Small Coop",     "coin": 2,  "wood": 3,  "build_hours": 24, "teardown_hours": 12, "footprint": [2, 2], "capacity": 8},
+    "coop_medium":  {"name": "Medium Coop",    "coin": 5,  "wood": 7,  "build_hours": 36, "teardown_hours": 18, "footprint": [4, 2], "capacity": 25},
+    "coop_large":   {"name": "Large Coop",     "coin": 9,  "wood": 12, "stone": 6, "build_hours": 48, "teardown_hours": 24, "footprint": [5, 3], "capacity": 50},
+    "trough":       {"name": "Trough",         "coin": 1,  "wood": 1,  "build_hours": 6, "teardown_hours": 3,  "footprint": [2, 1]},
+    "water_barrel": {"name": "Water Barrel",   "coin": 1,  "wood": 2,  "build_hours": 8, "teardown_hours": 4,  "footprint": [1, 1], "litres": 40, "refill_per_day": 30, "rain_fill_per_hour": 5},
+    "well":         {"name": "Well",           "coin": 8,  "wood": 4,  "stone": 8,  "build_hours": 40, "teardown_hours": 20, "footprint": [2, 2]}
   },
 
   "troughs": {

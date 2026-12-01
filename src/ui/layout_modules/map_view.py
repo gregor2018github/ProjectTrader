@@ -18,6 +18,7 @@ from ...models.afloat import motion as afloat_motion
 from .quest_marker import draw_quest_marker
 from .ghost_view import draw_ghost_mist, ghost_entry, ghost_lights
 from .ground_items_view import ground_item_entries
+from ..helper_modules.building_hammer import draw_teardown_marks
 from ..helper_modules.felling_axe import lean_tree
 from ...config.colors import *
 from ...config.constants import SCREEN_WIDTH, SCREEN_HEIGHT, SIDEBAR_WIDTH
@@ -293,6 +294,8 @@ def draw_map_view(
     farm_build = getattr(game_state, "farm_build", None)
     if farm_build is not None:
         farm_build.draw(screen, map_content_rect, game_map, game_state)
+    # A red cross over what of the farm is marked to come down (building_hammer.py)
+    draw_teardown_marks(screen, map_content_rect, game_map, game_state.game)
     # The building hammer in hand: how far the plan worked on or pointed at is (building_hammer.py)
     hammer = getattr(game_state.game, "building_hammer", None)
     if hammer is not None:
