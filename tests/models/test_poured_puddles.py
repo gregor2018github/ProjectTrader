@@ -79,16 +79,30 @@ def test_more_water_poured_onto_it_fills_it_up_again():
     assert len(puddles.poured) == 1
 
 
-def test_it_keeps_off_water_and_shrinks_to_fit_beside_a_house_or_soaks_away():
+def test_it_keeps_off_water_and_shrinks_to_fit_beside_a_house_or_runs_off_to_open_ground():
     x, y = _middle(20, 20)
     assert _puddles(water={(20, 20)}).pour(x, y, 10) is None          # onto water: no puddle
     # A house a tile and a half to the right: the puddle shrinks till it is clear of it
     near = _puddles([_house(x + 1.4 * TILE_SIZE, y - 2 * TILE_SIZE, 64, 128)])
     puddle = near.pour(x, y, 10)
-    assert puddle is not None and puddle.width < 2.5
-    # Hard against its wall even the smallest does not fit
-    walled = _puddles([_house(x - 3, y - 2 * TILE_SIZE, 64, 128)])
-    assert walled.pour(x - 10, y, 10) is None and not walled.poured
+    assert puddle is not None and puddle.width < 2.5 and (puddle.x, puddle.y) == (x, y)
+    # Hard against its wall even the smallest does not fit there: it runs off a little to open ground
+    house = _house(x - 3, y - 2 * TILE_SIZE, 64, 128)
+    walled = _puddles([house])
+    moved = walled.pour(x - 10, y, 10)
+    assert moved is not None and walled.poured == [moved]
+    assert (moved.x - (x - 10)) ** 2 + (moved.y - y) ** 2 <= (puddles_module.POURED_SEARCH_TILES * TILE_SIZE) ** 2
+    half_w, half_h = moved.width * TILE_SIZE / 2, moved.height * TILE_SIZE / 2
+    assert not house.collision_rect.colliderect(pygame.Rect(moved.x - half_w, moved.y - half_h,
+                                                            2 * half_w, 2 * half_h))
+
+
+def test_poured_in_a_place_with_no_open_ground_near_it_soaks_away():
+    x, y = _middle(20, 20)
+    # Two long buildings with only a lane of a quarter tile between them
+    boxed = _puddles([_house(x - 5 * TILE_SIZE, y - 5 * TILE_SIZE, 10 * TILE_SIZE, 5 * TILE_SIZE - 4),
+                      _house(x - 5 * TILE_SIZE, y + 4, 10 * TILE_SIZE, 5 * TILE_SIZE)])
+    assert boxed.pour(x, y, 10) is None and not boxed.poured
 
 
 def test_it_stays_full_a_while_then_dries_away_not_in_rain_and_slower_under_cloud():

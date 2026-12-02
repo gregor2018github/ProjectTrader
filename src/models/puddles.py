@@ -42,8 +42,8 @@ Poured puddles: water poured out of the player's bucket onto open ground
 (``pour``, ui/helper_modules/water_bucket.py) leaves a big puddle there,
 whatever the weather, POURED_WIDTH_TILES across for a bucket of
 POURED_FULL_LITRES (less for less), kept clear of buildings and trees like
-the others (it shrinks to fit, or soaks away unseen when even a small one
-does not). It has its own water (``Puddle.own``, 1 just poured): it stays
+the others (it shrinks to fit, or runs off to the nearest open ground within
+POURED_SEARCH_TILES, soaking away unseen only with none near). It has its own water (``Puddle.own``, 1 just poured): it stays
 full for the first POURED_FULL_SHARE of POURED_DRY_HOURS of game time and
 then shrinks away, drying slower under cloud and not at all in rain
 (``dry``); pouring more onto it fills it up again. They are not saved.
@@ -102,6 +102,20 @@ POURED_FULL_SHARE = 0.4              # it keeps its full size for this share of 
 POURED_CLOUD_SLOWDOWN = 0.5          # under full cloud it dries this much slower
 POURED_CLEARANCE = 0.15              # tiles it keeps clear of buildings and trees
 POURED_MERGE_TILES = 1.0             # water poured this near a poured puddle's middle goes into it
+POURED_SEARCH_TILES = 3.0            # with no room where it was poured, it runs off up to this far to open ground
+POURED_SEARCH_STEP = 0.25            # tiles between the spots tried there
+
+
+def _offsets(reach: float, step: float) -> List[Tuple[float, float]]:
+    """World-pixel offsets within `reach` tiles, nearest first (straight down before the sides, for a tie)."""
+    n = int(reach / step)
+    spots = [(i * step, j * step) for i in range(-n, n + 1) for j in range(-n, n + 1)
+             if (i * step) ** 2 + (j * step) ** 2 <= reach * reach + 1e-9]
+    spots.sort(key=lambda s: (s[0] ** 2 + s[1] ** 2, -s[1], abs(s[0])))
+    return [(sx * TILE_SIZE, sy * TILE_SIZE) for sx, sy in spots]
+
+
+_POURED_OFFSETS = _offsets(POURED_SEARCH_TILES, POURED_SEARCH_STEP)
 
 
 class Puddle:
@@ -453,7 +467,9 @@ class Puddles:
 
     def pour(self, x: float, y: float, litres: float) -> Optional[Puddle]:
         """Pour `litres` of water out onto the ground at a world point: a puddle there, or more water in the
-        poured one there already. None if it soaked away unseen (no room for even a small one)."""
+        poured one there already. With no room there, it runs off to the nearest open ground within
+        POURED_SEARCH_TILES (the nearest spot first, then the biggest size that fits there). None only if poured
+        into water, or with no open ground anywhere near."""
         if litres <= 0:
             return None
         share = min(1.0, litres / POURED_FULL_LITRES)
@@ -461,18 +477,26 @@ class Puddles:
         if there is not None:
             there.own = min(1.0, there.own + share)
             return there
+        if (int(x // TILE_SIZE), int(y // TILE_SIZE)) in self.tmx_map.water_tiles:
+            return None                        # into the river or sea
         puddle = Puddle(x, y, self.rng)
         puddle.threshold = 2.0                 # never grown by the rain, only by its own water
         width = self.rng.uniform(*POURED_WIDTH_TILES) * (0.55 + 0.45 * share)
-        puddle.scale_to(width)
-        fitted = False
+        sizes = []
         size = 1.0
         while size >= POURED_MIN_SHARE - 1e-9:
-            if self._fits(puddle):
-                fitted = True
-                break
-            puddle.scale_to(puddle.width * 0.85)
+            sizes.append(width * size)
             size *= 0.85
+        fitted = False
+        for dx, dy in _POURED_OFFSETS:
+            puddle.x, puddle.y = x + dx, y + dy
+            for w in sizes:
+                puddle.scale_to(w)
+                if self._fits(puddle):
+                    fitted = True
+                    break
+            if fitted:
+                break
         if not fitted:
             return None
         puddle.own = share
