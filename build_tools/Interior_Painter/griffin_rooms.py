@@ -31,7 +31,7 @@ from paint_interiors import ASSETS, TILED_VERSION, _properties, _xml, existing_f
 from paint_kit import T  # noqa: E402
 
 FURNITURE_FIRSTGID = 1001
-INNKEEPER = 'commons_rupert'  # a townsman stands in for the innkeeper until he has a figure of his own
+INNKEEPER = 'commons_innkeeper'  # Rupert's standing figure restyled (build_tools/Figure_Restyler/innkeeper.py)
 
 CAP = 10
 GROUND, ROOMS = 'grey_griffin', 'grey_griffin_rooms'

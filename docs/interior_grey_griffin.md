@@ -293,8 +293,8 @@ it settled:
   the counter has an end at each side now, so behind it is closed to the player.
 - **Still open:**
   - The taproom's murmur, swelling in the evening: no tavern crowd recording in `assets/sound/` yet.
-  - The innkeeper is Rupert (`commons_rupert`), a townsman who also strolls the town, until the inn
-    has an innkeeper of his own.
+  - ~~The innkeeper is Rupert (`commons_rupert`), a townsman who also strolls the town.~~ He has a
+    figure of his own now, see §13.
   - ~~The kitchen hatch gives no light of its own yet.~~ Done after G3, see §13.
 - **Tests:** `tests/models/test_inn_floors.py` (every piece painted, the flagstones by place, the edging
   beside the stone and not on it, the slate, the sconces and the innkeeper out of the player's reach)
@@ -342,8 +342,12 @@ it settled:
   `SNORE_EVERY_MINUTES` of game time spent there, as loud as the player is near the door
   (`snore_loudness`, `SNORE_VOLUME_BY_DISTANCE`) and from its side. The snores are synthesised by
   `build_tools/Sound_Synth/snoring.py` (deterministic, `--preview` to try them first).
+- **The innkeeper** has a figure of his own (`commons_innkeeper`): Rupert's standing sprite facing front,
+  restyled by `build_tools/Figure_Restyler/innkeeper.py` (greying brown hair, a bottle-green tunic, a
+  linen apron under the belt). Its folder has no `npc.json`, so the town never sends him strolling; he
+  has only that one picture, which is all the counter needs.
 - **Still open:** the taproom's murmur (a tavern crowd recording to find on Freesound, like the market's),
-  an innkeeper of his own (Rupert stands in), the balcony, patrons at the tables (sitting poses), a
+  the balcony, patrons at the tables (sitting poses), a
   stairs' creak (`stairs_*`, played once one is in `assets/sound`), and the Golden Sheaf.
 - **Tests:** `tests/models/test_inn_floors.py` (the glow on the back wall, the kitchen's hours) and
   `tests/models/test_interior_sounds.py` (only the common room's door snores, loudest at it and from

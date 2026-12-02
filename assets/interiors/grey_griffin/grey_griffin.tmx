@@ -141,7 +141,7 @@
  <objectgroup id="9" name="Figures">
   <object id="24" name="Innkeeper" x="340" y="180">
    <properties>
-    <property name="Sprite" value="commons_rupert" />
+    <property name="Sprite" value="commons_innkeeper" />
     <property name="Facing" value="front" />
     <property name="Use" value="counter" />
    </properties>

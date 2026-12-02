@@ -217,6 +217,8 @@ def test_the_slate_the_sconces_and_the_innkeeper(taproom):
     assert all(wall_top <= y <= taproom.floor.top for _, y in taproom.wall_candles)
     keeper = taproom.figures[0]
     assert keeper.use == "counter" and os.path.isfile(keeper.picture_path())
+    assert keeper.sprite == "commons_innkeeper", "an innkeeper of his own (build_tools/Figure_Restyler/innkeeper.py)"
+    assert not os.path.isfile(os.path.join(os.path.dirname(keeper.picture_path()), "npc.json")),         "no profile: the town never sends him strolling"
     spots = reachable(taproom, taproom.entry)
     assert not any(abs(x - keeper.feet[0]) < 16 and abs(y - keeper.feet[1]) < 16 for x, y in spots), \
         "the player does not get to where the innkeeper stands"
