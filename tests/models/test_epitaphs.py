@@ -9,8 +9,8 @@ from src.sim.calendar import CALENDAR_START_YEAR
 MAP = Path(__file__).resolve().parents[2] / 'assets' / 'tiles' / 'Map1.tmx'
 
 
-def test_fifteen_with_their_own_keys():
-    assert len(EPITAPHS) == 15
+def test_sixteen_with_their_own_keys():
+    assert len(EPITAPHS) == 16
     assert len(BY_KEY) == len(EPITAPHS)
 
 

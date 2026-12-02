@@ -40,7 +40,10 @@ sanctuary lamp's flame with `Lamp` true); its walls' tops are thick stone cut fr
 px, church_pieces.SIDE if not given), the side walls with an embrasure for each window on `Windows` that
 has a `Wall` (`left` or `right`) and its `Glass` colours; the panes of every window go into
 `<room>/glass.png`, as big as the map, which the game draws after the light. A `Partition` running
-across is a low stone wall.
+across is a low stone wall. Over the floor's tiles it lays (`<room>/edging.png`, `stone_floor_overlay`)
+the aisle's whole run of slabs over the `church_aisle` tiles, an oak kerb round each patch of boards (the
+pews' platforms) and the steps: `Step` rectangles on `Room`, a riser as tall as the rectangle, or with
+`Platform` true a platform of smooth slabs (the altar's predella) with its riser along its foot.
 
 Painting is deterministic; files are only written when they change (what they replace is kept, as by
 paint_interiors.py). Run it again after changing the room in Tiled, with Tiled closed or the map reloaded
@@ -206,7 +209,7 @@ def build(name: str, write: bool) -> Writer:
     if style == 'plaster_timber':
         return _build_plaster_timber(room, kinds, writer)
     if style == 'stone':
-        return _build_stone(room, writer)
+        return _build_stone(room, kinds, writer)
 
     # The back wall: posts, soot, then what is cut into it and hung on it
     partitions = [obj for obj in room.objects('Room') if (obj.get('type') or obj.get('class')) == 'Partition']
@@ -317,7 +320,7 @@ def _build_plaster_timber(room: Room, kinds: dict, writer: Writer) -> Writer:
     return writer
 
 
-def _build_stone(room: Room, writer: Writer) -> Writer:
+def _build_stone(room: Room, kinds: dict, writer: Writer) -> Writer:
     """A church (church_pieces.py): the limewashed stone wall with its features, thick stone walls cut from
     above with the side windows' embrasures, the glass of every window, low stone partitions and sills."""
     if str(ROOT) not in sys.path:
@@ -365,6 +368,7 @@ def _build_stone(room: Room, writer: Writer) -> Writer:
             x = gap.right
     writer.picture(out / 'wall_tops.png', tops)
     writer.picture(out / 'glass.png', room_glass)
+    writer.picture(out / 'edging.png', stone_floor_overlay(room, kinds))
 
     for obj in room.objects('Room'):
         if (obj.get('type') or obj.get('class')) == 'Partition':
@@ -376,6 +380,50 @@ def _build_stone(room: Room, writer: Writer) -> Writer:
     for obj in room.objects('Exits'):
         writer.picture(out / f"threshold_{obj.get('id')}.png", gp.threshold(_rect(obj).w))
     return writer
+
+
+def _components(kinds: dict, kind: str) -> list:
+    """The bounding rectangles, in tiles, of each patch of the floor laid in `kind` (its tiles touching side by side)."""
+    left = {cell for cell, k in kinds.items() if k == kind}
+    found = []
+    while left:
+        stack = [left.pop()]
+        cells = []
+        while stack:
+            col, row = stack.pop()
+            cells.append((col, row))
+            for nb in ((col + 1, row), (col - 1, row), (col, row + 1), (col, row - 1)):
+                if nb in left:
+                    left.remove(nb)
+                    stack.append(nb)
+        cols = [c for c, _ in cells]
+        rows = [r for _, r in cells]
+        found.append(pygame.Rect(min(cols), min(rows), max(cols) - min(cols) + 1, max(rows) - min(rows) + 1))
+    return sorted(found, key=lambda r: (r.y, r.x))
+
+
+def stone_floor_overlay(room: Room, kinds: dict) -> pygame.Surface:
+    """What a church lays over its floor's tiles, as big as the map (the game draws it as the `edging`): the
+    aisle's whole run of slabs over each patch of `church_aisle`, the oak kerb round each patch of boards (the
+    pews' platforms), and each `Step` rectangle on the `Room` layer: a riser as tall as the rectangle (the
+    step's front face at its bottom edge, the higher floor above it), or with `Platform` true a platform of
+    smooth slabs (the altar's predella) filling it, its riser along its foot."""
+    overlay = pygame.Surface((room.width * T, room.height * T), pygame.SRCALPHA)
+    for r in _components(kinds, 'church_aisle'):
+        overlay.blit(cp.aisle(r.w * T, r.h * T), (r.x * T, r.y * T))
+    for kind in ('boards', 'boards_worn'):
+        for r in _components(kinds, kind):
+            overlay.blit(cp.platform_edge(r.w * T, r.h * T), (r.x * T, r.y * T))
+    for obj in room.objects('Room'):
+        if (obj.get('type') or obj.get('class')) != 'Step':
+            continue
+        r = _rect(obj)
+        if str(_props(obj).get('Platform', '')).lower() == 'true':
+            overlay.blit(cp.predella(r.w, r.h - cp.RISER), r.topleft)
+            overlay.blit(cp.riser(r.w, cp.PREDELLA_STONE), (r.x, r.bottom - cp.RISER))
+        else:
+            overlay.blit(cp.riser(r.w, height=r.h), r.topleft)
+    return overlay
 
 
 def _write_wall_tops(room: Room, writer: Writer, front_doors=()) -> None:

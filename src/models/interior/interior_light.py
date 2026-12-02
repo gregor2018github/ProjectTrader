@@ -1,7 +1,7 @@
 """The light inside a building, by the hour and the weather (docs/interiors.md, 3.4; no pygame).
 
-A room is darker than outside (`indoor_light`): the daylight dimmed by INDOOR_SHARE, never darker than
-NIGHT_LIGHT. Daylight falls in through the windows the sky shows through and the open door as soft cones
+A room is darker than outside (`indoor_light`): the daylight dimmed by INDOOR_SHARE (or the room's own
+`Indoor_share`), never darker than NIGHT_LIGHT. Daylight falls in through the windows the sky shows through and the open door as soft cones
 on the floor, as strong as the day is light (`daylight_share`, 0 at night to 1 at full day) under the
 clouds (`daylight.overcast`): `window_light` and `door_light` are the colour each adds. A hole stuffed with
 straw lets in a little (STRAW_SHARE). At night the windows let in a faint blue (MOON_LIGHT).
@@ -42,10 +42,12 @@ KITCHEN_HOURS = (5, 24)
 FLICKER = 0.12
 
 
-def indoor_light(moment: datetime.datetime) -> Colour:
-    """The light in a room by the hour: the daylight dimmed, a dark blue at night."""
+def indoor_light(moment: datetime.datetime, share: float = INDOOR_SHARE) -> Colour:
+    """The light in a room by the hour: the daylight dimmed (by `share`, a room's own if it has one: the
+    church's stone and small windows keep it darker), a dark blue at night."""
     outside = ambient_light(moment)
-    return tuple(max(night, round(v * INDOOR_SHARE)) for v, night in zip(outside, NIGHT_LIGHT))
+    dark = min(1.0, share / INDOOR_SHARE)          # a darker room is darker by night too
+    return tuple(max(round(night * dark), round(v * share)) for v, night in zip(outside, NIGHT_LIGHT))
 
 
 def daylight_share(moment: datetime.datetime) -> float:

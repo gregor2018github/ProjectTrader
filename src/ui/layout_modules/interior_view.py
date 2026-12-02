@@ -30,9 +30,10 @@ from ...config.colors import BLACK, DARK_BROWN, SANDY_BROWN
 from ...config.constants import TILE_SIZE
 from ...models.daylight import ambient_light, overcast
 from ...models.interior.interior_light import (
-    CANDLE, KITCHEN, candles_lit, door_light, flicker, hearth_light, indoor_light, kitchen_lit, window_light,
+    CANDLE, INDOOR_SHARE, KITCHEN, candles_lit, door_light, flicker, hearth_light, indoor_light, kitchen_lit,
+    window_light,
 )
-from ...models.interior.stained_glass import LAMP, lamp_strength
+from ...models.interior.stained_glass import LAMP, lamp_strength, side_glow
 from .stained_glass_view import add_patches, draw_glass, draw_shafts
 from .drowsy_view import draw_drowsy_view
 from .effect_circles import draw_effect_circles
@@ -217,6 +218,7 @@ class RoomArt:
                 self.fires.append((piece.glow_pos[0] + glow.get_width() / 2, piece.glow_pos[1] + glow.get_height() * 0.7))
             if piece.candle is not None:
                 self.candles.append(piece.candle)
+            self.candles.extend(piece.candles)
             if piece.lamp is not None:
                 self.lamps.append(piece.lamp)
 
@@ -721,7 +723,8 @@ def _apply_light(screen, content, interior, art, to_screen, scale, moment, cloud
                  seconds=0.0, shut=frozenset(), fire_lit=True) -> None:
     """Multiply the room by its light: the indoor light, the daylight's cones, the fire's and candles' glow."""
     light = pygame.Surface(content.size)
-    light.fill(indoor_light(moment))
+    share = interior.indoor_share if interior.indoor_share is not None else INDOOR_SHARE
+    light.fill(indoor_light(moment, share))
     origin = content.topleft
     colours = {'window': window_light(moment, clouds, storm), 'hole': window_light(moment, clouds, storm, False),
                'door': door_light(moment, clouds, storm)}
@@ -741,6 +744,13 @@ def _apply_light(screen, content, interior, art, to_screen, scale, moment, cloud
         cx, cy = to_screen(hearth.rect.centerx, hearth.rect.centery - 6)
         glow = _glow(radius_px, _quantised(tuple(c * strength for c in colour)))
         light.blit(glow, (cx - origin[0] - radius_px, cy - origin[1] - radius_px), special_flags=pygame.BLEND_RGB_ADD)
+    for window in interior.side_windows:           # the daylight beside each side window
+        radius, colour = side_glow(window.side, moment, clouds, storm)
+        x = interior.floor.right - 10 if window.side == "right" else interior.floor.left + 10
+        cx, cy = to_screen(x, window.y)
+        radius_px = round(radius * scale)
+        light.blit(_glow(radius_px, _quantised(colour)), (cx - origin[0] - radius_px, cy - origin[1] - radius_px),
+                   special_flags=pygame.BLEND_RGB_ADD)
     add_patches(light, origin, to_screen, scale, interior.floor.right, interior.side_windows, moment, clouds, storm)
     radius, colour = LAMP
     for x, y in art.lamps:

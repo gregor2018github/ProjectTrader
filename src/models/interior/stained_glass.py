@@ -14,6 +14,9 @@ every frame. How strongly it shows goes by the day's light and the sun getting t
 (`patch_strength`). The glass itself is drawn after the light, as bright as the day (`glass_light`):
 glowing at noon, dull under a storm, dark blue at night.
 
+Besides its patch, every side window lets a soft daylight onto the wall and floor beside it, the north
+ones dimmer (`side_glow`); at night a faint blue from the moon.
+
 Dust drifts in the light's way from the window to its patch and glints (`motes`). The sanctuary lamp
 burns all the time, a small red light that hardly flickers (`LAMP`, `lamp_strength`).
 """
@@ -26,7 +29,7 @@ from dataclasses import dataclass
 from typing import List, Tuple
 
 from ..daylight import overcast, sun_hour
-from .interior_light import daylight_share, flicker
+from .interior_light import daylight_share, flicker, window_light
 
 Colour = Tuple[int, int, int]
 
@@ -50,6 +53,9 @@ LAMP: Tuple[int, Colour] = (100, (84, 16, 12))
 LAMP_FLICKER = 0.25
 #: How many motes drift in each window's shaft of light
 MOTES = 26
+#: The daylight a side window lets onto the walls and floor beside it, whatever the sun: how far it carries
+#: (px of the room) and its share of a back wall's window's light; the north ones are dimmer
+SIDE_GLOW = {"right": (96, 0.5), "left": (72, 0.32)}
 
 
 #: Glass by name, for a window's Tiled `Glass` property (a list of these, comma-separated)
@@ -164,3 +170,9 @@ def motes(seed: str, seconds: float, count: int = MOTES) -> List[Tuple[float, fl
         fade = min(1.0, u * 6, (1 - u) * 6)          # coming out of the window, sinking into the patch
         out.append((u, v, max(0.0, glint * fade)))
     return out
+
+
+def side_glow(side: str, moment: datetime.datetime, clouds: float = 0.0, storm: float = 0.0) -> Tuple[int, Colour]:
+    """The soft daylight a window in the `side` wall lets in round it: its reach and colour (the moon's by night)."""
+    reach, share = SIDE_GLOW.get(side, SIDE_GLOW["left"])
+    return reach, tuple(round(c * share) for c in window_light(moment, clouds, storm))

@@ -15,7 +15,10 @@ all the same, so the Sprite Manager's Interiors area shows what is still to make
 A furniture sprite's footprint is the part of the floor it stands on (`foot`: x, y, w, h in its own
 pixels, the outline included), which blocks the way unless `solid` is false. Something `flat` lies on
 the floor (a hearth ring, a fleece) and casts no shadow. `glow` is a second picture drawn after the
-lighting, as the fire over the hearth; `candle` a spot giving light by night.
+lighting, as the fire over the hearth; `candle` a spot giving light by night (`candles`, several); `lamp` a
+spot burning all the time; `votives` the places of a pricket stand's candles, which the player lights (the
+church); `alts` other pictures of the piece by name, as the altar's frontal in each colour of the church's
+year (written as `<key>_<name>.png`).
 
 `paint_interiors.py` paints everything there is a painter for into assets/interiors/ and writes
 catalog.json there for the game (src/models/interior/interior_map.py reads it).
@@ -24,6 +27,7 @@ catalog.json there for the game (src/models/interior/interior_map.py reads it).
 from dataclasses import dataclass, field
 from typing import Callable, Optional, Tuple
 
+import church_pieces as cp
 import farmhouse_pieces as fp
 import griffin_guest_pieces as gg
 import griffin_pieces as gp
@@ -79,6 +83,17 @@ def _with_candle(painter):
     return paint
 
 
+def _church_altar():
+    surface, candles = cp.altar('green')
+    alts = {name: cp.altar(name)[0] for name in cp.FRONTALS if name != 'green'}
+    return surface, {'candles': candles, 'alts': alts}
+
+
+def _church_pricket():
+    surface, _ = cp.pricket(('empty',) * cp.VOTIVE_PLACES)
+    return surface, {'votives': cp.pricket_places(cp.VOTIVE_PLACES)}
+
+
 def _griffin_hearth():
     body, flames, at = gp.hearth()
     return body, {'glow': (flames, at)}
@@ -93,6 +108,17 @@ FLOORS = (
     PieceDef('boards', 'floor', 'Oak boards', painter=lambda v: gp.floor_tile('boards', v)),
     PieceDef('boards_worn', 'floor', 'Oak boards, worn pale', painter=lambda v: gp.floor_tile('worn', v)),
     PieceDef('boards_sawdust', 'floor', 'Oak boards with sawdust', painter=lambda v: gp.floor_tile('sawdust', v)),
+    # --- the church (church_pieces.py, docs/interior_church.md): all cut from 4 x 3 sheets by place
+    PieceDef('church_flags', 'floor', 'Limestone flags', painter=lambda v: cp.flag_tile(v % 4, v // 4),
+             by_place=cp.FLAG_SHEET),
+    PieceDef('church_tower', 'floor', "Tower flags, under the pigeons",
+             painter=lambda v: cp.flag_tile(v % 4, v // 4, 'tower'), by_place=cp.FLAG_SHEET),
+    PieceDef('church_inlaid', 'floor', 'Inlaid tiles', painter=lambda v: cp.inlaid_tile(v % 4, v // 4, 0.08),
+             by_place=cp.FLAG_SHEET),
+    PieceDef('church_inlaid_worn', 'floor', 'Inlaid tiles, worn', by_place=cp.FLAG_SHEET,
+             painter=lambda v: cp.inlaid_tile(v % 4, v // 4, 0.75)),
+    PieceDef('church_aisle', 'floor', 'Aisle slabs', painter=lambda v: cp.aisle_tile(v % 4, v // 4),
+             by_place=cp.FLAG_SHEET, note='build_room.py lays the whole run over them (edging.png)'),
 )
 
 
@@ -110,7 +136,8 @@ WALLS = (
     PieceDef('wattle_daub', 'wall', 'Wattle and daub, timber frame', painter=fp.wall_face),
     PieceDef('plaster_timber', 'wall', 'Limewashed plaster, half-timbered', painter=_plaster_preview,
              note='the inns: Wall_style plaster_timber'),
-    PieceDef('stone', 'wall', 'Rubble stone', note='a cellar, a church'),
+    PieceDef('stone', 'wall', 'Limewashed stone, ochre lines', painter=lambda width, *_, **__: _Face(cp.back_wall(width)[0]),
+             note='the church: Wall_style stone'),
 )
 
 WALL_DECOS = tuple(PieceDef(key, 'wall_deco', title, painter=fp.paint_wall_deco)
@@ -203,12 +230,51 @@ FURNITURE = (
     PieceDef('griffin_bench_short', 'furniture', 'Bench', painter=_only(lambda: gp.bench(64)), depth=8),
 )
 
+CHURCH = (
+    PieceDef('church_altar', 'furniture', 'High altar', painter=_church_altar, depth=30, use='altar'),
+    PieceDef('church_stall_north', 'furniture', 'Choir stalls', painter=_only(lambda: cp.choir_stall(88, 'right')),
+             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88)),
+    PieceDef('church_stall_south', 'furniture', 'Choir stalls', painter=_only(lambda: cp.choir_stall(88, 'left')),
+             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88)),
+    PieceDef('church_lectern', 'furniture', 'Eagle lectern', painter=_only(cp.lectern), depth=8),
+    PieceDef('church_screen_north', 'furniture', 'Rood screen',
+             painter=_only(lambda: cp.rood_screen(4 * 32, 'right')), depth=6),
+    PieceDef('church_screen_south', 'furniture', 'Rood screen',
+             painter=_only(lambda: cp.rood_screen(4 * 32, 'left')), depth=6),
+    PieceDef('church_pulpit', 'furniture', 'Pulpit', painter=_only(cp.pulpit), depth=12),
+    PieceDef('church_pew', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8)), depth=12),
+    PieceDef('church_pew_initials', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8, 'initials')),
+             depth=12),
+    PieceDef('church_pew_mended', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8, 'mended')),
+             depth=12),
+    PieceDef('church_font', 'furniture', 'Font', painter=_only(cp.font), depth=18),
+    PieceDef('church_st_nicholas', 'furniture', 'St Nicholas', painter=_only(cp.st_nicholas), depth=10),
+    PieceDef('church_pricket', 'furniture', 'Pricket stand', painter=_church_pricket, depth=6, use='votive'),
+    PieceDef('church_alms_chest', 'furniture', 'Alms chest', painter=_only(cp.alms_chest), depth=12, use='alms'),
+    PieceDef('church_dole_table', 'furniture', 'Dole table', painter=_only(cp.dole_table), depth=10, use='dole'),
+    PieceDef('church_pier', 'furniture', 'Pier', painter=_only(cp.pier), depth=14),
+    PieceDef('church_tower_screen', 'furniture', 'Tower screen', painter=_only(lambda: cp.tower_screen(84)), depth=6),
+    PieceDef('church_bell_rope', 'furniture', 'Bell rope', painter=_only(cp.bell_rope), solid=False, depth=4,
+             use='bell'),
+    PieceDef('church_ladder', 'furniture', 'Ladder', painter=_only(cp.ladder), depth=6),
+    PieceDef('church_bier', 'furniture', 'Bier', painter=_only(cp.bier), depth=8),
+    PieceDef('church_ledger_brass', 'furniture', 'Ledger stone', painter=_only(lambda: cp.ledger('brass')),
+             flat=True, solid=False, foot=(0, 0, 30, 58), use='read'),
+    PieceDef('church_ledger_shield', 'furniture', 'Ledger stone', painter=_only(lambda: cp.ledger('shield')),
+             flat=True, solid=False, foot=(0, 0, 30, 58), use='read'),
+    PieceDef('church_ledger_cross', 'furniture', 'Ledger stone', painter=_only(lambda: cp.ledger('cross')),
+             flat=True, solid=False, foot=(0, 0, 30, 58), use='read'),
+)
+
 PARTITIONS = (
     PieceDef('hurdle', 'partition', 'Wattle hurdle', painter=fp.hurdle),
     PieceDef('inner_wall', 'partition', 'Inner wall, cut low', painter=lambda length: gg.inner_wall(6, length),
              note='the inns: a Partition in a plaster_timber room'),
+    PieceDef('low_stone_wall', 'partition', 'Low stone wall', painter=cp.low_wall,
+             note='the church: a Partition in a stone room'),
 )
 
+FURNITURE = FURNITURE + CHURCH
 ALL = FLOORS + WALLS + WALL_DECOS + FURNITURE + PARTITIONS
 KINDS = (('floor', 'Floors'), ('wall', 'Walls'), ('wall_deco', 'On the walls'),
          ('furniture', 'Furniture'), ('partition', 'Partitions'))

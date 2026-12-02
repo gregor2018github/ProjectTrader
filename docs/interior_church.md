@@ -1,7 +1,8 @@
 # The church inside: one nave up to the altar
 
-Status: **C1, the engine, built** (2026-12-02); C2, the nave, is next. The look test (C0,
-`build_tools/Interior_Painter/church_look_test.py`) is still to be judged.
+Status: **C2, the nave, built** (2026-12-02): the church can be walked into from the town. C3, using it,
+is next. The decisions of section 11 were taken as recommended. The look test (C0,
+`build_tools/Interior_Painter/church_look_test.py`) is kept for comparing looks.
 
 The church is `Church` on `Map1.tmx` (Tiled object 194, sprite `House_9.png` at `Scale` 0.5, by the
 lower market). Its front door is the `Doors` point 418, in the middle of the long south side. On the
@@ -379,7 +380,40 @@ constant and player-lit lights, dust, flat pieces, and the stone wall style.
   drawing), `tests/ui/test_stained_glass_room.py` (a small stone chapel built by `build_room.py`, read and
   drawn end to end: the side windows, the glass bright by day and dark at night, the patch, the lamp).
 
-## 11. Decisions for you
+## C2: what was built
+
+- **The room.** `assets/interiors/church/church.tmx`, laid out by
+  `build_tools/Interior_Painter/church_room.py --write` (it replaces the file; then
+  `build_room.py church --write`), as in section 3, with these changes from the plan:
+  - A fourth ledger stone lies in the choir before the lectern: Father Osbert, the priest who built the
+    nave (a new epitaph, `founder`). The other three are as planned.
+  - The tower's base is shut off by an oak screen along its top (`tower_screen`), not a stone wall, and
+    its arch has one round pier at the screen's end rising into the dark (`pier`, fading out as the ladder
+    and the rope do). In the room a stone wall cut low and two square piers looked like boxes.
+- **The floors.** `church_flags`, `church_tower`, `church_inlaid`, `church_inlaid_worn` and
+  `church_aisle` are floor kinds of the catalog, each cut from a sheet of 4 x 3 tiles by its place (the
+  tileset's 12 variants). The inlaid tiles were redesigned: each tile is a panel of four red tiles inlaid
+  with a ring and a motif in yellow slip, framed by a band of small glazed tiles, calmer than the
+  chequer of the look test.
+- **The overlay.** `build_room.py`'s stone style lays over the floor's tiles (`edging.png`,
+  `stone_floor_overlay`): the aisle's whole run of slabs over the `church_aisle` tiles, an oak kerb round
+  each patch of boards, and the steps, `Step` rectangles on the `Room` layer (a riser, or with
+  `Platform` the predella with its riser).
+- **The pieces.** Every piece is in the catalog as `church_*` (`catalog.CHURCH`). The pews were
+  redrawn (honey oak, linenfold panels between stiles, poppyheads), the choir stalls too (clear seats,
+  arm rests, the book desk with books, carved ends), and the font (the water seen in its bowl).
+  The catalog learnt `candles` (several on one piece: the altar's two), `votives` (the pricket's places,
+  for C3) and `alts` (other pictures of a piece by name: the altar in each frontal's colour, for C3).
+- **The light.** The map property `Indoor_share` (0.5) makes the church darker than a house, by night
+  too (`indoor_light`). Each side window lets a soft daylight onto the wall beside it
+  (`stained_glass.side_glow`), the north ones dimmer, the moon's faint blue by night.
+- **The map.** The town's `Church` (object 194) has `Interior` `church`; its door 418 leads in.
+- The home's how-to sheet is now shown only on first going into a home, not the inn or the church.
+- **Tests:** `tests/models/test_church_interior.py` (the layout, the glass and lamp, the ledger stones,
+  the map's link, everything used reachable on foot, room between the pews),
+  `tests/ui/test_church_view.py` (the overlay, the altar candles by night, going in at any hour).
+
+## 11. Decisions (taken as recommended)
 
 1. **The orientation:** altar on the back wall, nave running up from the door (as you asked), although
    the outside has the door in the long side. *Recommended: yes*, as in §1.

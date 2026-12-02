@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="15" height="24" tilewidth="32" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="55">
+ <properties>
+  <property name="Display_name" value="St Nicholas Church" />
+  <property name="Building" value="church" />
+  <property name="Wall_height" value="128" type="int" />
+  <property name="Wall_style" value="stone" />
+  <property name="Floor_kind" value="church_flags" />
+  <property name="Wall_thickness" value="28" type="int" />
+  <property name="Indoor_share" value="0.5" type="float" />
+ </properties>
+ <tileset firstgid="1" source="../floors.tsx" />
+ <tileset firstgid="1001" source="../furniture.tsx" />
+ <layer id="1" name="Floor" width="15" height="24">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,118,119,120,117,118,119,120,117,118,119,120,117,118,0,
+0,110,111,112,109,110,111,112,109,110,111,112,109,110,0,
+0,114,115,116,113,114,127,128,125,114,115,116,113,114,0,
+0,118,119,120,117,118,131,132,129,118,119,120,117,118,0,
+0,110,111,112,109,110,123,124,121,110,111,112,109,110,0,
+0,114,115,116,113,114,127,128,125,114,115,116,113,114,0,
+0,118,119,120,117,118,131,132,129,118,119,120,117,118,0,
+0,86,87,88,85,86,135,136,133,86,87,88,85,86,0,
+0,90,52,55,52,55,139,140,137,51,59,56,58,90,0,
+0,94,49,58,49,54,143,144,141,50,58,57,51,94,0,
+0,86,55,52,51,56,135,136,133,52,60,59,49,86,0,
+0,90,57,50,53,58,139,140,137,58,54,57,59,90,0,
+0,94,55,56,59,60,143,144,141,56,60,59,49,94,0,
+0,86,56,55,60,59,135,136,133,59,55,52,58,86,0,
+0,102,103,104,89,90,139,140,137,90,91,92,89,90,0,
+0,106,107,108,93,94,143,144,141,94,95,96,93,94,0,
+0,98,99,100,85,86,135,136,133,86,87,88,85,86,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="2" name="Room">
+  <object id="1" name="Floor" x="32" y="160" width="416" height="544" />
+  <object id="17" name="Predella" x="160" y="160" type="Step" width="160" height="70">
+   <properties>
+    <property name="Platform" value="true" type="bool" />
+   </properties>
+  </object>
+  <object id="18" name="Sanctuary step" x="32" y="256" type="Step" width="416" height="6" />
+  <object id="19" name="Chancel step" x="32" y="384" type="Step" width="416" height="7" />
+ </objectgroup>
+ <objectgroup id="3" name="Furniture">
+  <object id="20" name="High altar" x="193" y="190" width="94" height="60" gid="1048" />
+  <object id="21" name="Choir stalls" x="66" y="350" width="46" height="126" gid="1049" />
+  <object id="22" name="Choir stalls" x="368" y="350" width="46" height="126" gid="1050" />
+  <object id="23" name="Eagle lectern" x="226" y="314" width="28" height="56" gid="1051" />
+  <object id="24" name="Rood screen" x="64" y="383" width="130" height="52" gid="1052" />
+  <object id="25" name="Rood screen" x="288" y="383" width="130" height="52" gid="1053" />
+  <object id="26" name="Pulpit" x="32" y="412" width="54" height="68" gid="1054" />
+  <object id="27" name="Pew" x="68" y="446" width="122" height="44" gid="1055" />
+  <object id="28" name="Pew" x="292" y="446" width="122" height="44" gid="1055" />
+  <object id="29" name="Pew" x="68" y="478" width="122" height="44" gid="1055" />
+  <object id="30" name="Pew" x="292" y="478" width="122" height="44" gid="1055" />
+  <object id="31" name="Pew" x="68" y="510" width="122" height="44" gid="1056" />
+  <object id="32" name="Pew" x="292" y="510" width="122" height="44" gid="1055" />
+  <object id="33" name="Pew" x="68" y="542" width="122" height="44" gid="1055" />
+  <object id="34" name="Pew" x="292" y="542" width="122" height="44" gid="1055" />
+  <object id="35" name="Pew" x="68" y="574" width="122" height="44" gid="1055" />
+  <object id="36" name="Pew" x="292" y="574" width="122" height="44" gid="1057" />
+  <object id="37" name="Pew" x="68" y="606" width="122" height="44" gid="1055" />
+  <object id="38" name="Pew" x="292" y="606" width="122" height="44" gid="1055" />
+  <object id="39" name="Ledger stone" x="225" y="380" width="30" height="58" gid="1069">
+   <properties>
+    <property name="Epitaph" value="founder" />
+   </properties>
+  </object>
+  <object id="40" name="Ledger stone" x="225" y="450" width="30" height="58" gid="1067">
+   <properties>
+    <property name="Epitaph" value="moneylender" />
+   </properties>
+  </object>
+  <object id="41" name="Ledger stone" x="225" y="542" width="30" height="58" gid="1068">
+   <properties>
+    <property name="Epitaph" value="salter" />
+   </properties>
+  </object>
+  <object id="42" name="Ledger stone" x="225" y="638" width="30" height="58" gid="1069">
+   <properties>
+    <property name="Epitaph" value="glutton" />
+   </properties>
+  </object>
+  <object id="43" name="Tower screen" x="32" y="614" width="86" height="36" gid="1070" />
+  <object id="44" name="Pier" x="111" y="618" width="30" height="122" gid="1063" />
+  <object id="45" name="Bell rope" x="74" y="662" width="12" height="110" gid="1064" />
+  <object id="46" name="Ladder" x="36" y="634" width="18" height="96" gid="1065" />
+  <object id="47" name="Bier" x="36" y="696" width="68" height="18" gid="1066" />
+  <object id="48" name="Alms chest" x="150" y="668" width="32" height="26" gid="1061" />
+  <object id="49" name="Dole table" x="292" y="694" width="48" height="32" gid="1062" />
+  <object id="50" name="Font" x="318" y="666" width="44" height="98" gid="1058" />
+  <object id="51" name="St Nicholas" x="415" y="658" width="32" height="78" gid="1059" />
+  <object id="52" name="Pricket stand" x="372" y="670" width="43" height="46" gid="1060" />
+ </objectgroup>
+ <objectgroup id="4" name="Windows">
+  <object id="12" name="window_right_3" x="448" y="262" width="28" height="20">
+   <properties>
+    <property name="Wall" value="right" />
+    <property name="Glass" value="red, gold, blue, white" />
+   </properties>
+  </object>
+  <object id="13" name="window_right_8" x="448" y="437" width="28" height="22">
+   <properties>
+    <property name="Wall" value="right" />
+    <property name="Glass" value="blue, red, gold, green" />
+   </properties>
+  </object>
+  <object id="14" name="window_right_12" x="448" y="565" width="28" height="22">
+   <properties>
+    <property name="Wall" value="right" />
+    <property name="Glass" value="green, gold, red, white" />
+   </properties>
+  </object>
+  <object id="15" name="window_left_8" x="4" y="441" width="28" height="14">
+   <properties>
+    <property name="Wall" value="left" />
+    <property name="Glass" value="pale, pale_green" />
+   </properties>
+  </object>
+  <object id="16" name="window_left_12" x="4" y="569" width="28" height="14">
+   <properties>
+    <property name="Wall" value="left" />
+    <property name="Glass" value="pale, pale_green" />
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="5" name="Wall_Deco">
+  <object id="2" name="christopher" x="38" y="44">
+   <point />
+  </object>
+  <object id="3" name="consecration" x="156" y="80">
+   <point />
+  </object>
+  <object id="4" name="consecration" x="418" y="58">
+   <point />
+  </object>
+  <object id="5" name="lady" x="124" y="32">
+   <point />
+  </object>
+  <object id="6" name="east_window" x="178" y="36" width="124" height="86" />
+  <object id="7" name="reredos" x="180" y="126" width="120" height="30" />
+  <object id="8" name="sedilia" x="322" y="32">
+   <point />
+  </object>
+  <object id="9" name="piscina" x="400" y="32">
+   <point />
+  </object>
+  <object id="10" name="aumbry" x="426" y="32">
+   <point />
+  </object>
+  <object id="11" name="lamp" x="319" y="83">
+   <properties>
+    <property name="Lamp" value="true" type="bool" />
+   </properties>
+   <point />
+  </object>
+ </objectgroup>
+ <objectgroup id="6" name="Exits">
+  <object id="53" name="Door" x="192" y="704" width="96" height="32">
+   <properties>
+    <property name="Outside_door" value="418" type="int" />
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="7" name="Entry">
+  <object id="54" name="Entry" x="240" y="690">
+   <properties>
+    <property name="Facing" value="back" />
+   </properties>
+   <point />
+  </object>
+ </objectgroup>
+ <objectgroup id="8" name="Stairs" />
+ <objectgroup id="9" name="Figures" />
+</map>

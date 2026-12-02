@@ -114,6 +114,12 @@ EPITAPHS: Tuple[Epitaph, ...] = (
         'at the guild\'s feast of Michaelmas.',
         'Gone, we trust, to a better table.',
     )),
+    Epitaph('founder', 'Father Osbert', 1402, 1471, (
+        'Priest of this parish, who built its nave',
+        'out of the alms of sailors and the fines of drunkards.',
+        'He asked to lie where the choir would tread on him.',
+        'We have obliged him every Sunday since.',
+    )),
 )
 
 BY_KEY: Dict[str, Epitaph] = {e.key: e for e in EPITAPHS}

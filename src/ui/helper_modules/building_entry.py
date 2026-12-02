@@ -92,9 +92,10 @@ def enter_building(game_state: 'GameState', house: Any) -> bool:
     date = getattr(game_state, "date", None)
     if date is not None and not is_open(house, date.hour):
         game_state.show_hint(NIGHT_PORTER)        # an inn after hours: only a guest gets this far
-    # The first time in, how a home is used (how_to_sheet.py); the game waits behind it
-    from .how_to_sheet import HOME, show_once
-    show_once(game_state, HOME)
+    # The first time into a home of their own, how it is used (how_to_sheet.py); the game waits behind it
+    if getattr(house, "buy_price", None) is not None:
+        from .how_to_sheet import HOME, show_once
+        show_once(game_state, HOME)
     return True
 
 

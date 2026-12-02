@@ -187,6 +187,15 @@ def paint_furniture(writer: Writer) -> dict:
             entry['glow'] = {'file': f'furniture/{piece.key}_glow.png', 'at': list(at)}
         if 'candle' in extra:
             entry['candle'] = list(extra['candle'])
+        if 'candles' in extra:
+            entry['candles'] = [list(spot) for spot in extra['candles']]
+        if 'votives' in extra:
+            entry['votives'] = [list(spot) for spot in extra['votives']]
+        if 'alts' in extra:
+            entry['alts'] = {}
+            for name, alt in sorted(extra['alts'].items()):
+                writer.picture(FURNITURE_DIR / f'{piece.key}_{name}.png', alt)
+                entry['alts'][name] = f'furniture/{piece.key}_{name}.png'
         entries[piece.key] = entry
 
     widest = max((s.get_width() for s in pictures.values()), default=T)

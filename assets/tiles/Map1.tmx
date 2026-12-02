@@ -11575,6 +11575,7 @@
   </object>
   <object id="194" name="Church" type="House_Profile" x="5344" y="4704">
    <properties>
+    <property name="Interior" value="church"/>
     <property name="Col_margin_down_pixel" type="int" value="0"/>
     <property name="Col_margin_left_pixel" type="int" value="-20"/>
     <property name="Col_margin_right_pixel" type="int" value="0"/>

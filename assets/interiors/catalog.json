@@ -16,6 +16,46 @@
    "row": 2,
    "title": "Byre: straw and dung"
   },
+  "church_aisle": {
+   "by_place": [
+    4,
+    3
+   ],
+   "row": 11,
+   "title": "Aisle slabs"
+  },
+  "church_flags": {
+   "by_place": [
+    4,
+    3
+   ],
+   "row": 7,
+   "title": "Limestone flags"
+  },
+  "church_inlaid": {
+   "by_place": [
+    4,
+    3
+   ],
+   "row": 9,
+   "title": "Inlaid tiles"
+  },
+  "church_inlaid_worn": {
+   "by_place": [
+    4,
+    3
+   ],
+   "row": 10,
+   "title": "Inlaid tiles, worn"
+  },
+  "church_tower": {
+   "by_place": [
+    4,
+    3
+   ],
+   "row": 8,
+   "title": "Tower flags, under the pigeons"
+  },
   "earth": {
    "row": 0,
    "title": "Beaten earth"
@@ -101,6 +141,442 @@
    "solid": true,
    "title": "Plank chest",
    "use": "chest"
+  },
+  "church_alms_chest": {
+   "file": "furniture/church_alms_chest.png",
+   "flat": false,
+   "foot": [
+    1,
+    13,
+    30,
+    12
+   ],
+   "size": [
+    32,
+    26
+   ],
+   "solid": true,
+   "title": "Alms chest",
+   "use": "alms"
+  },
+  "church_altar": {
+   "alts": {
+    "lent": "furniture/church_altar_lent.png",
+    "purple": "furniture/church_altar_purple.png",
+    "white": "furniture/church_altar_white.png"
+   },
+   "candles": [
+    [
+     11,
+     4
+    ],
+    [
+     84,
+     4
+    ]
+   ],
+   "file": "furniture/church_altar.png",
+   "flat": false,
+   "foot": [
+    1,
+    29,
+    92,
+    30
+   ],
+   "size": [
+    94,
+    60
+   ],
+   "solid": true,
+   "title": "High altar",
+   "use": "altar"
+  },
+  "church_bell_rope": {
+   "file": "furniture/church_bell_rope.png",
+   "flat": false,
+   "foot": [
+    1,
+    105,
+    10,
+    4
+   ],
+   "size": [
+    12,
+    110
+   ],
+   "solid": false,
+   "title": "Bell rope",
+   "use": "bell"
+  },
+  "church_bier": {
+   "file": "furniture/church_bier.png",
+   "flat": false,
+   "foot": [
+    1,
+    9,
+    66,
+    8
+   ],
+   "size": [
+    68,
+    18
+   ],
+   "solid": true,
+   "title": "Bier",
+   "use": ""
+  },
+  "church_dole_table": {
+   "file": "furniture/church_dole_table.png",
+   "flat": false,
+   "foot": [
+    1,
+    21,
+    46,
+    10
+   ],
+   "size": [
+    48,
+    32
+   ],
+   "solid": true,
+   "title": "Dole table",
+   "use": "dole"
+  },
+  "church_font": {
+   "file": "furniture/church_font.png",
+   "flat": false,
+   "foot": [
+    1,
+    79,
+    42,
+    18
+   ],
+   "size": [
+    44,
+    98
+   ],
+   "solid": true,
+   "title": "Font",
+   "use": ""
+  },
+  "church_ladder": {
+   "file": "furniture/church_ladder.png",
+   "flat": false,
+   "foot": [
+    1,
+    89,
+    16,
+    6
+   ],
+   "size": [
+    18,
+    96
+   ],
+   "solid": true,
+   "title": "Ladder",
+   "use": ""
+  },
+  "church_lectern": {
+   "file": "furniture/church_lectern.png",
+   "flat": false,
+   "foot": [
+    1,
+    47,
+    26,
+    8
+   ],
+   "size": [
+    28,
+    56
+   ],
+   "solid": true,
+   "title": "Eagle lectern",
+   "use": ""
+  },
+  "church_ledger_brass": {
+   "file": "furniture/church_ledger_brass.png",
+   "flat": true,
+   "foot": [
+    0,
+    0,
+    30,
+    58
+   ],
+   "size": [
+    30,
+    58
+   ],
+   "solid": false,
+   "title": "Ledger stone",
+   "use": "read"
+  },
+  "church_ledger_cross": {
+   "file": "furniture/church_ledger_cross.png",
+   "flat": true,
+   "foot": [
+    0,
+    0,
+    30,
+    58
+   ],
+   "size": [
+    30,
+    58
+   ],
+   "solid": false,
+   "title": "Ledger stone",
+   "use": "read"
+  },
+  "church_ledger_shield": {
+   "file": "furniture/church_ledger_shield.png",
+   "flat": true,
+   "foot": [
+    0,
+    0,
+    30,
+    58
+   ],
+   "size": [
+    30,
+    58
+   ],
+   "solid": false,
+   "title": "Ledger stone",
+   "use": "read"
+  },
+  "church_pew": {
+   "file": "furniture/church_pew.png",
+   "flat": false,
+   "foot": [
+    1,
+    31,
+    120,
+    12
+   ],
+   "size": [
+    122,
+    44
+   ],
+   "solid": true,
+   "title": "Pew",
+   "use": ""
+  },
+  "church_pew_initials": {
+   "file": "furniture/church_pew_initials.png",
+   "flat": false,
+   "foot": [
+    1,
+    31,
+    120,
+    12
+   ],
+   "size": [
+    122,
+    44
+   ],
+   "solid": true,
+   "title": "Pew",
+   "use": ""
+  },
+  "church_pew_mended": {
+   "file": "furniture/church_pew_mended.png",
+   "flat": false,
+   "foot": [
+    1,
+    31,
+    120,
+    12
+   ],
+   "size": [
+    122,
+    44
+   ],
+   "solid": true,
+   "title": "Pew",
+   "use": ""
+  },
+  "church_pier": {
+   "file": "furniture/church_pier.png",
+   "flat": false,
+   "foot": [
+    1,
+    107,
+    28,
+    14
+   ],
+   "size": [
+    30,
+    122
+   ],
+   "solid": true,
+   "title": "Pier",
+   "use": ""
+  },
+  "church_pricket": {
+   "file": "furniture/church_pricket.png",
+   "flat": false,
+   "foot": [
+    1,
+    39,
+    41,
+    6
+   ],
+   "size": [
+    43,
+    46
+   ],
+   "solid": true,
+   "title": "Pricket stand",
+   "use": "votive",
+   "votives": [
+    [
+     5,
+     16
+    ],
+    [
+     10,
+     16
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     20,
+     16
+    ],
+    [
+     25,
+     16
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     35,
+     16
+    ]
+   ]
+  },
+  "church_pulpit": {
+   "file": "furniture/church_pulpit.png",
+   "flat": false,
+   "foot": [
+    1,
+    55,
+    52,
+    12
+   ],
+   "size": [
+    54,
+    68
+   ],
+   "solid": true,
+   "title": "Pulpit",
+   "use": ""
+  },
+  "church_screen_north": {
+   "file": "furniture/church_screen_north.png",
+   "flat": false,
+   "foot": [
+    1,
+    45,
+    128,
+    6
+   ],
+   "size": [
+    130,
+    52
+   ],
+   "solid": true,
+   "title": "Rood screen",
+   "use": ""
+  },
+  "church_screen_south": {
+   "file": "furniture/church_screen_south.png",
+   "flat": false,
+   "foot": [
+    1,
+    45,
+    128,
+    6
+   ],
+   "size": [
+    130,
+    52
+   ],
+   "solid": true,
+   "title": "Rood screen",
+   "use": ""
+  },
+  "church_st_nicholas": {
+   "file": "furniture/church_st_nicholas.png",
+   "flat": false,
+   "foot": [
+    1,
+    67,
+    30,
+    10
+   ],
+   "size": [
+    32,
+    78
+   ],
+   "solid": true,
+   "title": "St Nicholas",
+   "use": ""
+  },
+  "church_stall_north": {
+   "file": "furniture/church_stall_north.png",
+   "flat": false,
+   "foot": [
+    1,
+    37,
+    44,
+    88
+   ],
+   "size": [
+    46,
+    126
+   ],
+   "solid": true,
+   "title": "Choir stalls",
+   "use": ""
+  },
+  "church_stall_south": {
+   "file": "furniture/church_stall_south.png",
+   "flat": false,
+   "foot": [
+    1,
+    37,
+    44,
+    88
+   ],
+   "size": [
+    46,
+    126
+   ],
+   "solid": true,
+   "title": "Choir stalls",
+   "use": ""
+  },
+  "church_tower_screen": {
+   "file": "furniture/church_tower_screen.png",
+   "flat": false,
+   "foot": [
+    1,
+    29,
+    84,
+    6
+   ],
+   "size": [
+    86,
+    36
+   ],
+   "solid": true,
+   "title": "Tower screen",
+   "use": ""
   },
   "elk_hide": {
    "file": "furniture/elk_hide.png",

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.10.2" name="interior_furniture" tilewidth="456" tileheight="118" tilecount="47" columns="0">
+<tileset version="1.10" tiledversion="1.10.2" name="interior_furniture" tilewidth="456" tileheight="126" tilecount="70" columns="0">
  <grid orientation="orthogonal" width="1" height="1" />
  <tile id="0">
   <image width="50" height="94" source="furniture/bed_straw.png" />
@@ -141,5 +141,74 @@
  </tile>
  <tile id="46">
   <image width="66" height="18" source="furniture/griffin_bench_short.png" />
+ </tile>
+ <tile id="47">
+  <image width="94" height="60" source="furniture/church_altar.png" />
+ </tile>
+ <tile id="48">
+  <image width="46" height="126" source="furniture/church_stall_north.png" />
+ </tile>
+ <tile id="49">
+  <image width="46" height="126" source="furniture/church_stall_south.png" />
+ </tile>
+ <tile id="50">
+  <image width="28" height="56" source="furniture/church_lectern.png" />
+ </tile>
+ <tile id="51">
+  <image width="130" height="52" source="furniture/church_screen_north.png" />
+ </tile>
+ <tile id="52">
+  <image width="130" height="52" source="furniture/church_screen_south.png" />
+ </tile>
+ <tile id="53">
+  <image width="54" height="68" source="furniture/church_pulpit.png" />
+ </tile>
+ <tile id="54">
+  <image width="122" height="44" source="furniture/church_pew.png" />
+ </tile>
+ <tile id="55">
+  <image width="122" height="44" source="furniture/church_pew_initials.png" />
+ </tile>
+ <tile id="56">
+  <image width="122" height="44" source="furniture/church_pew_mended.png" />
+ </tile>
+ <tile id="57">
+  <image width="44" height="98" source="furniture/church_font.png" />
+ </tile>
+ <tile id="58">
+  <image width="32" height="78" source="furniture/church_st_nicholas.png" />
+ </tile>
+ <tile id="59">
+  <image width="43" height="46" source="furniture/church_pricket.png" />
+ </tile>
+ <tile id="60">
+  <image width="32" height="26" source="furniture/church_alms_chest.png" />
+ </tile>
+ <tile id="61">
+  <image width="48" height="32" source="furniture/church_dole_table.png" />
+ </tile>
+ <tile id="62">
+  <image width="30" height="122" source="furniture/church_pier.png" />
+ </tile>
+ <tile id="63">
+  <image width="12" height="110" source="furniture/church_bell_rope.png" />
+ </tile>
+ <tile id="64">
+  <image width="18" height="96" source="furniture/church_ladder.png" />
+ </tile>
+ <tile id="65">
+  <image width="68" height="18" source="furniture/church_bier.png" />
+ </tile>
+ <tile id="66">
+  <image width="30" height="58" source="furniture/church_ledger_brass.png" />
+ </tile>
+ <tile id="67">
+  <image width="30" height="58" source="furniture/church_ledger_shield.png" />
+ </tile>
+ <tile id="68">
+  <image width="30" height="58" source="furniture/church_ledger_cross.png" />
+ </tile>
+ <tile id="69">
+  <image width="86" height="36" source="furniture/church_tower_screen.png" />
  </tile>
 </tileset>

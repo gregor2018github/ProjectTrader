@@ -42,17 +42,19 @@ FLOOR_W, FLOOR_D = 16, 9
 class Room:
     """A floor's TMX, built object by object; x and y in floor tiles go through fx and fy."""
 
-    def __init__(self, name, display, wall_height, style=None, floor_kind=None):
+    def __init__(self, name, display, wall_height, style=None, floor_kind=None, floor_w=FLOOR_W,
+                 floor_d=FLOOR_D, building=GROUND):
         self.name = name
+        self.floor_w, self.floor_d = floor_w, floor_d
         self.wall_tiles = -(-(wall_height + CAP) // T)
         self.top = self.wall_tiles * T
-        self.map_w, self.map_h = FLOOR_W + 2, FLOOR_D + self.wall_tiles + 2
+        self.map_w, self.map_h = floor_w + 2, floor_d + self.wall_tiles + 2
         self.root = ET.Element('map', {'version': TILED_VERSION[0], 'tiledversion': TILED_VERSION[1],
                                        'orientation': 'orthogonal', 'renderorder': 'right-down',
                                        'width': str(self.map_w), 'height': str(self.map_h),
                                        'tilewidth': str(T), 'tileheight': str(T), 'infinite': '0',
                                        'nextlayerid': '10', 'nextobjectid': '1'})
-        props = {'Display_name': display, 'Building': GROUND, 'Wall_height': wall_height}
+        props = {'Display_name': display, 'Building': building, 'Wall_height': wall_height}
         if style:
             props['Wall_style'] = style
         if floor_kind:
@@ -71,7 +73,7 @@ class Room:
                                    'Figures'), 2):
             self.groups[group] = ET.SubElement(self.root, 'objectgroup', {'id': str(i), 'name': group})
         self.next_id = 1
-        self.add('Room', 'Floor', T, self.top, FLOOR_W * T, FLOOR_D * T)
+        self.add('Room', 'Floor', T, self.top, floor_w * T, floor_d * T)
 
     def fx(self, col):
         return T + col * T
@@ -118,8 +120,8 @@ class Room:
         rows = {kind: entry['row'] for kind, entry in _catalog()['floors'].items()}
         variants = _catalog()['variants']
         cells = [[0] * self.map_w for _ in range(self.map_h)]
-        for row in range(FLOOR_D):
-            for col in range(FLOOR_W):
+        for row in range(self.floor_d):
+            for col in range(self.floor_w):
                 cells[self.top // T + row][1 + col] = 1 + rows[kind_at(col, row)] * variants
         self.floor_data.text = '\n' + ',\n'.join(','.join(str(v) for v in line) for line in cells) + '\n'
 

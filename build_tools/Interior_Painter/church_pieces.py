@@ -1,4 +1,5 @@
-"""The church's pieces, painted by code for its look test (docs/interior_church.md, C0).
+"""The church's pieces, painted by code (docs/interior_church.md): for its look test (C0) and for the game,
+through the catalog (catalog.CHURCH, paint_interiors.py) and build_room.py's stone style.
 
 Pixel art at one art pixel to a world pixel (32 a tile), like the Farmhouse's and the Grey Griffin's
 pieces, every draw seeded by a name so painting again gives the same picture. The walls come with a
@@ -12,8 +13,8 @@ with red ochre lines, a painted hanging, the great east window, the reredos, Our
 faded St Christopher, the sedilia, piscina and aumbry, the sanctuary lamp) and the walls cut from above
 (`wall_cut`, thick stone with window embrasures). The furniture: the altar with its frontal in the
 church year's colour, choir stalls, the eagle lectern, the rood screen's painted lower part, the
-pulpit, benches with poppyheads, the font, St Nicholas, the pricket stand, the alms chest, the dole
-table, the tower's piers, low wall, bell rope, ladder and bier.
+pulpit, benches with poppyheads, the font, St Nicholas, the pricket stand and its votive candles, the alms
+chest, the dole table, the tower's pier and oak screen, the low wall, the bell rope, ladder and bier.
 """
 
 import math
@@ -37,11 +38,19 @@ GOLD = (228, 186, 72)
 OAK = (92, 62, 40)
 OAK_LIGHT = (128, 92, 60)
 OAK_DARK = (60, 40, 26)
-CLAY_RED = (150, 66, 42)
+PEW_LIT = (184, 138, 88)          # the pews' and stalls' honey oak, polished by sleeves
+PEW = (146, 104, 64)
+PEW_MID = (118, 82, 50)
+PEW_DARK = (84, 56, 34)
+PEW_SHADOW = (56, 38, 24)
+NEW_OAK = (176, 136, 92)
+#: A poppyhead finial on a bench end, five pixels wide
+POPPYHEAD = ("..#..", ".###.", "#.#.#", "#####", ".###.", "#.#.#", ".###.", "..#..", ".###.")
+CLAY_RED = (164, 76, 48)
 SLIP = (222, 180, 90)
 GLAZE_BLACK = (46, 40, 38)
 GLAZE_GREEN = (54, 76, 52)
-TILE_JOINT = (98, 90, 78)
+TILE_JOINT = (122, 112, 96)
 LINEN = (232, 226, 208)
 FLESH = (232, 200, 166)
 IRON = (52, 50, 50)
@@ -63,7 +72,7 @@ TOP_CAP = 12                    # the east wall's top, seen from above
 SIDE = 28                       # the side walls' thickness from above: stone, nearly a tile
 FRONT = 22                      # the west wall's
 
-FLAG_SHEET_TILES = 4
+FLAG_SHEET = (4, 3)             # the flags repeat every 4 x 3 tiles: the floors tileset's 12 variants
 
 
 # ---------------------------------------------------------------- floors
@@ -72,31 +81,31 @@ _sheet = None
 
 
 def flag_sheet():
-    """The limestone flags as one seamless sheet of 4 x 4 tiles: bigger and paler than the Griffin's,
-    laid by the same wrapping Voronoi pattern (griffin_pieces.flag_sheet)."""
+    """The limestone flags as one seamless sheet of FLAG_SHEET tiles: bigger and paler than the Griffin's,
+    laid by the same wrapping Voronoi pattern (griffin_pieces.flag_sheet), so it meets itself on every side."""
     global _sheet
     if _sheet is not None:
         return _sheet
-    S = FLAG_SHEET_TILES * T
+    SX, SY = FLAG_SHEET[0] * T, FLAG_SHEET[1] * T
     r = rng('church-flag-sheet')
     seeds = []
     tries = 0
-    while tries < 8000 and len(seeds) < 110:
+    while tries < 8000 and len(seeds) < 84:
         tries += 1
-        x, y = r.uniform(0, S), r.uniform(0, S)
+        x, y = r.uniform(0, SX), r.uniform(0, SY)
         w = r.choice((0.0, 2.0, 4.0, 6.0))
         gap = 10 + w * 1.1
-        if all(gp._wrap_d(x, y, sx, sy, S) > gap + sw * 1.2 for sx, sy, sw, _ in seeds):
+        if all(gp._wrap_d2(x, y, sx, sy, SX, SY) > gap + sw * 1.2 for sx, sy, sw, _ in seeds):
             seeds.append((x, y, w, r.uniform(0.92, 1.07)))
-    c = Canvas(S, S)
-    grain = Noise('church-flag-grain', S, 16)
-    for y in range(S):
-        for x in range(S):
+    c = Canvas(SX, SY)
+    grain = Noise('church-flag-grain', 32, 4)      # seamless on 4 x 3 tiles
+    for y in range(SY):
+        for x in range(SX):
             best = second = 1e9
             bi = 0
             for i, (sx, sy, sw, _) in enumerate(seeds):
-                dx = (x + 0.5 - sx + S / 2) % S - S / 2
-                dy = (y + 0.5 - sy + S / 2) % S - S / 2
+                dx = (x + 0.5 - sx + SX / 2) % SX - SX / 2
+                dy = (y + 0.5 - sy + SY / 2) % SY - SY / 2
                 d = 0.8 * max(abs(dx), abs(dy) * 1.1) + 0.2 * math.hypot(dx, dy * 1.1) - sw
                 if d < best:
                     best, second, bi = d, best, i
@@ -107,8 +116,8 @@ def flag_sheet():
             if edge < 0.6:
                 col = shade(FLAG_JOINT, 0.92 + 0.1 * grain.at(x * 3, y * 3))
             else:
-                dx = (x + 0.5 - sx + S / 2) % S - S / 2
-                dy = (y + 0.5 - sy + S / 2) % S - S / 2
+                dx = (x + 0.5 - sx + SX / 2) % SX - SX / 2
+                dy = (y + 0.5 - sy + SY / 2) % SY - SY / 2
                 n = math.hypot(dx, dy) or 1.0
                 k = tone * (0.95 + 0.1 * grain.at(x, y))
                 if edge < 2.2:
@@ -119,14 +128,19 @@ def flag_sheet():
     return _sheet
 
 
+def flag_variant(i, j):
+    """The variant of the flags' tile at (i, j): its place in the sheet, as build_room.py picks it."""
+    return (j % FLAG_SHEET[1]) * FLAG_SHEET[0] + i % FLAG_SHEET[0]
+
+
 def flag_tile(i, j, kind='flags'):
     """A tile of flags cut from the sheet by its place; the tower's are darker, with feathers and
     droppings from the pigeons above."""
     s = flag_sheet()
-    tile = s.subsurface(((i % FLAG_SHEET_TILES) * T, (j % FLAG_SHEET_TILES) * T, T, T)).copy()
+    tile = s.subsurface(((i % FLAG_SHEET[0]) * T, (j % FLAG_SHEET[1]) * T, T, T)).copy()
     if kind == 'tower':
         tile.fill((178, 172, 166), special_flags=pygame.BLEND_RGB_MULT)
-        r = rng('tower-litter', i, j)
+        r = rng('tower-litter', i % FLAG_SHEET[0], j % FLAG_SHEET[1])
         c = Canvas(T, T)
         c.surface = tile
         for _ in range(r.randint(3, 7)):              # droppings: a white smear with a grey heart
@@ -184,6 +198,18 @@ def aisle(width, length):
             x += w
         y += h
     return c.surface
+
+
+def aisle_tile(i, j):
+    """A tile of aisle slabs cut from a 4 x 3 piece of the run by its place: what the floor's tiles show
+    under the whole run build_room.py lays over them (`aisle`)."""
+    global _aisle_sheet
+    if _aisle_sheet is None:
+        _aisle_sheet = aisle(FLAG_SHEET[0] * T, FLAG_SHEET[1] * T)
+    return _aisle_sheet.subsurface(((i % FLAG_SHEET[0]) * T, (j % FLAG_SHEET[1]) * T, T, T)).copy()
+
+
+_aisle_sheet = None
 
 
 def ledger(kind):
@@ -278,36 +304,54 @@ MOTIF_ORDER = ('fleur', 'rose', 'griffin', 'quatre', 'cog')
 
 
 def inlaid_tile(i, j, wear):
-    """A tile of the chancel's floor: four 16 px blocks, each either a red clay tile inlaid with a
-    yellow slip motif (laid over four small tiles, as the medieval ones were) or four small plain
-    tiles glazed black and green, in a chequer. `wear` 0 to 1 rubs the slip and dulls the glaze."""
-    r = rng('inlaid', i, j)
+    """A tile of the chancel's floor, as the medieval pavements were laid: a panel of four red clay tiles
+    inlaid with yellow slip, a ring round a motif across all four (a lion, a fleur-de-lis, a griffin, a
+    rose, the harbour's cog), framed by a band of small plain tiles glazed yellow and dark green. Each
+    tile is a whole panel, so any arrangement of them meets; the motif follows the tile's place in a
+    4 x 3 sheet (`flag_variant`), as build_room.py lays the floor. `wear` 0 to 1 rubs the slip into the
+    clay and dulls the glaze, where the priest walks."""
+    variant = flag_variant(i, j)
+    r = rng('inlaid', variant, round(wear * 4))
+    motif = MOTIFS[MOTIF_ORDER[variant % len(MOTIF_ORDER)]]
+    scuff = Noise('inlaid-scuff', 32, 4)
     c = Canvas(T, T)
-    for by in range(2):
-        for bx in range(2):
-            gx, gy = 2 * i + bx, 2 * j + by
-            ox, oy = bx * 16, by * 16
-            motif = MOTIFS[MOTIF_ORDER[(gx // 2 + gy * 2) % len(MOTIF_ORDER)]] if (gx + gy) % 2 == 0 else None
-            for y in range(16):
-                for x in range(16):
-                    if motif:
-                        col = shade(CLAY_RED, 0.96 + 0.08 * r.random())
-                        mx, my = x - 3, y - 3
-                        if 0 <= mx < 10 and 0 <= my < 10 and motif[my][mx] == '#':
-                            col = mix(SLIP, CLAY_RED, wear * r.uniform(0.3, 0.9))
-                        elif (x in (0, 15) or y in (0, 15)) and (x + y) % 2 == 0:
-                            col = shade(CLAY_RED, 0.9)
-                    else:
-                        sx, sy = x // 8, y // 8
-                        col = GLAZE_BLACK if (sx + sy + gx) % 2 == 0 else GLAZE_GREEN
-                        if x % 8 == 1 or y % 8 == 1:
-                            col = shade(col, 1.25)         # the glaze's sheen on the lit edge
-                    if wear:
-                        col = mix(col, (150, 132, 112), wear * 0.28)
-                    if x % 8 == 0 or y % 8 == 0:
+    for y in range(T):
+        for x in range(T):
+            if x == 0 or y == 0:
+                col = TILE_JOINT
+            else:
+                edge = min(x - 1, y - 1, T - 1 - x, T - 1 - y)
+                if edge < 3:                                   # the band of small plain glazed tiles
+                    along = x if (y - 1 < 3 or T - 1 - y < 3) else y
+                    if edge == 2 and 3 < along < T - 3:
                         col = TILE_JOINT
-                    c.put(ox + x, oy + y, speckle(col, r, 0.03 + 0.1 * wear, 0.02))
+                    elif (along // 4) % 2:
+                        col = shade(GLAZE_GREEN, 1.15 if edge == 0 else 1.0)
+                    else:
+                        col = shade(SLIP, 0.9 if edge else 0.98)
+                    if (x in (1, 2, 3) or x in (T - 3, T - 2, T - 1)) and (y in (1, 2, 3) or y in (T - 3, T - 2, T - 1)):
+                        col = GLAZE_BLACK                      # the corner squares
+                else:
+                    col = shade(CLAY_RED, 0.96 + 0.08 * r.random())
+                    d = math.hypot(x + 0.5 - 16, y + 0.5 - 16)
+                    mx, my = x - 11, y - 11
+                    slip = (8.1 <= d <= 9.6) or (0 <= mx < 10 and 0 <= my < 10 and motif[my][mx] == '#')
+                    for cx, cy in ((3.5, 3.5), (28.5, 3.5), (3.5, 28.5), (28.5, 28.5)):
+                        if 4.2 <= math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= 5.4:
+                            slip = True                        # quarter rings at the corners
+                    if slip:
+                        rub = wear * (0.4 + 0.6 * scuff.at(x * 2, y * 2))
+                        col = mix(shade(SLIP, 0.98 + 0.06 * r.random()), CLAY_RED, rub)
+                    if x == 16 or y == 16:
+                        col = shade(col, 0.8)                  # the fine joints between the four
+            if wear:
+                col = mix(col, (156, 136, 114), wear * (0.12 + 0.18 * scuff.at(x, y)))
+            c.put(x, y, speckle(col, r, 0.03 + 0.08 * wear, 0.02))
     return c.surface
+
+
+RISER = 6                       # a step's front face, px
+PREDELLA_STONE = (198, 190, 170)
 
 
 def predella(w, h):
@@ -321,7 +365,7 @@ def predella(w, h):
                 col = FLAG_JOINT
             else:
                 sheen = 1 + 0.08 * math.exp(-((x % (w // 3) - w / 6) / 10) ** 2) * (1 - y / h)
-                col = speckle(shade((198, 190, 170), sheen), r, 0.03, 0.02)
+                col = speckle(shade(PREDELLA_STONE, sheen), r, 0.03, 0.02)
             c.put(x, y, col)
     return c.surface
 
@@ -924,55 +968,80 @@ def altar(frontal='green'):
 
 
 def choir_stall(length, facing='right'):
-    """A run of choir stalls along the north-south axis, seen as the view sees it: the high back's top
-    along the wall side, the seats with their arm rests, the desk with a book open on it, and the carved
-    ends with poppyheads to the south. `facing` 'right' for the stalls on the left."""
+    """A run of choir stalls along the north-south axis, seen as the view sees it: the high back's top along
+    the wall side with its cresting, the seats with arm rests between them, the kneeling space, the book desk
+    with books open on it, and the carved end boards to the south with poppyheads. `facing` 'right' for
+    the stalls on the left (north) side."""
     r = rng('stall', length)
-    lift = 36
-    W = 40
+    lift = STALL_LIFT
+    W = STALL_W
     c = Canvas(W, length + lift)
+    back, seat, desk = (0, 6), (6, 21), (25, W)
+    zb, zs, zd = lift, 15, 24                                   # how high each stands
 
-    def top(x0, x1, z, colour, grain=True):
-        for y in range(0, length):
+    def top(span, z, colour, lit_left=True):
+        x0, x1 = span
+        for yf in range(length):
             for x in range(x0, x1):
-                k = 1.12 if x == x0 else (0.85 if x == x1 - 1 else 1.0)
-                if grain:
-                    k *= 0.95 + 0.1 * ((x * 7 + y // 5) % 3) / 2
-                c.put(x, y + lift - z, speckle(shade(colour, k), r, 0.03, 0.02))
+                k = 1.14 if (x == x0 and lit_left) else (0.8 if x == x1 - 1 else 1.0)
+                k *= 0.96 + 0.06 * ((x * 5 + yf // 6) % 3) / 2
+                c.put(x, lift + yf - z, speckle(shade(colour, k), r, 0.03, 0.02))
 
-    def end(x0, x1, z, colour, poppy=False):
-        for y in range(length + lift - z, length + lift):
+    def end_face(span, z, poppy_at=None):
+        x0, x1 = span
+        for z_ in range(z):
             for x in range(x0, x1):
-                k = 0.9 if x > x0 else 1.05
-                if (x - x0) in (2, x1 - x0 - 3) and y > length + lift - z + 3:
-                    k *= 0.8                                   # the end's moulded edge
-                c.put(x, y, shade(colour, k))
-        if poppy:
-            px = (x0 + x1) // 2
-            yb = length + lift - z
-            for (dx, dy) in ((0, -1), (-1, -1), (1, -1), (0, -2), (-2, -3), (2, -3), (0, -3), (-1, -4),
-                             (1, -4), (0, -5), (-2, -2), (2, -2)):
-                c.put(px + dx, yb + dy, shade(OAK_LIGHT, 1.1 if dx <= 0 else 0.8))
+                y = lift + length - 1 - z_
+                edge = x in (x0, x1 - 1) or z_ in (0, z - 1)
+                k = 1.08 if x == x0 else (0.8 if x == x1 - 1 else 0.95)
+                col = shade(PEW_MID, k)
+                if z_ == z - 1:
+                    col = PEW_LIT                                  # its top edge catching the light
+                elif z_ == z - 2:
+                    col = PEW_DARK
+                elif not edge and (x - x0) in (2, x1 - x0 - 3) and 3 < z_ < z - 3:
+                    col = PEW_DARK                                 # the end's moulded margin
+                elif not edge and 3 < z_ < z - 3 and (x - x0) in range(3, x1 - x0 - 3) and (z_ - 4) % 7 == 0:
+                    col = shade(PEW_MID, 0.85)                     # its carved tracery, roughly
+                c.put(x, y, col)
+        if poppy_at is not None:
+            base = lift + length - 1 - z
+            for j, row in enumerate(POPPYHEAD):
+                for i, ch in enumerate(row):
+                    if ch == '#':
+                        c.put(poppy_at - 2 + i, base - len(POPPYHEAD) + 1 + j,
+                              PEW_LIT if i < 2 else (PEW if i == 2 else PEW_MID))
+                    elif 0 < i < 4 and j < len(POPPYHEAD) - 1:
+                        c.put(poppy_at - 2 + i, base - len(POPPYHEAD) + 1 + j, PEW_SHADOW)
 
-    top(0, 4, 34, OAK_DARK)                                    # the back
-    top(4, 20, 14, OAK_LIGHT)                                  # the seats
-    for k in range(1, length // 22 + 1):                       # the arm rests between them
-        ay = k * 22
-        if ay >= length - 4:
-            break
-        for y in range(ay + lift - 20, ay + lift - 13):
-            for x in range(4, 20):
-                c.put(x, y, shade(OAK, 1.15 if y == ay + lift - 20 else 0.8))
-    top(24, 38, 24, OAK)                                       # the desk
-    by = r.randint(8, max(9, length - 30))
-    for y in range(by, by + 10):                               # a book open on it
-        for x in range(26, 36):
-            col = (236, 228, 202) if x != 31 else (180, 170, 150)
-            if y in (by, by + 9):
-                col = (130, 36, 32)
-            c.put(x, y + lift - 24, col)
-    end(0, 22, 34, OAK, poppy=True)
-    end(24, 38, 24, OAK, poppy=True)
+    top(back, zb, PEW_DARK)                                        # the back's top
+    for yf in range(0, length, 4):                                 # its cresting
+        c.put(1 + (yf // 4) % 2 * 2, lift + yf - zb, PEW_LIT)
+    top(seat, zs, PEW_LIT)                                         # the seats
+    n = max(1, round(length / 22))
+    for k in range(1, n):                                          # the arm rests between them
+        ay = round(k * length / n)
+        for yf in range(ay - 2, ay + 1):
+            for x in range(seat[0], seat[1]):
+                c.put(x, lift + yf - zs - 6, PEW_LIT if yf == ay - 2 else PEW_MID)
+        for z_ in range(zs, zs + 6):
+            for x in range(seat[0], seat[1]):
+                c.put(x, lift + ay - z_, shade(PEW_MID, 0.9))
+    top(desk, zd, PEW)                                             # the book desk
+    for i in range(2):                                             # books lying open on it
+        by = 10 + i * (length // 2) + r.randint(-2, 4)
+        for yf in range(by, by + 12):
+            for x in range(desk[0] + 3, desk[1] - 3):
+                mid = (desk[0] + desk[1]) // 2
+                col = (238, 230, 204) if x != mid else (184, 172, 150)
+                if yf in (by, by + 11) or x in (desk[0] + 3, desk[1] - 4):
+                    col = (128, 34, 30)
+                elif (yf - by) % 2 == 0 and x not in (mid - 1, mid, mid + 1) and r.random() < 0.6:
+                    col = (150, 140, 126)                          # lines of text and chant
+                c.put(x, lift + yf - zd, col)
+    end_face(back, zb)
+    end_face(seat, zs + 9, poppy_at=seat[0] + 9)
+    end_face(desk, zd, poppy_at=(desk[0] + desk[1]) // 2)
     s = outlined(c.surface)
     return pygame.transform.flip(s, True, False) if facing == 'left' else s
 
@@ -1111,93 +1180,144 @@ def pulpit():
 
 
 def pew(length, variant='plain'):
-    """A bench, seen from behind as the view sees it (they face the altar): the back's top rail and its
-    panelled rear, the ends standing a little higher with poppyheads. `variant` 'initials' has letters
-    cut in its back, 'mended' a newer board."""
+    """A bench, seen from behind as the view sees it (they face the altar): the seat's back edge over the
+    capping rail, the back's rear panelled in linenfold between stiles, a bottom rail, and an end board at
+    each end seen edge on, its poppyhead finial standing over the back. `variant` 'initials' has letters
+    and a merchant's mark scratched into a panel, 'mended' a panel of newer, paler oak."""
     r = rng('pew', length, variant)
-    H = 34
+    H = 42
     c = Canvas(length, H)
-    for y in range(8, H):
-        for x in range(length):
-            yy = y - 8
-            if yy < 3:
-                col = shade(OAK_LIGHT, 1.18 if yy == 0 else 1.0)
-            elif yy < 20:
-                col = shade(OAK, 0.92 + 0.08 * ((x // 3 + yy // 4) % 2) * 0.5)
-                if (x - 4) % 22 in (0, 1):
-                    col = shade(OAK, 0.78 if (x - 4) % 22 else 1.05)              # the muntins
-                elif yy in (3, 19):
-                    col = shade(OAK, 0.8)
-                if variant == 'mended' and length // 2 < x < length // 2 + 20:
-                    col = shade((150, 112, 74), 0.95)
-            elif yy < 22:
-                col = shade(OAK_DARK, 0.7)
-            else:
-                col = None                                       # under the seat: the floor
-            if col:
-                c.put(x, y, speckle(col, r, 0.03, 0.02))
-    for x0 in (0, length - 4):                                   # the ends and their poppyheads
-        for y in range(6, H):
-            for x in range(x0, x0 + 4):
-                c.put(x, y, shade(OAK_LIGHT if x == x0 else OAK, 1.05 if y > 8 else 1.15))
-        px = x0 + 2
-        for (dx, dy) in ((0, 5), (-1, 4), (1, 4), (0, 3), (-2, 2), (2, 2), (0, 2), (-1, 1), (1, 1),
-                         (0, 0), (-2, 3), (2, 3)):
-            c.put(px + dx, dy, shade(OAK_LIGHT, 1.12 if dx <= 0 else 0.82))
+    rail, panel_top, panel_bottom = 13, 17, H - 6
+    stiles = [5 + i * ((length - 10) // 5) for i in range(6)]
+    stiles[-1] = length - 8
+    for x in range(5, length - 5):
+        c.put(x, 11, shade(PEW_MID, 0.9))                          # the seat behind, its edge over the rail
+        c.put(x, 12, shade(PEW_MID, 0.75))
+        c.put(x, rail, PEW_LIT)                                    # the capping rail
+        c.put(x, rail + 1, speckle(PEW, r, 0.05, 0.03))
+        c.put(x, rail + 2, PEW_MID)
+        c.put(x, rail + 3, PEW_DARK)
+        for y in range(panel_top, panel_bottom):
+            c.put(x, y, PEW_MID)
+        c.put(x, panel_bottom, PEW_LIT)                            # the bottom rail
+        c.put(x, panel_bottom + 1, speckle(PEW, r, 0.05, 0.03))
+        c.put(x, panel_bottom + 2, PEW_MID)
+        c.put(x, panel_bottom + 3, PEW_DARK)
+        c.put(x, H - 2, PEW_SHADOW)
+    mended = 2 if variant == 'mended' else -1
+    for i, (a, b) in enumerate(zip(stiles, stiles[1:])):
+        for y in range(panel_top, panel_bottom):                   # the stile at a's side
+            for k, col in enumerate((PEW_LIT, PEW, PEW_MID)):
+                c.put(a + k, y, col)
+        x0, x1 = a + 3, b                                          # the sunk panel between
+        new = i == mended
+        for y in range(panel_top, panel_bottom):
+            for x in range(x0, x1):
+                if y == panel_top or x == x0:
+                    col = PEW_DARK                                 # its sunk edges in shade
+                elif y == panel_bottom - 1 or x == x1 - 1:
+                    col = PEW_LIT if not new else shade(NEW_OAK, 1.15)
+                elif new:
+                    col = speckle(shade(NEW_OAK, 1.0 - 0.06 * ((x + y) % 5 == 0)), r, 0.04, 0.02)
+                else:
+                    fold = (x - x0 - 1) % 4                        # the linenfold: rounded folds, curled ends
+                    col = (PEW_LIT, PEW, PEW_MID, PEW_DARK)[fold]
+                    if y in (panel_top + 1, panel_bottom - 2) and fold in (0, 3):
+                        col = PEW
+                    col = speckle(col, r, 0.03, 0.02)
+                c.put(x, y, col)
+        if new:
+            for (nx, ny) in ((x0 + 2, panel_top + 2), (x1 - 3, panel_top + 2), (x0 + 2, panel_bottom - 3),
+                             (x1 - 3, panel_bottom - 3)):
+                c.put(nx, ny, IRON)                                # its nails
+    for y in range(panel_top, panel_bottom):                       # the last stile
+        for k, col in enumerate((PEW_LIT, PEW, PEW_MID)):
+            c.put(stiles[-1] + k, y, col)
     if variant == 'initials':
-        letters = ("#.#...#", "#.#...#", "#.#.#.#", "#.##.##", "#.#...#")
-        for j, row in enumerate(letters):
+        x0 = stiles[1] + 6
+        marks = ("#..#.#.#", "#..#.#.#", "#..#.#.#", "#..##.##", "#..#...#")
+        for j, row in enumerate(marks):
             for i, ch in enumerate(row):
                 if ch == '#':
-                    c.put(length // 3 + i, 13 + j, shade(OAK_LIGHT, 1.25))
+                    c.put(x0 + i, panel_top + 4 + j, (196, 160, 116))
+        for i in range(5):                                         # and a merchant's mark: a cross on a hook
+            c.put(x0 + 12, panel_top + 3 + i, (196, 160, 116))
+        c.put(x0 + 11, panel_top + 4, (196, 160, 116))
+        c.put(x0 + 13, panel_top + 4, (196, 160, 116))
+        c.put(x0 + 13, panel_top + 8, (196, 160, 116))
+    for x0 in (0, length - 5):                                     # the ends, edge on, and their poppyheads
+        for y in range(9, H - 1):
+            for k, col in enumerate((PEW_LIT, PEW, PEW, PEW_MID, PEW_DARK)):
+                c.put(x0 + k, y, col)
+        c.put(x0 + 1, H - 1, PEW_SHADOW)
+        c.put(x0 + 2, H - 1, PEW_SHADOW)
+        for j, row in enumerate(POPPYHEAD):
+            for i, ch in enumerate(row):
+                if ch == '#':
+                    c.put(x0 + i, j, PEW_LIT if i < 2 else (PEW if i == 2 else PEW_MID))
     return outlined(c.surface)
 
 
 def font():
-    """The octagonal stone font on two steps, quatrefoils cut on its bowl, and its pointed oak cover
-    lifted a little on the chain that runs up out of sight."""
-    c = Canvas(40, 92)
-    cx = 20
-    for y in range(84, 92):
-        for x in range(0, 40):
-            c.put(x, y, shade(ASHLAR, 1.15 if y == 84 else 0.85))
-    for y in range(77, 84):
-        for x in range(5, 35):
-            c.put(x, y, shade(ASHLAR, 1.15 if y == 77 else 0.88))
-    for y in range(64, 77):
+    """The octagonal stone font on two steps: quatrefoils cut on its bowl, the water seen in it from above,
+    and its pointed oak cover with crockets lifted over it on the chain that runs up out of sight."""
+    r = rng('font')
+    W = 42
+    c = Canvas(W, 96)
+    cx = W // 2
+    for y in range(88, 96):                                      # the lower step
+        for x in range(0, W):
+            c.put(x, y, speckle(shade(ASHLAR, 1.15 if y == 88 else (0.7 if y == 95 else 0.86)), r, 0.05, 0.03))
+    for y in range(81, 88):                                      # the upper step
+        for x in range(5, W - 5):
+            c.put(x, y, speckle(shade(ASHLAR, 1.15 if y == 81 else (0.72 if y == 87 else 0.9)), r, 0.05, 0.03))
+    for y in range(68, 81):                                      # the stem
         for x in range(cx - 5, cx + 6):
-            c.put(x, y, shade(ASHLAR, 1.12 if x < cx - 3 else (0.78 if x > cx + 3 else 0.95)))
-    for y in range(44, 64):                                      # the bowl's three facets
-        half = 15 - max(0, y - 58)
+            c.put(x, y, shade(ASHLAR, 1.12 if x < cx - 3 else (0.72 if x > cx + 3 else 0.95)))
+    for y in range(52, 68):                                      # the bowl's three facets seen
+        half = 16 - max(0, y - 63)
         for x in range(cx - half, cx + half + 1):
             dx = x - cx
-            k = 1.1 if dx < -5 else (0.78 if dx > 5 else 0.98)
+            k = 1.1 if dx < -6 else (0.74 if dx > 6 else 0.97)
             col = shade(ASHLAR, k)
-            if abs(dx) in (5, 6):
-                col = shade(ASHLAR, 0.75)
-            fx = 0 if abs(dx) <= 5 else (-10 if dx < 0 else 10)
-            d = math.hypot(dx - fx, y - 53)
-            if 3 < d < 4.4 and abs(dx - fx) < 5:
-                col = shade(col, 0.72)                            # the quatrefoils
+            if abs(dx) in (6, 7):
+                col = shade(ASHLAR, 0.78)
+            fx = 0 if abs(dx) <= 6 else (-11 if dx < 0 else 11)
+            d = math.hypot(dx - fx, y - 59)
+            if 2.6 < d < 4.0 and abs(dx - fx) < 5:
+                col = shade(col, 0.7)                             # the quatrefoils
+            c.put(x, y, speckle(col, r, 0.04, 0.02))
+    for y in range(42, 53):                                      # the bowl from above: its rim, the water in it
+        for x in range(cx - 16, cx + 17):
+            ex, ey = (x + 0.5 - cx) / 16.5, (y + 0.5 - 47.5) / 5.6
+            corner = abs(ex) + abs(ey) * 0.55
+            if corner > 1.18 or abs(ex) > 1 or abs(ey) > 1:
+                continue
+            inner = abs((x + 0.5 - cx) / 12.5) + abs((y + 0.5 - 47.5) / 3.4) * 0.5
+            if inner < 1.0:
+                col = mix((48, 60, 70), (96, 112, 120), max(0.0, 0.6 - (y - 44) * 0.12))
+                if (x - cx, y) in ((-5, 46), (-4, 46), (-3, 45)):
+                    col = (186, 200, 204)                         # a glint on the water
+            else:
+                col = shade(ASHLAR, 1.18 if y < 47.5 else 0.96)
             c.put(x, y, col)
-    for y in range(40, 45):
-        for x in range(cx - 15, cx + 16):
-            c.put(x, y, shade(ASHLAR, 1.2 if y == 40 else 0.9))
-    for y in range(20, 38):                                       # the cover, lifted off the rim
-        half = round(13 * (y - 16) / 22)
+    for y in range(16, 37):                                      # the cover, lifted over the rim
+        half = round(14 * (y - 13) / 23)
         for x in range(cx - half, cx + half + 1):
-            k = 1.1 if x < cx - 2 else (0.75 if x > cx + 3 else 0.95)
-            col = shade(OAK, k)
-            if (y % 5 == 0) and abs(x - cx) == half:
-                col = OAK_LIGHT                                   # crockets
+            k = 1.12 if x < cx - 2 else (0.74 if x > cx + 3 else 0.95)
+            col = shade(OAK_LIGHT, k)
+            if y >= 34:
+                col = shade(OAK, k * 0.9)                         # its rim
+            elif (y % 5 == 0) and abs(x - cx) >= half - 1:
+                col = GOLD                                        # gilt crockets
             c.put(x, y, col)
-    for y in range(14, 20):
+    for y in range(10, 16):
         c.put(cx, y, GOLD)
-    c.put(cx - 1, 15, GOLD)
-    c.put(cx + 1, 15, GOLD)
-    for y in range(0, 14):                                        # the chain, lost in the dark above
+    c.put(cx - 1, 12, GOLD)
+    c.put(cx + 1, 12, GOLD)
+    for y in range(0, 10):                                       # the chain, lost in the dark above
         if y % 2:
-            c.put(cx, y, (80, 76, 70))
+            c.put(cx, y, (90, 86, 80), min(255, 60 + y * 20))
     return outlined(c.surface)
 
 
@@ -1241,6 +1361,31 @@ def st_nicholas():
         if y < 46:
             c.put(cx + 8, y, (236, 232, 216))
     return outlined(c.surface)
+
+
+VOTIVE_PLACES = 7              # candles on the pricket stand
+STALL_LIFT = 36                # how far a choir stall's back rises over its footprint, px
+STALL_W = 44                   # a choir stall's width across, px (before its outline)
+
+
+def pricket_places(n=VOTIVE_PLACES):
+    """Where each candle of the pricket stand stands, in its picture's pixels (outline included): the
+    spike's top; a candle `h` tall rises over it in its two columns, its flame at (x + 1, y - h)."""
+    return [(4 + i * 5 + 1, 16) for i in range(n)]
+
+
+def votive_candle(height, lit):
+    """A votive candle `height` px tall, as stood on a pricket's spike: wax, a drip, and while it burns
+    its wick dark at the top. Drawn by the game over the stand (models/interior/votives.py)."""
+    s = pygame.Surface((2, height + 1), pygame.SRCALPHA)
+    for y in range(height):
+        s.set_at((0, y), (236, 230, 208))
+        s.set_at((1, y), (204, 196, 176))
+    s.set_at((0, height), (230, 224, 204))                   # dripped wax on the tray
+    s.set_at((1, height - 1), (226, 220, 200))
+    if lit:
+        s.set_at((1, 0), (70, 60, 50))
+    return s
 
 
 def pricket(states):
@@ -1330,24 +1475,63 @@ def dole_table():
     return outlined(c.surface)
 
 
-def pier(height=46):
-    """A square pier of the tower arch: its cut top seen from above, its face in courses, chamfered
-    corners and a moulded base."""
+def pier(height=120):
+    """A round pier of the tower arch: a moulded base on its plinth and the shaft rising into the dark
+    above (fading out, as the ladder and the bell rope do), turned to the light on its left."""
     r = rng('pier', height)
-    W = 26
+    W, shaft = 28, 20
     c = Canvas(W, height)
+    cx = W / 2
     for y in range(height):
+        a = min(255, round(255 * (y / 60) ** 1.3)) if y < 60 else 255
+        if y >= height - 5:
+            half, k_top = W / 2, (1.15 if y == height - 5 else 0.9)       # the square plinth
+        elif y >= height - 10:
+            half, k_top = shaft / 2 + 2 + (y - (height - 10)) * 0.4, 1.0    # the base's roll moulding
+        else:
+            half, k_top = shaft / 2, None
         for x in range(W):
-            if y < 14:
-                col = shade(RUBBLE, 0.8) if 3 <= x < W - 3 and 3 <= y < 11 else shade(ASHLAR, 0.92)
-            else:
-                k = 1.0 if x < 3 else (0.62 if x >= W - 3 else 0.8)
-                col = shade(ASHLAR, k)
-                if (y - 14) % 12 == 0:
-                    col = FLAG_JOINT
-                if y >= height - 6:
-                    col = shade(ASHLAR, 1.15 if y == height - 6 else 0.85)
-            c.put(x, y, speckle(col, r, 0.05, 0.03))
+            dx = (x + 0.5 - cx) / half
+            if abs(dx) > 1:
+                continue
+            k = 0.62 + 0.5 * math.cos((dx + 0.45) * math.pi / 2.3)             # lit from the left
+            if k_top:
+                k *= k_top
+            col = shade(ASHLAR, k)
+            if y < height - 10 and (y - 2) % 16 == 0:
+                col = shade(col, 0.82)                                       # its drums' joints
+            c.put(x, y, speckle(col, r, 0.05, 0.03), a)
+    return outlined(c.surface)
+
+
+def tower_screen(length):
+    """The tower's screen of oak, shutting the ringers' corner off from the nave: a boarded dado, a
+    rail, and an open arcade of slender shafts under a moulded top rail, seen from the south."""
+    r = rng('tower-screen', length)
+    H = 34
+    c = Canvas(length, H)
+    for x in range(length):
+        c.put(x, 0, PEW_LIT)
+        c.put(x, 1, PEW)
+        c.put(x, 2, PEW_DARK)
+        for y in range(16, 19):
+            c.put(x, y, (PEW_LIT, PEW, PEW_DARK)[y - 16])
+        for y in range(19, H):
+            col = (PEW, PEW_MID, PEW_MID, PEW_DARK)[x % 4] if y < H - 2 else PEW_SHADOW
+            c.put(x, y, speckle(col, r, 0.04, 0.02))
+    for x in range(0, length, 9):                                  # the arcade's shafts
+        for y in range(3, 16):
+            c.put(x, y, PEW_LIT)
+            c.put(x + 1, y, PEW_MID)
+        for i in range(1, 4):                                       # their little arches
+            if x + 1 + i < length:
+                c.put(x + 1 + i, 3 + (i - 1) // 2 + 1, PEW)
+            if x + 8 - i >= 0:
+                c.put(x + 8 - i, 3 + (i - 1) // 2 + 1, PEW)
+    for y in range(0, H):                                          # the posts at its ends
+        for x0 in (0, length - 4):
+            for k, col in enumerate((PEW_LIT, PEW, PEW_MID, PEW_DARK)):
+                c.put(x0 + k, y, col)
     return outlined(c.surface)
 
 
