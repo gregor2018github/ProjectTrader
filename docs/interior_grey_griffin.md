@@ -1,7 +1,7 @@
 # The Grey Griffin Inn inside: the taproom and the guest rooms
 
-Status: **G0 (look test), G1 (the engine) and G2 (the taproom painted) built** (2026-12-02); the
-taproom's murmur waits for a recording. G3, the guest floor painted, next. It builds on the interiors engine and pipeline of `docs/interiors.md` (the Farmhouse). This doc
+Status: **G0 (look test), G1 (the engine), G2 (the taproom painted) and G3 (the guest floor painted)
+built** (2026-12-02); the taproom's murmur waits for a recording. It builds on the interiors engine and pipeline of `docs/interiors.md` (the Farmhouse). This doc
 only covers what the inn adds.
 
 The inn is `House_3` on `Map1.tmx` (Tiled object 56, sprite `House_2.png`, `Tavern` = `middle`, the
@@ -300,3 +300,32 @@ it settled:
   beside the stone and not on it, the slate, the sconces and the innkeeper out of the player's reach)
   and `tests/ui/test_inn_floors.py` (the counter, innkeeper and slate's menus, the taproom drawn from
   its pictures with its seven candles and the innkeeper).
+
+## 12. G3: what was built
+
+- **The pieces** are `build_tools/Interior_Painter/griffin_guest_pieces.py`, in the catalog as
+  `griffin_stair_head`, `griffin_guest_bed` (the player's, `use` `bed`), `griffin_warm_bed`, `griffin_cot`,
+  `griffin_shared_bed` (two sleepers under a patched blanket), `griffin_curtained_bed` (a tester bed,
+  `CURTAIN_HEIGHT` tall), `griffin_pallet`, `griffin_iron_chest`, `griffin_bale`, `griffin_linen_chest`,
+  `griffin_washstand`, `griffin_candle_stool` (its candle), `griffin_chamber_pot`, `griffin_chair`,
+  `griffin_rug`, `griffin_runner` (rush matting down the corridor), `griffin_pail`, `griffin_boots`,
+  `griffin_bench_short`, and the partition `inner_wall`. The back wall gained `flue` (the chimney stack
+  from the fireplace below, between Room I and the player's room, warming both) and `pegs` (a peg rail
+  with a cloak and a hat).
+- **The layout** changed from §3 where the plan did not fit: Room III is narrow (two tiles) so a lobby
+  before the private door fits between it and the stair's head, the door to the private stair is in
+  that lobby's back wall (iron-studded, a stone step before it), the corridor's east end round the stair
+  head is open with a bench and a pail, and the landing keeps a bench and the linen chest clear of the
+  way to the balcony door. No cradle, prie-dieu or curtain yet.
+- **`build_room.py`** paints a `plaster_timber` room's `Partition`s as inner walls cut low
+  (`inner_wall`: an across one shows its cut top and its plaster face over an oak sill with posts, a down
+  one its cut top and its end post), and each `Door`'s pictures: in an inner wall a plank door shut, and
+  open swung into the room about its east jamb (`door_leaf`); in the back wall a studded door on the
+  wall's face with its step (`studded_door`); in the front wall a sill with daylight under the leaf, the
+  leaf itself seen from above in the wall's top (`balcony_door_top`, painted into `wall_tops.png`).
+- **The balcony door** is a `Door` with the `private` lock and its own words ("The balcony door is
+  bolted. Another day."); stepping out onto it is for later.
+- **Tests:** `tests/models/test_inn_floors.py` (every piece, wall and door painted, one bed the player's
+  and no chest of theirs, the private and balcony doors always shut, each other room shut to the player,
+  every door reached from the corridor) and `tests/ui/test_inn_floors.py` (the guest floor drawn from its
+  pictures with its three candles).

@@ -9,13 +9,12 @@ the first floor), laid out by the design, and the stair between the two floors o
 layer. The taproom is furnished with the painted pieces (griffin_pieces.py, in the furniture collection:
 run paint_interiors.py --write first), each placed where the look test (griffin_look_test.py) has it, its
 floor's kinds laid as the look test lays them, the back wall's features on `Wall_Deco` and the innkeeper on
-`Figures`; then run build_room.py grey_griffin --write for its pictures. The guest rooms are still plain
-rectangles with their heights (drawn as boxes until G3 paints them), the inner walls cut low as
-`Partition`s with `Door`s in their gaps. The top floor is not built: the first floor has only
+`Figures`; then run build_room.py grey_griffin --write for its pictures. The guest rooms are furnished
+likewise (griffin_guest_pieces.py), the inner walls cut low as `Partition`s with `Door`s in their gaps;
+then run build_room.py grey_griffin_rooms --write. The top floor is not built: the first floor has only
 its locked door (decision 2 of the doc: the private rooms above are not built).
 
-Running it again writes the same files. It replaces them whole, so lay a room out here, not in Tiled,
-until G2 turns the rectangles into painted pieces.
+Running it again writes the same files. It replaces them whole, so lay the floors out here, not in Tiled.
 """
 
 import argparse
@@ -219,63 +218,93 @@ def _furniture_ids():
 
 
 def guest_rooms() -> Room:
-    r = Room(ROOMS, 'The Grey Griffin: Guest Rooms', 80)
-    fx, fy = r.fx, r.fy
-    wall_top = r.top - 80
-    gap = 40
-    # the stair's head: the hole with its railing, the top step at its east end
-    r.piece('Stairwell', fx(12), fy(0), 80, 28, 18)
-    r.add('Stairs', 'Down', fx(14) + 16, fy(0), 48, 30, To=GROUND, Arrive='From_above', Way='down')
-    r.add('Entry', 'From_below', fx(15), fy(1) + 24, Facing='front')
-    # the way up to the top floor: a locked door in the back wall
-    r.door('Door to the stair up', fx(11) - 4, fy(0), gap, 8, 'private')
-    # the three rooms at the back (cols 0-3, 4-7, 8-10), their doors onto the corridor (rows 4-5)
-    y = fy(4) - 6
-    x = fx(0)
-    for door_col, name, lock in ((1, 'Room I', 'occupied'), (5, 'Your Room', 'booked_room'),
-                                 (9, 'Room III', 'occupied')):
-        r.wall(x, y, fx(door_col) - x, 6)
-        r.door(name, fx(door_col), y, gap, 6, lock)
-        x = fx(door_col) + gap
-    r.wall(x, y, fx(11) - x, 6)
-    for col in (4, 8, 11):
-        r.wall(fx(col) - 3, fy(0), 6, fy(4) - 6 - fy(0))
-    # the two rooms at the front (cols 0-5 and 10-15) and the landing between them
-    y = fy(6)
-    r.wall(fx(0), y, fx(2) - fx(0), 6)
-    r.door('Room IV', fx(2), y, gap, 6, 'occupied', says='The common room. Snoring comes through the door.')
-    r.wall(fx(2) + gap, y, fx(6) - fx(2) - gap, 6)
-    r.wall(fx(10), y, fx(12) - fx(10), 6)
-    r.door('Room V', fx(12), y, gap, 6, 'occupied')
-    r.wall(fx(12) + gap, y, fx(16) - fx(12) - gap, 6)
-    for col in (6, 10):
-        r.wall(fx(col) - 3, y + 6, 6, fy(FLOOR_D) - y - 6)
-    # Room I, the warm one with the chimney breast: a bed, a chest and a merchant's bale
-    r.piece('Bed', fx(0) + 6, fy(0) + 8, 44, 64, 16)
-    r.piece('Chest', fx(2) + 8, fy(0) + 2, 40, 12, 20)
-    r.piece("Merchant's bale", fx(2) + 20, fy(2) + 8, 28, 14, 18)
-    # the player's room
-    r.piece('Your bed', fx(4) + 8, fy(0) + 8, 44, 64, 16, use='bed')
-    r.piece('Chest', fx(4) + 10, fy(2) + 16, 40, 12, 18)
-    r.piece('Washstand', fx(6) + 20, fy(0) + 2, 28, 12, 26)
-    r.piece('Stool', fx(6) + 24, fy(1) + 24, 12, 6, 12)
-    # Room III, narrow: a cot
-    r.piece('Cot', fx(8) + 8, fy(0) + 8, 36, 60, 12)
-    # Room IV, the common room: a shared bed and straw pallets
-    r.piece('Shared bed', fx(0) + 8, fy(6) + 14, 84, 60, 16)
-    r.piece('Straw pallet', fx(3) + 16, fy(7) + 6, 40, 30, 0, flat=True, solid=False)
-    r.piece('Straw pallet', fx(4) + 24, fy(6) + 14, 30, 40, 0, flat=True, solid=False)
-    # Room V, the best: a curtained bed, a table and a chair, a rug
-    r.piece('Rug', fx(11), fy(7), 60, 40, 0, flat=True, solid=False)
-    r.piece('Curtained bed', fx(13) + 10, fy(6) + 14, 56, 64, 40)
-    r.piece('Table', fx(10) + 20, fy(7) + 4, 40, 12, 20)
-    r.piece('Chair', fx(11) + 28, fy(7) + 20, 14, 8, 18)
-    # the landing, under the balcony door
-    r.piece('Linen chest', fx(8) + 20, fy(6) + 12, 40, 12, 20)
-    r.piece('Bench', fx(6) + 20, fy(8) + 12, 70, 8, 8)
-    # a window in each room at the back
-    for col in (1, 5, 9):
-        r.add('Windows', 'window_leaded', fx(col) + 3, wall_top + 10, 26, 30)
+    """The first floor (docs/interior_grey_griffin.md, 3): three rooms at the back and two at the front
+    off a corridor, the stair's head and the landing; the inner walls cut low with their doors. Every x
+    and y here is in the floor's own pixels (its top-left 0, 0): 512 x 288, the corridor y 128 to 192."""
+    import griffin_pieces as gp
+    wall_h = 80
+    r = Room(ROOMS, 'The Grey Griffin: Guest Rooms', wall_h, style='plaster_timber', floor_kind='boards')
+    left, top = T, r.top
+    wall_top = top - wall_h
+    catalog = _catalog()['furniture']
+
+    def at(key, x, y):
+        """The piece `key` with its footprint's top-left at (x, y) of the floor."""
+        fx_, fy_, _, _ = catalog[key]['foot']
+        r.tile(key, left + x - fx_, top + y - fy_)
+
+    def wall(x0, y0, x1, y1):
+        r.wall(left + x0, top + y0, x1 - x0, y1 - y0)
+
+    def door(name, x0, y0, w, h, lock, says=''):
+        r.door(name, left + x0, top + y0, w, h, lock, says)
+
+    r.lay_floor(lambda col, row: 'boards_worn' if row in (4, 5) else 'boards')
+    # the back wall: posts at the inner walls, the chimney stack rising between the first two rooms, a
+    # window in each back room, a peg rail over the player's bed, a sconce by the private door
+    for x in (4, 256, 320, 384, 508):
+        r.add('Wall_Deco', 'post', left + x, wall_top + 40)
+    r.add('Wall_Deco', 'flue', left + 104, wall_top)
+    r.add('Wall_Deco', 'pegs', left + 158, wall_top + 18)
+    r.add('Wall_Deco', 'sconce', left + 329, wall_top + 30, Candle=True)
+    for x in (66, 214, 275):
+        r.add('Windows', 'window_leaded', left + x, wall_top + 10, 26, 30)
+    # the rooms at the back, their doors onto the corridor: Room I (x 0-125), yours (131-253), Room III
+    # (259-317); then the lobby before the private door (323-384) and the stair's head, open to the corridor
+    y0, y1 = 122, 128
+    wall(0, y0, 32, y1)
+    door('Room I', 32, y0, 40, 6, 'occupied')
+    wall(72, y0, 160, y1)
+    door('Your Room', 160, y0, 40, 6, 'booked_room')
+    wall(200, y0, 268, y1)
+    door('Room III', 268, y0, 40, 6, 'occupied')
+    wall(308, y0, 323, y1)
+    for x in (125, 253, 317):
+        wall(x, 0, x + 6, y0)
+    door('Door to the stair up', 336, 0, 36, 8, 'private')
+    at('griffin_stair_head', 384, 0)
+    r.add('Stairs', 'Down', left + 464, top, 48, 30, To=GROUND, Arrive='From_above', Way='down')
+    r.add('Entry', 'From_below', left + 480, top + 56, Facing='front')
+    # the rooms at the front: Room IV, the common room (x 0-189), the landing (195-317) and Room V (323-512)
+    y0, y1 = 192, 198
+    wall(0, y0, 64, y1)
+    door('Room IV', 64, y0, 40, 6, 'occupied', says='The common room. Snoring comes through the door.')
+    wall(104, y0, 195, y1)
+    wall(317, y0, 384, y1)
+    door('Room V', 384, y0, 40, 6, 'occupied')
+    wall(424, y0, 512, y1)
+    for x in (189, 317):
+        wall(x, y1, x + 6, 288)
+    door('Balcony door', 224, 282, 64, 6, 'private', says='The balcony door is bolted. Another day.')
+    # the corridor: a rush runner, a bench by the stair's head and a pail
+    at('griffin_runner', 28, 150)
+    at('griffin_bench_short', 398, 100)
+    at('griffin_pail', 474, 108)
+    # Room I, the warm one by the chimney: a bed, a travelling chest, a merchant's bale
+    at('griffin_warm_bed', 4, 2)
+    at('griffin_iron_chest', 62, 2)
+    at('griffin_bale', 72, 66)
+    # the player's room: the bed, a stool with a candle, the washstand, a chest at the bed's foot, a pot
+    at('griffin_guest_bed', 138, 2)
+    at('griffin_candle_stool', 196, 36)
+    at('griffin_washstand', 216, 2)
+    at('griffin_iron_chest', 142, 92)
+    at('griffin_chamber_pot', 194, 70)
+    # Room III, narrow: a cot and boots
+    at('griffin_cot', 271, 2)
+    at('griffin_boots', 284, 92)
+    # Room IV, the common room: the shared bed and two straw pallets
+    at('griffin_shared_bed', 98, 200)
+    at('griffin_pallet', 8, 206)
+    at('griffin_pallet', 12, 252)
+    # Room V, the best: the curtained bed, a table and a chair, a woven rug
+    at('griffin_rug', 368, 236)
+    at('griffin_curtained_bed', 444, 202)
+    at('griffin_small_table', 332, 214)
+    at('griffin_chair', 380, 214)
+    # the landing, before the balcony door: a linen chest and a bench
+    at('griffin_bench_short', 252, 202)
+    at('griffin_linen_chest', 198, 252)
     return r
 
 

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="18" height="14" tilewidth="32" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="44">
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="18" height="14" tilewidth="32" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="58">
  <properties>
   <property name="Display_name" value="The Grey Griffin: Guest Rooms" />
   <property name="Building" value="grey_griffin" />
   <property name="Wall_height" value="80" type="int" />
+  <property name="Wall_style" value="plaster_timber" />
+  <property name="Floor_kind" value="boards" />
  </properties>
  <tileset firstgid="1" source="../floors.tsx" />
  <tileset firstgid="1001" source="../furniture.tsx" />
@@ -12,226 +14,186 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,52,59,58,53,56,51,58,57,56,58,59,56,57,50,59,52,0,
+0,53,50,55,52,49,50,51,56,53,59,50,53,60,55,54,49,0,
+0,51,60,57,50,59,52,49,54,55,57,52,59,58,53,60,59,0,
+0,53,54,51,60,53,50,55,52,53,51,58,53,56,59,58,53,0,
+0,71,72,65,62,63,64,69,62,71,61,64,63,66,69,64,67,0,
+0,68,71,70,65,72,67,62,65,68,66,67,72,65,62,67,64,0,
+0,58,49,60,59,58,57,52,59,58,60,57,50,59,60,57,54,0,
+0,54,52,51,52,51,57,54,60,55,57,54,60,59,60,51,53,0,
+0,52,50,57,58,53,55,56,54,57,59,56,50,53,54,49,51,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
  <objectgroup id="2" name="Room">
   <object id="1" name="Floor" x="32" y="96" width="512" height="288" />
-  <object id="5" name="Door to the stair up" x="380" y="96" type="Door" width="40" height="8">
-   <properties>
-    <property name="Lock" value="private" />
-   </properties>
-  </object>
-  <object id="6" name="Wall" x="32" y="218" type="Partition" width="32" height="6">
+  <object id="13" name="Wall" x="32" y="218" type="Partition" width="32" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="7" name="Room I" x="64" y="218" type="Door" width="40" height="6">
+  <object id="14" name="Room I" x="64" y="218" type="Door" width="40" height="6">
    <properties>
     <property name="Lock" value="occupied" />
    </properties>
   </object>
-  <object id="8" name="Wall" x="104" y="218" type="Partition" width="88" height="6">
+  <object id="15" name="Wall" x="104" y="218" type="Partition" width="88" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="9" name="Your Room" x="192" y="218" type="Door" width="40" height="6">
+  <object id="16" name="Your Room" x="192" y="218" type="Door" width="40" height="6">
    <properties>
     <property name="Lock" value="booked_room" />
    </properties>
   </object>
-  <object id="10" name="Wall" x="232" y="218" type="Partition" width="88" height="6">
+  <object id="17" name="Wall" x="232" y="218" type="Partition" width="68" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="11" name="Room III" x="320" y="218" type="Door" width="40" height="6">
+  <object id="18" name="Room III" x="300" y="218" type="Door" width="40" height="6">
    <properties>
     <property name="Lock" value="occupied" />
    </properties>
   </object>
-  <object id="12" name="Wall" x="360" y="218" type="Partition" width="24" height="6">
+  <object id="19" name="Wall" x="340" y="218" type="Partition" width="15" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="13" name="Wall" x="157" y="96" type="Partition" width="6" height="122">
+  <object id="20" name="Wall" x="157" y="96" type="Partition" width="6" height="122">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="14" name="Wall" x="285" y="96" type="Partition" width="6" height="122">
+  <object id="21" name="Wall" x="285" y="96" type="Partition" width="6" height="122">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="15" name="Wall" x="381" y="96" type="Partition" width="6" height="122">
+  <object id="22" name="Wall" x="349" y="96" type="Partition" width="6" height="122">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="16" name="Wall" x="32" y="288" type="Partition" width="64" height="6">
+  <object id="23" name="Door to the stair up" x="368" y="96" type="Door" width="36" height="8">
+   <properties>
+    <property name="Lock" value="private" />
+   </properties>
+  </object>
+  <object id="27" name="Wall" x="32" y="288" type="Partition" width="64" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="17" name="Room IV" x="96" y="288" type="Door" width="40" height="6">
+  <object id="28" name="Room IV" x="96" y="288" type="Door" width="40" height="6">
    <properties>
     <property name="Lock" value="occupied" />
     <property name="Says" value="The common room. Snoring comes through the door." />
    </properties>
   </object>
-  <object id="18" name="Wall" x="136" y="288" type="Partition" width="88" height="6">
+  <object id="29" name="Wall" x="136" y="288" type="Partition" width="91" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="19" name="Wall" x="352" y="288" type="Partition" width="64" height="6">
+  <object id="30" name="Wall" x="349" y="288" type="Partition" width="67" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="20" name="Room V" x="416" y="288" type="Door" width="40" height="6">
+  <object id="31" name="Room V" x="416" y="288" type="Door" width="40" height="6">
    <properties>
     <property name="Lock" value="occupied" />
    </properties>
   </object>
-  <object id="21" name="Wall" x="456" y="288" type="Partition" width="88" height="6">
+  <object id="32" name="Wall" x="456" y="288" type="Partition" width="88" height="6">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="22" name="Wall" x="221" y="294" type="Partition" width="6" height="90">
+  <object id="33" name="Wall" x="221" y="294" type="Partition" width="6" height="90">
    <properties>
     <property name="Height" value="12" type="int" />
    </properties>
   </object>
-  <object id="23" name="Wall" x="349" y="294" type="Partition" width="6" height="90">
+  <object id="34" name="Wall" x="349" y="294" type="Partition" width="6" height="90">
    <properties>
     <property name="Height" value="12" type="int" />
+   </properties>
+  </object>
+  <object id="35" name="Balcony door" x="256" y="378" type="Door" width="64" height="6">
+   <properties>
+    <property name="Lock" value="private" />
+    <property name="Says" value="The balcony door is bolted. Another day." />
    </properties>
   </object>
  </objectgroup>
  <objectgroup id="3" name="Furniture">
-  <object id="2" name="Stairwell" x="416" y="96" width="80" height="28">
-   <properties>
-    <property name="Height" value="18" type="int" />
-   </properties>
-  </object>
-  <object id="24" name="Bed" x="38" y="104" width="44" height="64">
-   <properties>
-    <property name="Height" value="16" type="int" />
-   </properties>
-  </object>
-  <object id="25" name="Chest" x="104" y="98" width="40" height="12">
-   <properties>
-    <property name="Height" value="20" type="int" />
-   </properties>
-  </object>
-  <object id="26" name="Merchant's bale" x="116" y="168" width="28" height="14">
-   <properties>
-    <property name="Height" value="18" type="int" />
-   </properties>
-  </object>
-  <object id="27" name="Your bed" x="168" y="104" width="44" height="64">
-   <properties>
-    <property name="Height" value="16" type="int" />
-    <property name="Use" value="bed" />
-   </properties>
-  </object>
-  <object id="28" name="Chest" x="170" y="176" width="40" height="12">
-   <properties>
-    <property name="Height" value="18" type="int" />
-   </properties>
-  </object>
-  <object id="29" name="Washstand" x="244" y="98" width="28" height="12">
-   <properties>
-    <property name="Height" value="26" type="int" />
-   </properties>
-  </object>
-  <object id="30" name="Stool" x="248" y="152" width="12" height="6">
-   <properties>
-    <property name="Height" value="12" type="int" />
-   </properties>
-  </object>
-  <object id="31" name="Cot" x="296" y="104" width="36" height="60">
-   <properties>
-    <property name="Height" value="12" type="int" />
-   </properties>
-  </object>
-  <object id="32" name="Shared bed" x="40" y="302" width="84" height="60">
-   <properties>
-    <property name="Height" value="16" type="int" />
-   </properties>
-  </object>
-  <object id="33" name="Straw pallet" x="144" y="326" width="40" height="30">
-   <properties>
-    <property name="Height" value="0" type="int" />
-    <property name="Flat" value="true" type="bool" />
-    <property name="Solid" value="false" type="bool" />
-   </properties>
-  </object>
-  <object id="34" name="Straw pallet" x="184" y="302" width="30" height="40">
-   <properties>
-    <property name="Height" value="0" type="int" />
-    <property name="Flat" value="true" type="bool" />
-    <property name="Solid" value="false" type="bool" />
-   </properties>
-  </object>
-  <object id="35" name="Rug" x="384" y="320" width="60" height="40">
-   <properties>
-    <property name="Height" value="0" type="int" />
-    <property name="Flat" value="true" type="bool" />
-    <property name="Solid" value="false" type="bool" />
-   </properties>
-  </object>
-  <object id="36" name="Curtained bed" x="458" y="302" width="56" height="64">
-   <properties>
-    <property name="Height" value="40" type="int" />
-   </properties>
-  </object>
-  <object id="37" name="Table" x="372" y="324" width="40" height="12">
-   <properties>
-    <property name="Height" value="20" type="int" />
-   </properties>
-  </object>
-  <object id="38" name="Chair" x="412" y="340" width="14" height="8">
-   <properties>
-    <property name="Height" value="18" type="int" />
-   </properties>
-  </object>
-  <object id="39" name="Linen chest" x="308" y="300" width="40" height="12">
-   <properties>
-    <property name="Height" value="20" type="int" />
-   </properties>
-  </object>
-  <object id="40" name="Bench" x="244" y="364" width="70" height="8">
-   <properties>
-    <property name="Height" value="8" type="int" />
-   </properties>
-  </object>
+  <object id="24" name="Stair" x="415" y="125" width="82" height="48" gid="1029" />
+  <object id="36" name="Rush runner" x="59" y="265" width="456" height="20" gid="1044" />
+  <object id="37" name="Bench" x="429" y="205" width="66" height="18" gid="1047" />
+  <object id="38" name="Pail" x="505" y="211" width="18" height="20" gid="1045" />
+  <object id="39" name="Bed" x="35" y="177" width="52" height="94" gid="1031" />
+  <object id="40" name="Travelling chest" x="93" y="111" width="42" height="32" gid="1036" />
+  <object id="41" name="Merchant's bale" x="103" y="175" width="32" height="26" gid="1037" />
+  <object id="42" name="Your bed" x="169" y="177" width="52" height="94" gid="1030" />
+  <object id="43" name="Stool" x="227" y="139" width="18" height="29" gid="1040" />
+  <object id="44" name="Washstand" x="247" y="109" width="32" height="36" gid="1039" />
+  <object id="45" name="Travelling chest" x="173" y="201" width="42" height="32" gid="1036" />
+  <object id="46" name="Chamber pot" x="225" y="173" width="14" height="12" gid="1041" />
+  <object id="47" name="Cot" x="302" y="163" width="36" height="76" gid="1032" />
+  <object id="48" name="Boots" x="315" y="199" width="18" height="14" gid="1046" />
+  <object id="49" name="Shared bed" x="129" y="363" width="88" height="80" gid="1033" />
+  <object id="50" name="Straw pallet" x="39" y="327" width="40" height="26" gid="1035" />
+  <object id="51" name="Straw pallet" x="43" y="373" width="40" height="26" gid="1035" />
+  <object id="52" name="Woven rug" x="399" y="371" width="66" height="40" gid="1043" />
+  <object id="53" name="Curtained bed" x="475" y="371" width="62" height="114" gid="1034" />
+  <object id="54" name="Table for two" x="363" y="323" width="42" height="44" gid="1024" />
+  <object id="55" name="Chair" x="411" y="319" width="20" height="32" gid="1042" />
+  <object id="56" name="Bench" x="283" y="307" width="66" height="18" gid="1047" />
+  <object id="57" name="Linen chest" x="229" y="361" width="44" height="32" gid="1038" />
  </objectgroup>
  <objectgroup id="4" name="Windows">
-  <object id="41" name="window_leaded" x="67" y="26" width="26" height="30" />
-  <object id="42" name="window_leaded" x="195" y="26" width="26" height="30" />
-  <object id="43" name="window_leaded" x="323" y="26" width="26" height="30" />
+  <object id="10" name="window_leaded" x="98" y="26" width="26" height="30" />
+  <object id="11" name="window_leaded" x="246" y="26" width="26" height="30" />
+  <object id="12" name="window_leaded" x="307" y="26" width="26" height="30" />
  </objectgroup>
- <objectgroup id="5" name="Wall_Deco" />
+ <objectgroup id="5" name="Wall_Deco">
+  <object id="2" name="post" x="36" y="56">
+   <point />
+  </object>
+  <object id="3" name="post" x="288" y="56">
+   <point />
+  </object>
+  <object id="4" name="post" x="352" y="56">
+   <point />
+  </object>
+  <object id="5" name="post" x="416" y="56">
+   <point />
+  </object>
+  <object id="6" name="post" x="540" y="56">
+   <point />
+  </object>
+  <object id="7" name="flue" x="136" y="16">
+   <point />
+  </object>
+  <object id="8" name="pegs" x="190" y="34">
+   <point />
+  </object>
+  <object id="9" name="sconce" x="361" y="46">
+   <properties>
+    <property name="Candle" value="true" type="bool" />
+   </properties>
+   <point />
+  </object>
+ </objectgroup>
  <objectgroup id="6" name="Exits" />
  <objectgroup id="7" name="Entry">
-  <object id="4" name="From_below" x="512" y="152">
+  <object id="26" name="From_below" x="512" y="152">
    <properties>
     <property name="Facing" value="front" />
    </properties>
@@ -239,7 +201,7 @@
   </object>
  </objectgroup>
  <objectgroup id="8" name="Stairs">
-  <object id="3" name="Down" x="496" y="96" width="48" height="30">
+  <object id="25" name="Down" x="496" y="96" width="48" height="30">
    <properties>
     <property name="To" value="grey_griffin" />
     <property name="Arrive" value="From_above" />

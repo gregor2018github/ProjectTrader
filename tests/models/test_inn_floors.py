@@ -21,6 +21,9 @@ from src.models.interior.locks import BOOKED_ROOM, NONE, OCCUPIED, PRIVATE, SAYS
 TAPROOM, ROOMS = "grey_griffin", "grey_griffin_rooms"
 INN_DOOR = 425                   # the Grey Griffin's door point on Map1.tmx's Doors layer
 STEP = 4
+#: The guest floor's rooms let to others, in the floor's own pixels (griffin_rooms.guest_rooms)
+OTHER_ROOMS = {"Room I": pygame.Rect(0, 0, 125, 122), "Room III": pygame.Rect(259, 0, 58, 122),
+               "Room IV": pygame.Rect(0, 198, 189, 90), "Room V": pygame.Rect(323, 198, 189, 90)}
 
 
 @pytest.fixture(scope="module")
@@ -132,14 +135,10 @@ def test_the_guest_rooms_open_only_to_the_room_booked(rooms):
     assert any(rooms.stair_at(spot) for spot in spots), "the stair down is reached"
     spots = reachable(rooms, start, shut=all_shut - {yours.id})
     assert any(inside.collidepoint(spot) for spot in spots), "booked: the player walks in"
-    for name, door in doors.items():
-        if name == "Your Room":
-            continue
-        room = pygame.Rect(door.rect.left - 32, door.rect.top - 3 * 32, 3 * 32, 3 * 32) \
-            if door.rect.top < fy(rooms, 5) else pygame.Rect(door.rect.left - 32, door.rect.bottom, 3 * 32, 2 * 32)
-        if door.lock == PRIVATE:
-            continue
-        assert not any(room.collidepoint(spot) for spot in spots), f"{name} is someone else's"
+    for name, room in OTHER_ROOMS.items():
+        assert doors[name].lock == OCCUPIED
+        inside = room.move(rooms.floor.left, rooms.floor.top)
+        assert not any(inside.collidepoint(spot) for spot in spots), f"{name} is someone else's"
 
 
 def test_a_stair_is_taken_only_when_walked_into_its_way():
@@ -221,3 +220,37 @@ def test_the_slate_the_sconces_and_the_innkeeper(taproom):
     spots = reachable(taproom, taproom.entry)
     assert not any(abs(x - keeper.feet[0]) < 16 and abs(y - keeper.feet[1]) < 16 for x, y in spots), \
         "the player does not get to where the innkeeper stands"
+
+
+# --- G3: the guest floor painted (griffin_guest_pieces.py, written by paint_interiors.py, griffin_rooms.py and
+# build_room.py)
+
+def test_every_piece_wall_and_door_on_the_guest_floor_has_its_pictures(rooms):
+    assert all(piece.image for piece in rooms.pieces), [p.name for p in rooms.pieces if not p.image]
+    assert sum(piece.kind == "partition" for piece in rooms.pieces) >= 12, "the inner walls cut low"
+    assert all(door.shut_image and door.open_image for door in rooms.doors)
+    assert rooms.back_wall and rooms.wall_tops
+
+
+def test_the_player_has_one_bed_and_the_others_none(rooms):
+    beds = [piece for piece in rooms.pieces if piece.use == "bed"]
+    assert len(beds) == 1 and beds[0].name == "Your bed"
+    assert not any(piece.use == "chest" for piece in rooms.pieces), "no chest of the player's at an inn"
+
+
+def test_the_private_door_and_the_balcony_are_always_shut(rooms):
+    walls = {door.name: door for door in rooms.doors if door.lock == PRIVATE}
+    assert set(walls) == {"Door to the stair up", "Balcony door"}
+    assert walls["Door to the stair up"].rect.top == rooms.floor.top, "in the back wall"
+    assert walls["Balcony door"].rect.bottom == rooms.floor.bottom, "in the front wall"
+    assert walls["Balcony door"].says
+    assert why_shut(PRIVATE, room_booked=True, says=walls["Balcony door"].says) == walls["Balcony door"].says
+
+
+def test_the_corridor_reaches_the_stair_the_private_door_and_every_door(rooms):
+    spots = reachable(rooms, rooms.entries["From_below"][0], shut={door.id for door in rooms.doors})
+    for door in rooms.doors:                     # a spot within 20 px in front of each door, on the corridor's side
+        r = door.rect
+        corridor_below = r.bottom < rooms.floor.top + 160          # the corridor runs at y 128 to 192
+        front = pygame.Rect(r.left, r.bottom, r.width, 20) if corridor_below             else pygame.Rect(r.left, r.top - 20, r.width, 20)
+        assert any(front.collidepoint(spot) for spot in spots), door.name

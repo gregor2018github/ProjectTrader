@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.10.2" name="interior_furniture" tilewidth="154" tileheight="118" tilecount="28" columns="0">
+<tileset version="1.10" tiledversion="1.10.2" name="interior_furniture" tilewidth="456" tileheight="118" tilecount="47" columns="0">
  <grid orientation="orthogonal" width="1" height="1" />
  <tile id="0">
   <image width="50" height="94" source="furniture/bed_straw.png" />
@@ -84,5 +84,62 @@
  </tile>
  <tile id="27">
   <image width="130" height="118" source="furniture/griffin_stair.png" />
+ </tile>
+ <tile id="28">
+  <image width="82" height="48" source="furniture/griffin_stair_head.png" />
+ </tile>
+ <tile id="29">
+  <image width="52" height="94" source="furniture/griffin_guest_bed.png" />
+ </tile>
+ <tile id="30">
+  <image width="52" height="94" source="furniture/griffin_warm_bed.png" />
+ </tile>
+ <tile id="31">
+  <image width="36" height="76" source="furniture/griffin_cot.png" />
+ </tile>
+ <tile id="32">
+  <image width="88" height="80" source="furniture/griffin_shared_bed.png" />
+ </tile>
+ <tile id="33">
+  <image width="62" height="114" source="furniture/griffin_curtained_bed.png" />
+ </tile>
+ <tile id="34">
+  <image width="40" height="26" source="furniture/griffin_pallet.png" />
+ </tile>
+ <tile id="35">
+  <image width="42" height="32" source="furniture/griffin_iron_chest.png" />
+ </tile>
+ <tile id="36">
+  <image width="32" height="26" source="furniture/griffin_bale.png" />
+ </tile>
+ <tile id="37">
+  <image width="44" height="32" source="furniture/griffin_linen_chest.png" />
+ </tile>
+ <tile id="38">
+  <image width="32" height="36" source="furniture/griffin_washstand.png" />
+ </tile>
+ <tile id="39">
+  <image width="18" height="29" source="furniture/griffin_candle_stool.png" />
+ </tile>
+ <tile id="40">
+  <image width="14" height="12" source="furniture/griffin_chamber_pot.png" />
+ </tile>
+ <tile id="41">
+  <image width="20" height="32" source="furniture/griffin_chair.png" />
+ </tile>
+ <tile id="42">
+  <image width="66" height="40" source="furniture/griffin_rug.png" />
+ </tile>
+ <tile id="43">
+  <image width="456" height="20" source="furniture/griffin_runner.png" />
+ </tile>
+ <tile id="44">
+  <image width="18" height="20" source="furniture/griffin_pail.png" />
+ </tile>
+ <tile id="45">
+  <image width="18" height="14" source="furniture/griffin_boots.png" />
+ </tile>
+ <tile id="46">
+  <image width="66" height="18" source="furniture/griffin_bench_short.png" />
  </tile>
 </tileset>

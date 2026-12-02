@@ -136,6 +136,23 @@
    "title": "Firewood stack",
    "use": ""
   },
+  "griffin_bale": {
+   "file": "furniture/griffin_bale.png",
+   "flat": false,
+   "foot": [
+    1,
+    13,
+    30,
+    12
+   ],
+   "size": [
+    32,
+    26
+   ],
+   "solid": true,
+   "title": "Merchant's bale",
+   "use": ""
+  },
   "griffin_bench": {
    "file": "furniture/griffin_bench.png",
    "flat": false,
@@ -170,6 +187,61 @@
    "title": "Bench",
    "use": ""
   },
+  "griffin_bench_short": {
+   "file": "furniture/griffin_bench_short.png",
+   "flat": false,
+   "foot": [
+    1,
+    9,
+    64,
+    8
+   ],
+   "size": [
+    66,
+    18
+   ],
+   "solid": true,
+   "title": "Bench",
+   "use": ""
+  },
+  "griffin_boots": {
+   "file": "furniture/griffin_boots.png",
+   "flat": true,
+   "foot": [
+    1,
+    3,
+    16,
+    10
+   ],
+   "size": [
+    18,
+    14
+   ],
+   "solid": false,
+   "title": "Boots",
+   "use": ""
+  },
+  "griffin_candle_stool": {
+   "candle": [
+    8,
+    3
+   ],
+   "file": "furniture/griffin_candle_stool.png",
+   "flat": false,
+   "foot": [
+    1,
+    22,
+    16,
+    6
+   ],
+   "size": [
+    18,
+    29
+   ],
+   "solid": true,
+   "title": "Stool",
+   "use": ""
+  },
   "griffin_casks": {
    "file": "furniture/griffin_casks.png",
    "flat": false,
@@ -185,6 +257,57 @@
    ],
    "solid": true,
    "title": "Casks on a stillage",
+   "use": ""
+  },
+  "griffin_chair": {
+   "file": "furniture/griffin_chair.png",
+   "flat": false,
+   "foot": [
+    1,
+    23,
+    18,
+    8
+   ],
+   "size": [
+    20,
+    32
+   ],
+   "solid": true,
+   "title": "Chair",
+   "use": ""
+  },
+  "griffin_chamber_pot": {
+   "file": "furniture/griffin_chamber_pot.png",
+   "flat": false,
+   "foot": [
+    1,
+    5,
+    12,
+    6
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "solid": false,
+   "title": "Chamber pot",
+   "use": ""
+  },
+  "griffin_cot": {
+   "file": "furniture/griffin_cot.png",
+   "flat": false,
+   "foot": [
+    1,
+    11,
+    34,
+    64
+   ],
+   "size": [
+    36,
+    76
+   ],
+   "solid": true,
+   "title": "Cot",
    "use": ""
   },
   "griffin_counter": {
@@ -225,6 +348,23 @@
    "title": "Counter",
    "use": "counter"
   },
+  "griffin_curtained_bed": {
+   "file": "furniture/griffin_curtained_bed.png",
+   "flat": false,
+   "foot": [
+    1,
+    41,
+    60,
+    72
+   ],
+   "size": [
+    62,
+    114
+   ],
+   "solid": true,
+   "title": "Curtained bed",
+   "use": ""
+  },
   "griffin_empties": {
    "file": "furniture/griffin_empties.png",
    "flat": false,
@@ -241,6 +381,23 @@
    "solid": true,
    "title": "Barrel of empties",
    "use": ""
+  },
+  "griffin_guest_bed": {
+   "file": "furniture/griffin_guest_bed.png",
+   "flat": false,
+   "foot": [
+    1,
+    15,
+    50,
+    78
+   ],
+   "size": [
+    52,
+    94
+   ],
+   "solid": true,
+   "title": "Your bed",
+   "use": "bed"
   },
   "griffin_hearth": {
    "file": "furniture/griffin_hearth.png",
@@ -266,6 +423,74 @@
    "title": "Fireplace",
    "use": "hearth"
   },
+  "griffin_iron_chest": {
+   "file": "furniture/griffin_iron_chest.png",
+   "flat": false,
+   "foot": [
+    1,
+    19,
+    40,
+    12
+   ],
+   "size": [
+    42,
+    32
+   ],
+   "solid": true,
+   "title": "Travelling chest",
+   "use": ""
+  },
+  "griffin_linen_chest": {
+   "file": "furniture/griffin_linen_chest.png",
+   "flat": false,
+   "foot": [
+    1,
+    19,
+    42,
+    12
+   ],
+   "size": [
+    44,
+    32
+   ],
+   "solid": true,
+   "title": "Linen chest",
+   "use": ""
+  },
+  "griffin_pail": {
+   "file": "furniture/griffin_pail.png",
+   "flat": false,
+   "foot": [
+    1,
+    13,
+    16,
+    6
+   ],
+   "size": [
+    18,
+    20
+   ],
+   "solid": true,
+   "title": "Pail",
+   "use": ""
+  },
+  "griffin_pallet": {
+   "file": "furniture/griffin_pallet.png",
+   "flat": true,
+   "foot": [
+    1,
+    1,
+    38,
+    24
+   ],
+   "size": [
+    40,
+    26
+   ],
+   "solid": false,
+   "title": "Straw pallet",
+   "use": ""
+  },
   "griffin_round_table": {
    "candle": [
     11,
@@ -287,6 +512,40 @@
    "title": "Round table",
    "use": ""
   },
+  "griffin_rug": {
+   "file": "furniture/griffin_rug.png",
+   "flat": true,
+   "foot": [
+    1,
+    1,
+    64,
+    38
+   ],
+   "size": [
+    66,
+    40
+   ],
+   "solid": false,
+   "title": "Woven rug",
+   "use": ""
+  },
+  "griffin_runner": {
+   "file": "furniture/griffin_runner.png",
+   "flat": true,
+   "foot": [
+    1,
+    1,
+    454,
+    18
+   ],
+   "size": [
+    456,
+    20
+   ],
+   "solid": false,
+   "title": "Rush runner",
+   "use": ""
+  },
   "griffin_settle": {
    "file": "furniture/griffin_settle.png",
    "flat": false,
@@ -302,6 +561,23 @@
    ],
    "solid": true,
    "title": "Settle",
+   "use": ""
+  },
+  "griffin_shared_bed": {
+   "file": "furniture/griffin_shared_bed.png",
+   "flat": false,
+   "foot": [
+    1,
+    13,
+    86,
+    66
+   ],
+   "size": [
+    88,
+    80
+   ],
+   "solid": true,
+   "title": "Shared bed",
    "use": ""
   },
   "griffin_small_table": {
@@ -337,6 +613,23 @@
    "size": [
     130,
     118
+   ],
+   "solid": true,
+   "title": "Stair",
+   "use": ""
+  },
+  "griffin_stair_head": {
+   "file": "furniture/griffin_stair_head.png",
+   "flat": false,
+   "foot": [
+    1,
+    19,
+    80,
+    28
+   ],
+   "size": [
+    82,
+    48
    ],
    "solid": true,
    "title": "Stair",
@@ -399,6 +692,40 @@
    ],
    "solid": true,
    "title": "Table",
+   "use": ""
+  },
+  "griffin_warm_bed": {
+   "file": "furniture/griffin_warm_bed.png",
+   "flat": false,
+   "foot": [
+    1,
+    15,
+    50,
+    78
+   ],
+   "size": [
+    52,
+    94
+   ],
+   "solid": true,
+   "title": "Bed",
+   "use": ""
+  },
+  "griffin_washstand": {
+   "file": "furniture/griffin_washstand.png",
+   "flat": false,
+   "foot": [
+    1,
+    25,
+    30,
+    10
+   ],
+   "size": [
+    32,
+    36
+   ],
+   "solid": true,
+   "title": "Washstand",
    "use": ""
   },
   "hay_heap": {

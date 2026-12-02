@@ -234,3 +234,12 @@ def test_the_taproom_is_drawn_from_its_pictures():
     keeper = interior_named("grey_griffin").figures[0]
     assert any(abs(sort_y - keeper.feet[1]) < 0.5 and sprite.surface.get_height() == 56
                for sort_y, sprite in art.standing), "the innkeeper stands as tall as the player"
+
+
+def test_the_guest_floor_is_drawn_from_its_pictures():
+    from src.ui.layout_modules.interior_view import art_for
+    art = art_for(interior_named("grey_griffin_rooms"))
+    assert art.floor is not None and art.back_wall is not None and art.wall_tops is not None
+    assert not art.boxes, "every piece has its picture"
+    assert all(shut is not None and opened is not None for _, shut, opened in art.doors)
+    assert len(art.candles) == 3, "the sconce by the private door, the stool by your bed, the best room's table"

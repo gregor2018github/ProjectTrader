@@ -254,8 +254,9 @@ def back_wall(width, posts, features, height=None):
     """The inn's back wall, `width` x `height` (WALL_H, the taproom's, if not given): an oak wall plate,
     posts at `posts` (centres) with a rail between them, limewashed plaster, a planked wainscot under it,
     and `features`, a list of (kind, x) or (kind, x, y) where x is the feature's left edge in the wall's
-    own pixels (y, a sconce's bracket's height): 'window', 'chimney', 'sconce', 'hatch', 'shelves',
-    'slate', 'stair'.
+    own pixels (y, a sconce's bracket's or a peg rail's height): 'window', 'chimney', 'sconce', 'hatch',
+    'shelves', 'slate', 'stair', and upstairs 'flue' (the chimney stack passing through, FLUE_W wide) and
+    'pegs' (a peg rail with a cloak and a hat).
 
     Returns (surface, parts): parts maps what the room needs to know, in the wall's own pixels: the
     windows' openings, the fire's spot, the sconces' flames, the hatch's opening and the stair's top
@@ -328,6 +329,10 @@ def _back_wall(width, posts, features):
             parts['slate'] = _menu_slate(c, r, x, 38)
         elif kind == 'stair':
             parts['stair'] = _stairwell(c, r, x, width)
+        elif kind == 'flue':
+            _flue(c, r, x)
+        elif kind == 'pegs':
+            _peg_rail(c, r, x, feature[2] if len(feature) > 2 else 20)
     # the floor meets the wall in shadow
     for x in range(width):
         c.darken(x, WALL_H - 1, 0.66)
@@ -485,6 +490,77 @@ def _chimney_breast(c, r, x0):
         c.put(fx - 1, WALL_H - 2, IRON)
         c.put(fx + 2, WALL_H - 2, IRON)
     return (fire_x, WALL_H - 2)
+
+
+FLUE_W = 48                     # the chimney stack upstairs, narrower than the breast round the fireplace
+
+
+def _stone_courses(c, r, x0, W, colour=BREAST):
+    """Coursed stone from the wall's top to its foot, `W` wide from x0, standing out of the wall."""
+    y, course = 0, 0
+    while y < WALL_H:
+        h = 7 if course % 2 == 0 else 6
+        x = x0 - (r.randint(0, 9) if course % 2 else r.randint(6, 14))
+        while x < x0 + W:
+            sw = r.randint(12, 22)
+            col = jitter(shade(colour, r.uniform(0.86, 1.08)), r, 5)
+            for yy in range(y, min(WALL_H, y + h - 1)):
+                for xx in range(max(x0, x), min(x0 + W, x + sw - 1)):
+                    k = 1.1 if yy == y else (0.86 if yy == y + h - 2 else 1.0)
+                    c.put(xx, yy, speckle(shade(col, k), r, 0.08, 0.05))
+            for yy in range(y, min(WALL_H, y + h)):
+                if x0 <= x + sw - 1 < x0 + W:
+                    c.put(x + sw - 1, yy, FLAG_MORTAR)
+            for xx in range(max(x0, x), min(x0 + W, x + sw)):
+                if y + h - 1 < WALL_H:
+                    c.put(xx, y + h - 1, FLAG_MORTAR)
+            x += sw
+        y += h
+        course += 1
+    for yy in range(WALL_H):
+        c.darken(x0, yy, 1.2)
+        c.darken(x0 + 1, yy, 1.1)
+        c.darken(x0 + W - 1, yy, 0.62)
+        c.darken(x0 + W - 2, yy, 0.8)
+        for d, k in ((0, 0.62), (1, 0.74), (2, 0.86), (3, 0.94)):
+            c.darken(x0 + W + d, yy, k)
+
+
+def _flue(c, r, x0):
+    """The chimney stack from the fireplace below, rising through the guest floor between two rooms and
+    warming both: coursed stone, a little sooty where it meets the ceiling."""
+    _stone_courses(c, r, x0, FLUE_W)
+    for yy in range(0, 14):
+        for xx in range(x0, x0 + FLUE_W):
+            c.darken(xx, yy, 0.8 + 0.2 * yy / 14)
+
+
+def _peg_rail(c, r, x0, y):
+    """An oak peg rail with four pegs, a brown wool cloak hung on one and a felt hat on another."""
+    w = 44
+    c.rect(x0, y, w, 4, OAK, r, 'h')
+    for x in range(x0, x0 + w):
+        c.darken(x, y + 4, 0.72)
+    for i in range(4):
+        px = x0 + 4 + i * 12
+        c.put(px, y + 4, shade(OAK_LIGHT, 1.1))
+        c.put(px + 1, y + 4, shade(OAK, 0.8))
+        c.put(px, y + 5, shade(OAK_LIGHT, 0.9))
+    cloak = (104, 74, 50)
+    for yy in range(y + 4, y + 34):                 # the cloak, hanging in folds from the first peg
+        t = (yy - y - 4) / 30
+        half = 3 + round(7 * t ** 0.7)
+        cx = x0 + 5
+        for xx in range(cx - half, cx + half + 1):
+            fold = 1.0 + 0.14 * math.sin((xx - cx) * 1.3 + t * 2)
+            k = fold * (1.12 if xx == cx - half else (0.7 if xx == cx + half else 1.0))
+            c.put(xx, yy, speckle(shade(cloak, k), r, 0.05, 0.03))
+    for xx in range(x0 + 1, x0 + 10):              # its hood, gathered at the peg
+        c.put(xx, y + 6, shade(cloak, 0.8))
+    hat = (62, 70, 56)                               # a felt hat on the third peg
+    hx = x0 + 28
+    c.ellipse(hx, y + 9, 7, 2, shade(hat, 0.85))
+    c.ellipse(hx, y + 6, 4, 3.5, hat)
 
 
 def _sconce(c, r, x, y):

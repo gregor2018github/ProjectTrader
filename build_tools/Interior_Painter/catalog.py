@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional, Tuple
 
 import farmhouse_pieces as fp
+import griffin_guest_pieces as gg
 import griffin_pieces as gp
 
 VARIANTS = 12            # of every floor kind
@@ -172,10 +173,40 @@ FURNITURE = (
              depth=50),
     PieceDef('griffin_stair', 'furniture', 'Stair', painter=_only(lambda: gp.stair_flight(128)),
              depth=gp.STAIR_DEPTH),
+    # --- the Grey Griffin's guest rooms (griffin_guest_pieces.py)
+    PieceDef('griffin_stair_head', 'furniture', 'Stair', painter=_only(gg.stair_head),
+             foot=(1, 1 + gg.RAIL, gg.STAIR_HEAD[0], gg.STAIR_HEAD[1])),
+    PieceDef('griffin_guest_bed', 'furniture', 'Your bed',
+             painter=_only(lambda: gg.guest_bed(50, 92, gg.WOOL_RUSSET)), use='bed', depth=78),
+    PieceDef('griffin_warm_bed', 'furniture', 'Bed',
+             painter=_only(lambda: gg.guest_bed(50, 92, gg.WOOL_GREEN, seed='warm')), depth=78),
+    PieceDef('griffin_cot', 'furniture', 'Cot', painter=_only(gg.cot), depth=64),
+    PieceDef('griffin_shared_bed', 'furniture', 'Shared bed', painter=_only(gg.shared_bed), depth=66),
+    PieceDef('griffin_curtained_bed', 'furniture', 'Curtained bed', painter=_only(gg.curtained_bed),
+             foot=(1, 1 + gg.CURTAIN_HEIGHT, 60, 72)),
+    PieceDef('griffin_pallet', 'furniture', 'Straw pallet', painter=_only(gg.straw_pallet), flat=True,
+             solid=False, depth=24),
+    PieceDef('griffin_iron_chest', 'furniture', 'Travelling chest', painter=_only(gg.iron_chest), depth=12),
+    PieceDef('griffin_bale', 'furniture', "Merchant's bale", painter=_only(gg.merchants_bale), depth=12),
+    PieceDef('griffin_linen_chest', 'furniture', 'Linen chest', painter=_only(gg.linen_chest), depth=12),
+    PieceDef('griffin_washstand', 'furniture', 'Washstand', painter=_only(gg.washstand), depth=10),
+    PieceDef('griffin_candle_stool', 'furniture', 'Stool', painter=_with_candle(gg.candle_stool), depth=6),
+    PieceDef('griffin_chamber_pot', 'furniture', 'Chamber pot', painter=_only(gg.chamber_pot), solid=False,
+             depth=6),
+    PieceDef('griffin_chair', 'furniture', 'Chair', painter=_only(gg.chair), depth=8),
+    PieceDef('griffin_rug', 'furniture', 'Woven rug', painter=_only(gg.woven_rug), flat=True, solid=False,
+             depth=40),
+    PieceDef('griffin_runner', 'furniture', 'Rush runner', painter=_only(lambda: gg.rush_runner(456)),
+             flat=True, solid=False, depth=20),
+    PieceDef('griffin_pail', 'furniture', 'Pail', painter=_only(gg.pail), depth=6),
+    PieceDef('griffin_boots', 'furniture', 'Boots', painter=_only(gg.boots), flat=True, solid=False, depth=10),
+    PieceDef('griffin_bench_short', 'furniture', 'Bench', painter=_only(lambda: gp.bench(64)), depth=8),
 )
 
 PARTITIONS = (
     PieceDef('hurdle', 'partition', 'Wattle hurdle', painter=fp.hurdle),
+    PieceDef('inner_wall', 'partition', 'Inner wall, cut low', painter=lambda length: gg.inner_wall(6, length),
+             note='the inns: a Partition in a plaster_timber room'),
 )
 
 ALL = FLOORS + WALLS + WALL_DECOS + FURNITURE + PARTITIONS

@@ -23,7 +23,12 @@ A room whose map property `Wall_style` is `plaster_timber` (the inns, griffin_pi
 instead: limewashed plaster between oak posts over a wainscot, its features the `Wall_Deco` objects named
 `chimney`, `sconce` (a point at its candle's flame, `Candle` true), `hatch`, `shelves`, `slate` (a
 rectangle round its frame, `Use` `menu`), `stair` and `post` (where the posts stand, else placed as for
-the Farmhouse), and the windows on `Windows` (`window_leaded`). Its sills are flagstones. A floor kind cut
+the Farmhouse), and the windows on `Windows` (`window_leaded`); upstairs also `flue` (the chimney stack
+passing through) and `pegs` (a peg rail, at its point). Its sills are flagstones, its `Partition`s inner
+walls cut low (`<room>/partition_<id>.png`, griffin_guest_pieces.inner_wall) and its `Door`s get pictures
+shut and open (`<room>/door_<id>_shut.png`, `_open.png`): a plank door in an inner wall, an iron-studded
+door with a step before it in the back wall, and in the front wall a sill on the floor and the leaf seen
+from above in the wall's top. A floor kind cut
 from one sheet by place (catalog.json's `by_place`, the flagstones) takes its variant from the tile's
 place, not by chance, and wherever stone meets boards a strip of darker oak is painted into
 `<room>/edging.png` (griffin_pieces.edging), which the game lays over the floor's tiles.
@@ -58,6 +63,7 @@ sys.path.insert(0, str(HERE))
 
 import catalog  # noqa: E402
 import church_pieces as cp  # noqa: E402
+import griffin_guest_pieces as gg  # noqa: E402
 import farmhouse_pieces as fp  # noqa: E402
 import griffin_pieces as gp  # noqa: E402
 from paint_kit import T, Canvas  # noqa: E402
@@ -278,6 +284,8 @@ def _build_plaster_timber(room: Room, kinds: dict, writer: Writer) -> Writer:
             features.append(('sconce', x - 5, y + 3))
         elif name == 'slate':                        # the rectangle is the slate's frame
             features.append(('slate', x + 2))
+        elif name == 'pegs':
+            features.append(('pegs', x, y))
         elif name:
             features.append((name, x))
     if not posts:
@@ -285,9 +293,25 @@ def _build_plaster_timber(room: Room, kinds: dict, writer: Writer) -> Writer:
     face, _ = gp.back_wall(floor.w, sorted(posts), features, height=wall_h)
     writer.picture(out / 'back_wall.png', face)
     writer.picture(out / 'edging.png', gp.edging((room.width * T, room.height * T), kinds))
-    _write_wall_tops(room, writer)
+    doors = [obj for obj in room.objects('Room') if (obj.get('type') or obj.get('class')) == 'Door']
+    front_doors = [_rect(obj) for obj in doors if _rect(obj).bottom == floor.bottom]
+    _write_wall_tops(room, writer, front_doors)
     for obj in room.objects('Exits'):
         writer.picture(out / f"threshold_{obj.get('id')}.png", gp.threshold(_rect(obj).w))
+    for obj in room.objects('Room'):                 # the inner walls cut low, and the doors in them
+        kind, r, oid = obj.get('type') or obj.get('class'), _rect(obj), obj.get('id')
+        if kind == 'Partition':
+            height = int(float(_props(obj).get('Height', gg.WALL_CUT)))
+            writer.picture(out / f"partition_{oid}.png", gg.inner_wall(r.w, r.h, height))
+        elif kind == 'Door':
+            if r.top == floor.top:                   # in the back wall: a door on its face, a step before it
+                shut = opened = gg.studded_door(r.w, step=r.h)
+            elif r.bottom == floor.bottom:           # in the front wall: its top is in the wall's top
+                shut = opened = gg.balcony_sill(r.w, r.h)
+            else:
+                shut, opened = gg.door_leaf(r.w, r.h, False), gg.door_leaf(r.w, r.h, True)
+            writer.picture(out / f"door_{oid}_shut.png", shut)
+            writer.picture(out / f"door_{oid}_open.png", opened)
     return writer
 
 
@@ -352,8 +376,9 @@ def _build_stone(room: Room, writer: Writer) -> Writer:
     return writer
 
 
-def _write_wall_tops(room: Room, writer: Writer) -> None:
-    """The walls' tops round the room, a gap at each exit."""
+def _write_wall_tops(room: Room, writer: Writer, front_doors=()) -> None:
+    """The walls' tops round the room, a gap at each exit; a door in the front wall (`front_doors`, its
+    rectangles on the floor) seen from above in it (griffin_guest_pieces.balcony_door_top)."""
     floor = room.floor
     wall_top = floor.top - room.wall_height
     exits = sorted(_rect(obj) for obj in room.objects('Exits'))
@@ -374,6 +399,8 @@ def _write_wall_tops(room: Room, writer: Writer) -> None:
     for gap in exits:
         tops.blit(post, (gap.left - post.get_width() + 3, floor.bottom - 2))
         tops.blit(post, (gap.right - 3, floor.bottom - 2))
+    for door in front_doors:
+        tops.blit(gg.balcony_door_top(door.w, cap), (door.left, floor.bottom))
     writer.picture(ASSETS / room.name / 'wall_tops.png', tops)
 
 
