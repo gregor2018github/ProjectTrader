@@ -1,7 +1,8 @@
 import datetime
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 from ..config.constants import (
-    ALMS_CATEGORY, BASE_COST_CATEGORY, CHURCH_FEAST_CATEGORY, FOOD_CATEGORY, INN_ROOM_CATEGORY, PACK_SLOTS, PACK_SLOT_SIZE, SLOT_SIZE, STARTING_STORAGE_SLOTS,
+    ALMS_CATEGORY, BASE_COST_CATEGORY, CHURCH_FEAST_CATEGORY, FOOD_CATEGORY, HOME_CHEST_SLOT_SIZE, HOME_CHEST_SLOTS,
+    INN_ROOM_CATEGORY, PACK_SLOTS, PACK_SLOT_SIZE, SLOT_SIZE, STARTING_STORAGE_SLOTS,
     UNLICENSED_SURCHARGE_RATE,
 )
 from ..ui.transaction_feedback import on_money_spent, on_money_received
@@ -962,7 +963,10 @@ class Depot:
     # record in properties[HOMES], valued at what it cost that day (its price
     # follows the economy, models/home_price.py), so it counts in the property
     # value, net wealth, the building count and the merchant rank like a
-    # warehouse; it holds no goods.
+    # warehouse. It has a chest inside (models/interior/): a storage of its own,
+    # HOME_CHEST_SLOTS of HOME_CHEST_SLOT_SIZE in its record ("slots", "slot_size",
+    # "accepts"), keyed by the home's Tiled id like a warehouse (warehouse_entry
+    # finds either), so purchases, the priority list and the filters use it too.
 
     def home_entries(self) -> List[Dict[str, Any]]:
         """The owned homes' records, in the order they were bought."""
@@ -991,7 +995,10 @@ class Depot:
             "tmx_id": home.tmx_id,
             "name": name,
             "buy_price": float(price),
+            **self._home_chest(),
         })
+        self.storage_capacity += HOME_CHEST_SLOTS * HOME_CHEST_SLOT_SIZE
+        self.storage_order = self.storage_priority()   # its chest at the end
         self.stats.properties_bought += 1
         on_money_spent(game_state, price)
         game_state.log_event("PROPERTY", f"Bought the {name} as a home for {price:,.0f}g")
@@ -1029,9 +1036,19 @@ class Depot:
         """The owned warehouses' entries, in the order they were bought."""
         return [e for e in self.properties.get("warehouses", []) if isinstance(e, dict)]
 
+    @classmethod
+    def _home_chest(cls) -> Dict[str, Any]:
+        """A home's chest, as its record holds it."""
+        return {"slots": cls.empty_slots(HOME_CHEST_SLOTS), "slot_size": HOME_CHEST_SLOT_SIZE, "accepts": None,
+                "buy_storage": HOME_CHEST_SLOTS * HOME_CHEST_SLOT_SIZE}
+
+    def _storage_entries(self) -> List[Dict[str, Any]]:
+        """Every record holding a storage: the owned warehouses, then the homes' chests."""
+        return self._owned_warehouses() + [e for e in self.home_entries() if "slots" in e]
+
     def warehouse_entry(self, tmx_id: int) -> Optional[Dict[str, Any]]:
-        """The properties entry of the owned warehouse with this Tiled id, if any."""
-        for entry in self._owned_warehouses():
+        """The properties entry of the owned warehouse (or home, for its chest) with this Tiled id, if any."""
+        for entry in self._storage_entries():
             if entry.get("tmx_id") == tmx_id:
                 return entry
         return None
@@ -1059,7 +1076,7 @@ class Depot:
     def _ordered_storages(self) -> List[Storage]:
         """Every storage, in the order of the priority list; any it misses go last."""
         by_key = {START: (self.starting_slots, SLOT_SIZE, self.starting_accepts)}
-        for entry in self._owned_warehouses():
+        for entry in self._storage_entries():
             if "slots" in entry:
                 by_key[entry.get("tmx_id")] = (entry["slots"], entry["slot_size"], entry.get("accepts"))
         order = [key for key in dict.fromkeys(self.storage_order) if key in by_key]
@@ -1427,6 +1444,10 @@ class Depot:
                 entry["slots"], entry["slot_size"] = self.empty_slots(count), size
             entry.pop("stock", None)
             entry.setdefault("accepts", None)
+        for entry in self.home_entries():
+            if "slots" not in entry:          # a home bought before it had a chest
+                entry.update(self._home_chest())
+                self.storage_capacity += HOME_CHEST_SLOTS * HOME_CHEST_SLOT_SIZE
         self.storage_order = self.storage_priority()
         if len(self.starting_slots) < STARTING_STORAGE_SLOTS:
             self.starting_slots += self.empty_slots(STARTING_STORAGE_SLOTS - len(self.starting_slots))

@@ -904,3 +904,142 @@ class LookAroundPicture(Picture):
 
 
 PictureFactory = Callable[..., Picture]
+
+
+# -- going into a home (models/interior/) -----------------------------------------------------------------------
+
+FARMHOUSE = os.path.join(SPRITES, "houses", "House_25.png")
+FARMHOUSE_DOOR = 0.37            # where its door is across the sprite, a share of its width
+INTERIOR = "farmhouse"           # the room the pictures show
+MENU_BG = (40, 30, 20, 225)
+
+_rooms: Dict[Tuple[float, frozenset, bool, bool], Optional[pygame.Surface]] = {}
+
+
+def room(scale: float, shut: frozenset = frozenset(), fire_lit: bool = True, night: bool = False
+         ) -> Optional[pygame.Surface]:
+    """The Farmhouse's room as the game draws it, nobody in it, `scale` times its size; made once."""
+    key = (scale, shut, fire_lit, night)
+    if key not in _rooms:
+        try:
+            import datetime
+            from ...models.interior.interior_map import interior_named
+            from ..layout_modules.interior_view import room_picture
+            moment = datetime.datetime(1450, 3, 1, 22 if night else 12, 0)
+            _rooms[key] = room_picture(interior_named(INTERIOR), moment, scale, shut, fire_lit)
+        except Exception:                     # no room, no picture: the card still says what to do
+            _rooms[key] = None
+    return _rooms[key]
+
+
+def shuttered_window() -> int:
+    """The id of the room's first window with shutters (0 if it has none)."""
+    try:
+        from ...models.interior.interior_map import interior_named
+        return next((w.id for w in interior_named(INTERIOR).windows if w.shutters), 0)
+    except Exception:
+        return 0
+
+
+def menu_box(surf: pygame.Surface, font: pygame.font.Font, label: str, at: Tuple[float, float]) -> None:
+    """A thing's menu, small: one choice under the pointer."""
+    text = font.render(label, True, BAR_TEXT)
+    box = pygame.Surface((text.get_width() + 16, text.get_height() + 10), pygame.SRCALPHA)
+    box.fill(MENU_BG)
+    pygame.draw.rect(box, BRASS, box.get_rect(), 1)
+    box.blit(text, (8, 5))
+    surf.blit(box, (round(at[0] + 6), round(at[1] + 6)))
+
+
+class GoInPicture(Picture):
+    """The player walks up into the Farmhouse's door, the picture goes dark, and he stands inside."""
+    length = 6.4
+
+    def draw(self, surf, t):
+        w, h = surf.get_size()
+        if t < 2.6:
+            surf.blit(grass((w, h)), (0, 0))
+            house = sprite(FARMHOUSE, h - 24)
+            if house is not None:
+                foot = (w // 2, h - 10)
+                put(surf, house, foot)
+                door = (foot[0] - house.get_width() / 2 + house.get_width() * FARMHOUSE_DOOR, foot[1] - 2)
+                feet = glide(((0.2, (door[0] + 34, h + 30)), (2.2, (door[0], door[1] + 6))), t)
+                standing(surf, feet, self.hair)
+            mouse(surf, self.small, False, "Walk into the door", (52, 40))
+            if t > 2.2:
+                dark = pygame.Surface((w, h), pygame.SRCALPHA)
+                dark.fill((0, 0, 0, round(255 * min(1.0, (t - 2.2) / 0.4))))
+                surf.blit(dark, (0, 0))
+            return
+        surf.fill((0, 0, 0))
+        inside = room(min(w / 480, h / 384) * 0.98)
+        if inside is not None:
+            at = inside.get_rect(center=(w // 2, h // 2))
+            surf.blit(inside, at)
+            k = inside.get_width() / 480
+            standing(surf, (at.x + 130 * k, at.y + 304 * k), self.hair)
+        if t < 3.0:
+            dark = pygame.Surface((w, h), pygame.SRCALPHA)
+            dark.fill((0, 0, 0, round(255 * (1 - (t - 2.6) / 0.4))))
+            surf.blit(dark, (0, 0))
+        else:
+            verdict(surf, self.big, "Home", True, (w // 2, 26))
+
+
+class UsePicture(Picture):
+    """A click on the bed, and its menu offers Rest; on the chest, and it opens."""
+    length = 7.0
+    CROP = pygame.Rect(26, 92, 230, 170)      # the room's corner with the bed and the chest
+
+    def draw(self, surf, t):
+        w, h = surf.get_size()
+        surf.fill((0, 0, 0))
+        k = min(w / self.CROP.w, h / self.CROP.h)
+        whole = room(k)
+        if whole is not None:
+            surf.blit(whole, (0, 0), pygame.Rect(round(self.CROP.x * k), round(self.CROP.y * k), w, h))
+
+        def spot(x, y):
+            return ((x - self.CROP.x) * k, (y - self.CROP.y) * k)
+        bed, chest = spot(58, 150), spot(58, 222)
+        path = ((0.3, (w - 30, h - 20)), (1.3, bed), (3.2, bed), (4.2, chest), (6.4, chest))
+        at = glide(path, t)
+        pressed = 1.3 <= t < 1.6 or 4.2 <= t < 4.5
+        pointer(surf, "hand", at, pressed)
+        if 1.6 <= t < 3.2:
+            menu_box(surf, self.small, "Rest", at)
+        elif 4.5 <= t < 6.4:
+            menu_box(surf, self.small, "Open the Chest", at)
+        note(surf, self.small, "Step up and click", (w // 2, h - 16))
+
+
+class LightPicture(Picture):
+    """The shutters closed and opened again, the fire put out and lit again."""
+    length = 8.0
+    CROP = pygame.Rect(120, 20, 150, 230)     # the window over the hearth
+
+    def draw(self, surf, t):
+        w, h = surf.get_size()
+        surf.fill((0, 0, 0))
+        k = min(w / self.CROP.w, h / self.CROP.h)
+        shut = frozenset({shuttered_window()}) if 1.4 <= t < 4.4 else frozenset()
+        fire = not (5.2 <= t < 7.4)
+        whole = room(k, shut, fire)
+        if whole is not None:
+            surf.blit(whole, (0, 0), pygame.Rect(round(self.CROP.x * k), round(self.CROP.y * k), w, h))
+
+        def spot(x, y):
+            return ((x - self.CROP.x) * k, (y - self.CROP.y) * k)
+        window, hearth = spot(188, 44), spot(182, 212)
+        path = ((0.3, (w - 20, h - 20)), (1.0, window), (4.0, window), (4.8, hearth), (7.8, hearth))
+        at = glide(path, t)
+        pointer(surf, "hand", at, 1.0 <= t < 1.4 or 4.0 <= t < 4.4 or 4.8 <= t < 5.2 or 7.0 <= t < 7.4)
+        if 1.0 <= t < 1.4:
+            menu_box(surf, self.small, "Close the Shutters", at)
+        elif 4.0 <= t < 4.4:
+            menu_box(surf, self.small, "Open the Shutters", at)
+        elif 4.8 <= t < 5.2:
+            menu_box(surf, self.small, "Put Out the Fire", at)
+        elif 7.0 <= t < 7.4:
+            menu_box(surf, self.small, "Light the Fire", at)

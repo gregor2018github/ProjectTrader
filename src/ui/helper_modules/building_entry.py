@@ -62,6 +62,9 @@ def enter_building(game_state: 'GameState', house: Any) -> bool:
     game = game_state.game
     game.game_map.enter_interior(interior, door.step, door.facing_out)
     _cross_threshold(game)
+    # The first time in, how a home is used (how_to_sheet.py); the game waits behind it
+    from .how_to_sheet import HOME, show_once
+    show_once(game_state, HOME)
     return True
 
 

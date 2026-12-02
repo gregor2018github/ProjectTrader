@@ -2,10 +2,12 @@
 
 The room's pictures are painted by code in build_tools/Interior_Painter/ (models/interior/interior_map.py
 says which): the floor's tiles, made once into one picture of the floor with the room's slow light and
-dark over it, the walls darkening it along their feet and the furniture's shadows; the back wall seen from
-the front, the sky behind its windows; the furniture and partitions sorted with the player on their feet
+dark over it, the walls darkening it along their feet and the furniture's shadows; what lies flat on the
+floor (the hearth's ring, a fleece), under everyone; the back wall seen from the front, the sky behind
+its windows; the furniture and partitions sorted with the player on their feet
 (a partition in strips, each sorted on the floor under it); the walls' tops over everyone; then the
-light, and last what gives light (the fire). What has no picture yet is drawn as a plain box, as in
+light, and last what gives light: the fire's flames, flickering through `FLAME_FRAMES` made from its
+one picture, over the player only while he stands behind them. What has no picture yet is drawn as a plain box, as in
 Phase 1. Every picture is scaled once per zoom, without smoothing.
 
 The room is centred in the view when it is smaller than the view; a bigger one follows the player. The
@@ -14,6 +16,7 @@ in through the windows and the door as soft cones on the floor, dulled by the cl
 flickers and carries further by night, and a candle burns from dusk.
 """
 
+import math
 import random
 import zlib
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
@@ -64,6 +67,11 @@ ROOM_SHADE_CELL = 64
 ROOM_SHADE = (0.86, 1.06)
 SHADOW_ALPHA = 60                        # of what stands on the floor
 STRIP_PX = 8                             # a partition is drawn in strips this high, each sorted on its own
+#: The flames' flicker: frames made from the one painted picture, each shown this long
+FLAME_FRAMES = 8
+FLAME_FRAME_S = 0.09
+FLAME_SWAY_PX = 1.6                      # how far the flames' tops sway either way, px of the room
+FLAME_STRETCH = 0.14                     # how much taller or shorter they lick up
 
 def place_camera(camera: 'Camera', interior: 'InteriorMap', feet: Tuple[float, float]) -> None:
     """Centre the room in the view where it fits; otherwise follow the feet, kept to the room."""
@@ -110,10 +118,16 @@ class RoomArt:
         #: (sort y, sprite) of everything that stands in the room, but the player
         self.standing: List[Tuple[float, Sprite]] = []
         self.glows: List[Sprite] = []
+        #: what lies flat on the floor, drawn under everyone
+        self.flat: List[Sprite] = []
+        #: each glow's flickering frames, and the y on the floor its fire burns at (sorted with the player)
+        self.flames: List[Tuple[float, List[Sprite]]] = []
         #: the pieces without a picture yet, drawn as boxes
         self.boxes: List['Piece'] = []
-        #: (kind, sprite) of the daylight's cones: 'window', 'hole' or 'door', white where they are full
-        self.cones: List[Tuple[str, Sprite]] = []
+        #: (kind, sprite, window id) of the daylight's cones: 'window', 'hole' or 'door', white where they are full
+        self.cones: List[Tuple[str, Sprite, Optional[int]]] = []
+        #: each shuttered window's shutters shut, by its id, drawn over the wall while they are
+        self.shutters: Dict[int, Sprite] = {}
         #: where the fire burns and where candles stand, in the room's pixels
         self.fires: List[Tuple[float, float]] = []
         self.candles: List[Tuple[float, float]] = []
@@ -136,6 +150,10 @@ class RoomArt:
 
         if interior.floor_tiles:
             self.floor = Sprite(self._make_floor(picture), (0, 0))
+        for window in interior.windows:
+            shutters = picture(window.shutters)
+            if shutters is not None:
+                self.shutters[window.id] = Sprite(shutters, window.rect.topleft)
         wall = picture(interior.back_wall)
         if wall is not None:
             self.back_wall = Sprite(wall, (interior.floor.left, interior.floor.top - interior.wall_height))
@@ -154,11 +172,15 @@ class RoomArt:
                     strip = image.subsurface(pygame.Rect(0, top, image.get_width(),
                                                          min(STRIP_PX, image.get_height() - top))).copy()
                     self.standing.append((y + top + piece.height + STRIP_PX, Sprite(strip, (x, y + top))))
+            elif piece.flat:
+                self.flat.append(Sprite(image, (x, y)))
             else:
                 self.standing.append((piece.sort_y, Sprite(image, (x, y))))
             glow = picture(piece.glow)
             if glow is not None:
                 self.glows.append(Sprite(glow, piece.glow_pos))
+                self.flames.append((piece.glow_pos[1] + glow.get_height() * 0.9,
+                                    [Sprite(frame, piece.glow_pos) for frame in flame_frames(glow, piece.name)]))
                 self.fires.append((piece.glow_pos[0] + glow.get_width() / 2, piece.glow_pos[1] + glow.get_height() * 0.7))
             if piece.candle is not None:
                 self.candles.append(piece.candle)
@@ -168,10 +190,11 @@ class RoomArt:
         for window in self.interior.windows:
             reach, spread = WINDOW_CONE if window.shows_sky else HOLE_CONE
             self.cones.append(('window' if window.shows_sky else 'hole',
-                               _cone(window.rect.left, window.rect.right, floor.top - 6, 1, reach, spread)))
+                               _cone(window.rect.left, window.rect.right, floor.top - 6, 1, reach, spread), window.id))
         for ex in self.interior.exits:
             reach, spread = DOOR_CONE
-            self.cones.append(('door', _cone(ex.rect.left, ex.rect.right, floor.bottom + 12, -1, reach, spread)))
+            self.cones.append(('door', _cone(ex.rect.left, ex.rect.right, floor.bottom + 12, -1, reach, spread),
+                               None))
 
     def _make_floor(self, picture) -> pygame.Surface:
         """The floor's tiles in one picture as big as the room, the exits' sills, shaded and shadowed."""
@@ -198,6 +221,34 @@ class RoomArt:
             pygame.draw.ellipse(shadow, (0, 0, 0, SHADOW_ALPHA), shadow.get_rect())
             floor.blit(shadow, (round(piece.image_pos[0]) - 1, piece.sort_y - 7))
         return floor
+
+
+def flame_frames(flames: pygame.Surface, seed: str = "") -> List[pygame.Surface]:
+    """`FLAME_FRAMES` frames of the painted flames licking and swaying, looping: each row shifted sideways,
+    more the higher it is, the whole stretched taller or shorter about its foot, pixel for pixel, and a few
+    of the tips' pixels dropped now and then. The same every time for the same `seed`."""
+    rng = random.Random(zlib.crc32(seed.encode()))
+    w, h = flames.get_size()
+    frames = []
+    for k in range(FLAME_FRAMES):
+        phase = k / FLAME_FRAMES * math.tau
+        stretch = 1 + FLAME_STRETCH * math.sin(phase + rng.uniform(-0.4, 0.4))
+        frame = pygame.Surface((w, h), pygame.SRCALPHA)
+        for y in range(h):
+            src = h - 1 - round((h - 1 - y) / stretch)          # the row it shows, stretched about the foot
+            if not 0 <= src < h:
+                continue
+            up = (h - 1 - y) / (h - 1)
+            shift = round(FLAME_SWAY_PX * up ** 1.2 * math.sin(phase * 2 + y * 0.45 + rng.uniform(-0.3, 0.3)))
+            frame.blit(flames, (shift, y), pygame.Rect(0, src, w, 1))
+        for x in range(w):                                      # the tips breaking off
+            for y in range(round(h * 0.45)):
+                if frame.get_at((x, y)).a:
+                    if rng.random() < 0.35:
+                        frame.set_at((x, y), (0, 0, 0, 0))
+                    break
+        frames.append(frame)
+    return frames
 
 
 def _cone(left: float, right: float, y0: float, way: int, reach: int, spread: int) -> Sprite:
@@ -303,15 +354,23 @@ def draw_interior_view(screen: pygame.Surface, game_map: 'GameMap', view_rect: p
         x1, y1 = to_screen(r.right, r.bottom)
         return pygame.Rect(x0, y0, x1 - x0, y1 - y0)
 
-    def draw_player() -> None:
+    def draw_player() -> Tuple[pygame.Surface, Tuple[int, int]]:
         sprite = player._get_scaled_sprite(camera.zoom)
         dx, dy = player.sprite_draw_offset
-        screen.blit(sprite, to_screen(player.x + dx, player.y + dy))
+        at = to_screen(player.x + dx, player.y + dy)
+        screen.blit(sprite, at)
+        return sprite, at
 
     weather = getattr(game_state.game, "weather", None)
+    rooms = getattr(game_state.game, "rooms", None)
+    shut = frozenset(rooms.shut_windows(interior.name)) if rooms is not None else frozenset()
+    fire_lit = rooms.fire_lit(interior.name) if rooms is not None else True
     _draw_room(screen, content, interior, art, to_screen, scale, game_state.date, player.feet[1], draw_player,
                clouds=getattr(weather, "clouds", 0.0), storm=getattr(weather, "storm", 0.0),
-               seconds=pygame.time.get_ticks() / 1000.0)
+               seconds=pygame.time.get_ticks() / 1000.0, shut=shut, fire_lit=fire_lit)
+    # The name of what the pointer is over, if it can be used (helper_modules/interior_menus.py)
+    if game_state.info_window is None and getattr(game_state, "time_level", 3) > 1:
+        _draw_hovered(screen, game_map, view_rect, game_state, rect)
 
     # Worn out, the view narrows round the player here too (models/drowsiness.py)
     game = game_state.game
@@ -325,10 +384,13 @@ def draw_interior_view(screen: pygame.Surface, game_map: 'GameMap', view_rect: p
 
 def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'InteriorMap', art: RoomArt,
                to_screen, scale: float, moment, player_y: Optional[float] = None, draw_player=None,
-               clouds: float = 0.0, storm: float = 0.0, seconds: float = 0.0) -> None:
+               clouds: float = 0.0, storm: float = 0.0, seconds: float = 0.0,
+               shut: frozenset = frozenset(), fire_lit: bool = True) -> None:
     """The room as it is at `moment` under `clouds` and `storm`, onto `content`: everything but the drowsy
-    view and the circles. The player, if `draw_player` is given, stands at `player_y` among the furniture;
-    `seconds` moves the fire's flicker."""
+    view and the circles. The player, if `draw_player` is given (it draws him and returns his picture and
+    where it went), stands at `player_y` among the furniture;
+    `seconds` moves the fire's flicker. The windows whose ids are in `shut` have their shutters shut; the
+    fire burns if `fire_lit` (models/interior/room_state.py)."""
 
     def rect(r: pygame.Rect) -> pygame.Rect:
         x0, y0 = to_screen(r.left, r.top)
@@ -342,20 +404,26 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         put(art.floor)
     else:
         _draw_floor(screen, interior, rect, scale)
-    _draw_sky(screen, interior, rect, moment, clouds, storm)
+    for sprite in art.flat:                      # lying on the floor, under everyone
+        put(sprite)
+    _draw_sky(screen, interior, rect, moment, clouds, storm, shut)
     if art.back_wall is not None:
         put(art.back_wall)
     else:
         _draw_back_wall(screen, interior, rect)
+    for window_id in shut:
+        if window_id in art.shutters:
+            put(art.shutters[window_id])
 
     # Furniture, partitions and the player, in order of where they stand
     queue = [(sort_y, sprite) for sort_y, sprite in art.standing]
     queue += [(piece.sort_y, piece) for piece in art.boxes]
     if draw_player is not None:
         queue.append((player_y, None))
+    drawn_player = None
     for _, thing in sorted(queue, key=lambda entry: entry[0]):
         if thing is None:
-            draw_player()
+            drawn_player = draw_player()
         elif isinstance(thing, Sprite):
             put(thing)
         else:
@@ -365,11 +433,20 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         put(art.wall_tops)
     else:
         _draw_wall_tops(screen, interior, rect)
-    _apply_light(screen, content, interior, art, to_screen, scale, moment, clouds, storm, seconds)
+    _apply_light(screen, content, interior, art, to_screen, scale, moment, clouds, storm, seconds, shut, fire_lit)
     strength = flicker(seconds)
-    for glow in art.glows:                     # what gives light is not darkened by it
-        put(glow)
-    for x, y in art.fires:
+    # What gives light is not darkened by it, so the flames come after the light: over the player only while
+    # he stands behind them, else his lit pixels are put back over them
+    flames = art.flames if fire_lit else ()
+    in_front = None
+    if drawn_player is not None and any(player_y >= y for y, _ in flames):
+        in_front = _lit_copy(screen, *drawn_player)
+    frame = int(seconds / FLAME_FRAME_S)
+    for i, (_, frames) in enumerate(flames):
+        put(frames[(frame + i * 3) % len(frames)])
+    if in_front is not None:
+        screen.blit(*in_front)
+    for x, y in (art.fires if fire_lit else ()):
         radius, colour = FIRE_GLOW
         _add_glow(screen, to_screen(x, y), round(radius * scale), tuple(round(c * strength) for c in colour))
     if candles_lit(moment):
@@ -379,9 +456,22 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
             _add_glow(screen, to_screen(x, y), round(radius * scale), colour)
 
 
-def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0) -> pygame.Surface:
+def _lit_copy(screen: pygame.Surface, sprite: pygame.Surface, at: Tuple[int, int]):
+    """The screen's pixels where `sprite` was drawn at `at`, cut to its shape: (surface, where), to put back."""
+    area = pygame.Rect(at, sprite.get_size()).clip(screen.get_clip())
+    if area.width <= 0 or area.height <= 0:
+        return None
+    lit = screen.subsurface(area).convert_alpha()
+    shape = sprite.subsurface(pygame.Rect(area.x - at[0], area.y - at[1], area.width, area.height)).copy()
+    shape.fill((255, 255, 255, 0), special_flags=pygame.BLEND_RGBA_MAX)   # white, keeping its own alpha
+    lit.blit(shape, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    return lit, area.topleft
+
+
+def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0, shut=frozenset(),
+                 fire_lit: bool = True) -> pygame.Surface:
     """The whole room at `moment`, `scale` times its own size, with nobody in it (the Sprite Manager's
-    room preview, build_tools/Sprite_Manager/view_interiors.py)."""
+    room preview, build_tools/Sprite_Manager/view_interiors.py; the how-to sheet's pictures)."""
     w, h = interior.pixel_size
     picture = pygame.Surface((round(w * scale), round(h * scale)))
     picture.fill(BLACK)
@@ -389,18 +479,40 @@ def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0) -> pygame.
     def to_screen(x: float, y: float) -> Tuple[int, int]:
         return round(x * scale), round(y * scale)
 
-    _draw_room(picture, picture.get_rect(), interior, art_for(interior), to_screen, scale, moment)
+    _draw_room(picture, picture.get_rect(), interior, art_for(interior), to_screen, scale, moment,
+               shut=frozenset(shut), fire_lit=fire_lit)
     return picture
 
 
-def _draw_sky(screen, interior, rect, moment, clouds: float = 0.0, storm: float = 0.0) -> None:
+def _draw_hovered(screen, game_map, view_rect, game_state, rect) -> None:
+    """A thin gold frame round what the pointer is over and its name over it: dimmer when out of reach."""
+    from ..helper_modules.interior_menus import hovered, within_reach
+    usable = hovered(game_state, view_rect)
+    if usable is None:
+        return
+    near = within_reach(game_map.map_player, usable)
+    box = rect(usable.hit)
+    colour = (230, 196, 110) if near else (150, 136, 110)
+    pygame.draw.rect(screen, colour, box.inflate(4, 4), 1, border_radius=3)
+    font = getattr(game_state, "font", None)
+    if font is None:
+        return
+    label = font.render(usable.name, True, colour)
+    back = pygame.Surface((label.get_width() + 12, label.get_height() + 4), pygame.SRCALPHA)
+    back.fill((20, 14, 10, 170))
+    spot = back.get_rect(midbottom=(box.centerx, box.top - 6))
+    screen.blit(back, spot)
+    screen.blit(label, label.get_rect(center=spot.center))
+
+
+def _draw_sky(screen, interior, rect, moment, clouds: float = 0.0, storm: float = 0.0, shut=frozenset()) -> None:
     """The sky behind the windows the sky shows through: by the daylight and the clouds, a field's edge at
     its foot by day."""
     light = min(1.0, sum(ambient_light(moment)) / (3 * 230))
     sky = tuple(round(n + (d - n) * light) for d, n in zip(SKY_DAY, SKY_NIGHT))
     sky = overcast(sky, clouds, storm)
     for window in interior.windows:
-        if not window.shows_sky:
+        if not window.shows_sky or window.id in shut:
             continue
         r = rect(window.rect)
         screen.fill(sky, r)
@@ -528,23 +640,23 @@ def _draw_candle_flame(screen: pygame.Surface, at: Tuple[int, int], scale: float
 
 
 def _apply_light(screen, content, interior, art, to_screen, scale, moment, clouds=0.0, storm=0.0,
-                 seconds=0.0) -> None:
+                 seconds=0.0, shut=frozenset(), fire_lit=True) -> None:
     """Multiply the room by its light: the indoor light, the daylight's cones, the fire's and candles' glow."""
     light = pygame.Surface(content.size)
     light.fill(indoor_light(moment))
     origin = content.topleft
     colours = {'window': window_light(moment, clouds, storm), 'hole': window_light(moment, clouds, storm, False),
                'door': door_light(moment, clouds, storm)}
-    for kind, cone in art.cones:
+    for kind, cone, window_id in art.cones:
         colour = colours[kind]
-        if not any(colour):
+        if not any(colour) or window_id in shut:
             continue
         lit = cone.at(scale).copy()
         lit.fill(colour, special_flags=pygame.BLEND_RGB_MULT)
         x, y = to_screen(*cone.pos)
         light.blit(lit, (x - origin[0], y - origin[1]), special_flags=pygame.BLEND_RGB_ADD)
     hearth = interior.piece_used_as("hearth")
-    if hearth is not None:
+    if hearth is not None and fire_lit:
         radius, colour = hearth_light(moment)
         strength = flicker(seconds)
         radius_px = round(radius * scale * (1 + (strength - 1) * 0.3))

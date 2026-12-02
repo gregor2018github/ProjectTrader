@@ -142,7 +142,7 @@ def _unpack(blob: bytes) -> Dict[str, Any]:
 # Serialization
 # ---------------------------------------------------------------------------
 
-def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None, lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None, farm: Any = None, felled_trees: Any = None, ground_items: Any = None, interior: Any = None) -> Dict[str, Any]:
+def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None, lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None, farm: Any = None, felled_trees: Any = None, ground_items: Any = None, interior: Any = None, rooms: Any = None) -> Dict[str, Any]:
     return {
         "save_version": SAVE_VERSION,
         "saved_at": _dt_to_str(datetime.datetime.now()),
@@ -292,6 +292,9 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
         # The building the player is in and where inside (GameMap.interior_to_save, models/interior/); a save
         # without it has them outside, at "position"
         "interior": interior,
+        # What the player changed in the rooms they go into (models/interior/room_state.py); a save without it
+        # has every shutter open and every fire burning
+        "interiors": rooms.to_save() if rooms is not None else None,
     }
 
 
@@ -341,7 +344,7 @@ def _write_frozen(slot: int, frozen: bytes) -> None:
 def save_game(slot: int, game_state: Any, player: Any, depot: Any, goods: List[Any], save_name: str = "", sim: Any = None, fog: Any = None, weather: Any = None, merchant_rank: Any = None, intro: Any = None, council: Any = None, harvest: Any = None,
               lost_sheep: Any = None, chickens: Any = None, troughs: Any = None, eggs: Any = None,
               farm: Any = None, felled_trees: Any = None, ground_items: Any = None,
-              interior: Any = None, background: bool = False) -> None:
+              interior: Any = None, rooms: Any = None, background: bool = False) -> None:
     """Serialize the full game state and write it to the given slot file
     (1-based, or AUTOSAVE_SLOT).
 
@@ -354,7 +357,7 @@ def save_game(slot: int, game_state: Any, player: Any, depot: Any, goods: List[A
     os.makedirs(SAVES_PATH, exist_ok=True)
     data = _serialize_game(game_state, player, depot, goods, save_name, sim, fog, weather, merchant_rank, intro, council,
                            harvest, lost_sheep, chickens, troughs, eggs, farm, felled_trees, ground_items,
-                           interior)
+                           interior, rooms)
 
     if background:
         try:

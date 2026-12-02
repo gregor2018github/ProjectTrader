@@ -1,6 +1,6 @@
 # Interiors: going into buildings
 
-Status: **Phases 1 to 3 built** (2026-12-02): the engine, the asset pipeline, and the Farmhouse lit, heard and agreeing with its deed. Phase 4 (using the house: the bed, the chest, the shutters) next. The first interior is the Farmhouse (`House_22`, Tiled object 760,
+Status: **Phases 1 to 4 built** (2026-12-02): the engine, the asset pipeline, the Farmhouse lit, heard and agreeing with its deed, and used: its bed, chest, hearth, shutters and door. What comes later (§5) is next. The first interior is the Farmhouse (`House_22`, Tiled object 760,
 its door the `Doors` point 761), the home the player can buy.
 
 ## 1. The look we are aiming for
@@ -304,7 +304,7 @@ density, wall height and palette are fixed here, and everything after builds on 
    the room gets an open hearth, as the deed says.
 2. **Going in:** by walking into the door, and by "Enter" in the house menu.
 3. **Laying out rooms:** in Tiled, with `build_walls.py` laying the walls from the room's outline.
-4. **The chest:** gives home storage in Phase 4, 4 slots of 50.
+4. **The chest:** gives home storage in Phase 4: 20 single slots, one thing each (the user's choice when Phase 4 was built; 4 slots of 50 was the first idea).
 5. **Furniture:** fixed for now, laid out in Tiled. Buying and placing your own furniture comes later.
 
 ## 7. Phase 0: the look test
@@ -498,4 +498,44 @@ pieces, the cupboard and the loom.
 - The sprite in the `Houses.png` collection Tiled shows is still the old one with the chimney.
 
 **Tests:** `tests/models/test_interior_light.py` and `tests/models/test_interior_sounds.py`.
+
+## 11. Phase 4: what was built
+
+**The chest** is a storage in the depot like a warehouse:
+- The home's own record (`properties["houses"]`, `Depot.buy_home`) holds `HOME_CHEST_SLOTS` (20) slots
+  of `HOME_CHEST_SLOT_SIZE` (1).
+- `Depot.warehouse_entry` finds it by the house's Tiled id, so purchases, the priority list,
+  carrying to and from it and the filters use it like any storage. It is last in the priority list
+  when bought.
+- A home bought before it had a chest gets one on loading (`settle_storage`).
+- It opens in the warehouses' inventory window, called "Farmhouse chest", subtitle "Chest".
+
+**Using things inside** (`src/ui/helper_modules/interior_menus.py`):
+- A click on the bed, the chest, the hearth, the shuttered window or the door's gap opens its menu,
+  a house menu with its name over it. It opens only within `USE_REACH` of where the thing is reached
+  from (the floor in front of it, or under the window); farther off, "Step closer."
+- The menus: **Rest** (the rest clock), **Open the Chest**, **Put Out the Fire** / **Light the Fire**,
+  **Close the Shutters** / **Open the Shutters**, and **Leave**.
+- The view frames the thing under the pointer in gold with its name over it, dimmer when out of
+  reach.
+
+**The room's state** (`src/models/interior/room_state.py`, owned by Game as `rooms`, saved under
+`"interiors"`) holds the shutters shut, by window id, and the fire out:
+- Shut shutters are drawn over the wall. `build_room.py` paints `shutters_<id>.png` for each
+  shuttered window, from `farmhouse_pieces.closed_shutters`. The sky and the daylight's cone are shut
+  out with them.
+- A cold hearth has no flames, light, glow or crackle.
+
+**The how-to sheet** `HOME` (`how_to_sheet.py`) shows the first time the player goes in. Its three
+cards are drawn from the room itself (`how_to_pictures.room`, `room_picture` with the room's state):
+going in, using the bed and the chest, and the shutters and the fire.
+
+**The controls overview** has two lines for it.
+
+**Tests:**
+- `tests/models/test_depot_home_chest.py`: the chest's slots, purchases, carrying, filters, and an older
+  save.
+- `tests/ui/test_interior_menus.py`: what is offered, reach, the state and its save, the drawing, and
+  the sheet's pictures.
+- `tests/models/test_home.py`: updated, since a home now holds goods in its chest.
 

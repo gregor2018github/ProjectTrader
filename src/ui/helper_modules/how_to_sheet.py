@@ -49,6 +49,7 @@ BUILDING_HAMMER = "building_hammer"
 BUCKET = "bucket"
 BUILD_MODE = "build_mode"
 LAND = "land"
+HOME = "home"
 
 HOW_TOS: Dict[str, HowTo] = {
     FELLING_AXE: HowTo(
@@ -86,6 +87,15 @@ HOW_TOS: Dict[str, HowTo] = {
                              "nothing.", pictures.PlanPicture),
             ("Raise it", "Take the *building hammer* from your inventory (*I*), carry its goods and *hold* "
                          "the button on the plan.", pictures.BuildPicture),
+        )),
+    HOME: HowTo(
+        "Your Home", "Settle in!", "home_howto", (
+            ("Go in", "*Walk into the door* of a house you own to go in. To leave, walk out through the gap in "
+                      "the front wall.", pictures.GoInPicture),
+            ("Use what is there", "Step up to the *bed* to rest, to the *chest* to keep goods in it: twenty "
+                                  "things, one each.", pictures.UsePicture),
+            ("Light and fire", "Shut the *shutters* against the day, put out the *fire* or light it again; "
+                               "the room keeps it so.", pictures.LightPicture),
         )),
     LAND: HowTo(
         "Choosing Land", "Choose land", "land_howto", (

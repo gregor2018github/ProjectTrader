@@ -87,6 +87,18 @@ def _toggle_chart_good(good: 'Good', goods: List['Good'], game_state: 'GameState
     game_state.sync_quicktrade_fields()
 
 
+def _map_view_rect(game_state: 'GameState') -> Optional[pygame.Rect]:
+    """The module the map (or the room the player is in) is drawn in, as the game lays the modules out."""
+    from ..config.constants import SCREEN_HEIGHT, MODULE_WIDTH
+    if game_state.left_side_mode == "map" and game_state.right_side_mode == "map":
+        return pygame.Rect(0, 60, MODULE_WIDTH * 2, SCREEN_HEIGHT - 120)
+    if game_state.left_side_mode == "map":
+        return pygame.Rect(0, 60, MODULE_WIDTH, SCREEN_HEIGHT - 120)
+    if game_state.right_side_mode == "map":
+        return pygame.Rect(MODULE_WIDTH, 60, MODULE_WIDTH, SCREEN_HEIGHT - 120)
+    return None
+
+
 def handle_mouse_click(pos: Tuple[int, int],
                        buttons: Dict[str, pygame.Rect],
                        game_state: 'GameState',
@@ -119,7 +131,15 @@ def handle_mouse_click(pos: Tuple[int, int],
             return
 
     # Handle map object clicks (houses) if map is visible and not paused
-    # (inside a building the town's houses and figures are not there to click: models/interior/)
+    # Inside a building, what is in the room (ui/helper_modules/interior_menus.py); the town's houses and
+    # figures are not there to click (models/interior/)
+    if game_state.is_map_visible and game_state.time_level > 1 and game_state.game.game_map.inside:
+        from ..ui.helper_modules.interior_menus import handle_click as interior_click
+        view_rect = _map_view_rect(game_state)
+        if (view_rect is not None and view_rect.collidepoint(pos)
+                and not any(r.collidepoint(pos) for r in getattr(game_state, "effect_circle_rects", []))
+                and interior_click(game_state, pos, view_rect)):
+            return
     if game_state.is_map_visible and game_state.time_level > 1 and not game_state.game.game_map.inside:
         # Check if we clicked on a house that is hoverable (in range)
         # We need the map view rect for this. The map view takes up the remaining space

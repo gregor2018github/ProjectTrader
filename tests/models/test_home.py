@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.models import home_price
+from src.config.constants import HOME_CHEST_SLOT_SIZE, HOME_CHEST_SLOTS
 from src.models.depot import HOMES
 from src.models.home_price import HomeQuote, quote
 from src.models.institutions.home import Home
@@ -112,7 +113,9 @@ def test_a_home_bought_is_property_and_a_building(depot, game_state):
     assert depot.buy_home(home, 935, game_state)
     assert home.is_owned and depot.owns_home(760)
     assert depot.money == money - 935
-    assert depot.properties[HOMES] == [{"tmx_id": 760, "name": "Farmhouse", "buy_price": 935.0}]
+    entry, = depot.properties[HOMES]
+    assert {k: entry[k] for k in ("tmx_id", "name", "buy_price")} == {"tmx_id": 760, "name": "Farmhouse",
+                                                                    "buy_price": 935.0}
     assert depot.get_property_value() == 935 and depot.get_property_count() == 1
     assert depot.property_expenditures == 935 and depot.land_expenditures == 0
     assert depot.net_wealth([]) == pytest.approx(wealth)             # coin turned into a house
@@ -132,11 +135,12 @@ def test_a_home_is_not_bought_without_the_money_or_twice(depot, game_state):
     assert len(depot.home_entries()) == 1 and depot.money == 5000 - 935
 
 
-def test_a_home_holds_no_goods(depot, game_state):
+def test_a_home_holds_goods_only_in_its_chest(depot, game_state):
+    """Its chest is a storage of single slots (tests/models/test_depot_home_chest.py has the rest)."""
     depot.money = 5000
     room = depot.total_capacity()
     depot.buy_home(make_home(), 935, game_state)
-    assert depot.total_capacity() == room
+    assert depot.total_capacity() == room + HOME_CHEST_SLOTS * HOME_CHEST_SLOT_SIZE
 
 
 # -- resting in it ------------------------------------------------------------

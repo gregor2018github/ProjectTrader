@@ -209,6 +209,8 @@ STARTING_STORAGE_SLOTS = 5          # slots of the starting storage, which is no
 INITIAL_STORAGE_CAPACITY = STARTING_STORAGE_SLOTS * SLOT_SIZE  # how many items the player can store at the start
 PACK_SLOTS = 10                     # slots of the pack the player carries goods in
 PACK_SLOT_SIZE = 1                  # units of one good a pack slot holds: what the player carries by hand
+HOME_CHEST_SLOTS = 20               # slots of the chest in a home the player owns (models/interior/, the Farmhouse's)
+HOME_CHEST_SLOT_SIZE = 1            # units of one good a chest slot holds: single things, as in the hands
 
 # TRADING LICENSE CONSTANTS
 # A new game's licences (and every licence's fee per season) are in assets/data/goods.json

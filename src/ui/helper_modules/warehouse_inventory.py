@@ -59,18 +59,22 @@ class WarehouseInventory(InventoryWindow):
         self.picker: Optional[GoodsPicker] = None
 
         # Names of the storages in the priority list
+        from ...models.institutions.home import Home
         from ...models.institutions.warehouse import Warehouse as WarehouseHouse
         self.storage_names: Dict[Any, str] = {START: STARTING_STORAGE_NAME}
         for house in game_state.game.game_map.tmx_map.houses:
             if isinstance(house, WarehouseHouse):
                 self.storage_names[house.tmx_id] = house.display_name or (house.name or "Warehouse").split('_')[0]
+            elif isinstance(house, Home):          # a home's chest (models/interior/)
+                self.storage_names[house.tmx_id] = f"{house.display_name or 'Home'} chest"
 
         if self.key == START:
             slot_count, slot_size = len(self.depot.starting_slots), SLOT_SIZE
         else:
             entry = self.depot.warehouse_entry(self.key) or {}
-            slot_count = len(entry.get("slots", [])) or warehouse.buy_slots
-            slot_size = entry.get("slot_size", warehouse.buy_slot_size)
+            # A home's chest has no Buy_slots of its own: its record holds them (Depot.buy_home)
+            slot_count = len(entry.get("slots", [])) or getattr(warehouse, "buy_slots", 0)
+            slot_size = entry.get("slot_size") or getattr(warehouse, "buy_slot_size", SLOT_SIZE)
         warehouse_section = SlotSection(WAREHOUSE, slot_count, slot_size, SETTINGS_RULE_Y + 14,
                                         "Slots in use", "Stored", reservations=True,
                                         max_rows=MAX_SLOT_ROWS)
@@ -94,7 +98,9 @@ class WarehouseInventory(InventoryWindow):
         return self.depot.storage_accepts(self.key)
 
     def _titles(self) -> Tuple[str, str]:
-        return self.storage_names.get(self.key, "Warehouse"), "Warehouse Inventory"
+        from ...models.institutions.home import Home
+        kind = "Chest" if isinstance(self.house, Home) else "Warehouse Inventory"   # a home's chest
+        return self.storage_names.get(self.key, "Warehouse"), kind
 
     def _read_slots(self) -> Dict[str, List[Dict[str, Any]]]:
         return {

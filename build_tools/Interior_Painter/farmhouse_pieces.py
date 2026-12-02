@@ -292,6 +292,29 @@ def _shuttered_window(c, r, cx, top):
     return ('window', pygame.Rect(x0, top, w, h))
 
 
+def closed_shutters(w, h):
+    """The two shutters swung shut over a window's opening of `w` x `h`: boards with a ledge top and
+    bottom, a dark gap where they meet and an iron latch across it. Drawn over the wall when shut."""
+    r = rng('shutters', w, h)
+    c = Canvas(w, h)
+    half = w // 2
+    for x0, bw in ((0, half), (half, w - half)):
+        c.rect(x0, 0, bw, h, shade(PLANK, 0.85), r, 'v')
+        for y in range(h):
+            c.darken(x0 + bw // 2, y, 0.78)              # the join of its two boards
+        for ly in (3, h - 4):                            # ledges, a nail at each end
+            for x in range(x0, x0 + bw):
+                c.put(x, ly, shade(PLANK, 0.7))
+            c.put(x0 + 2, ly, IRON)
+            c.put(x0 + bw - 3, ly, IRON)
+    for y in range(h):
+        c.put(half, y, shade(TIMBER, 0.42))              # the gap where they meet
+    for x in range(half - 3, half + 4):                  # the latch
+        c.put(x, h // 2, IRON)
+    c.put(half + 3, h // 2 - 1, shade(IRON, 1.3))
+    return c.surface
+
+
 def _straw_hole(c, r, cx, top):
     """A ragged hole in the daub stuffed with straw; a little light shows between the straws."""
     w, h = 20, 18

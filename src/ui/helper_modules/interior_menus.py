@@ -1,0 +1,174 @@
+"""Using what is in a room (docs/interiors.md, 3.5): a click on it within reach opens its menu.
+
+    the bed            Rest: the clock to rest by (rest_window.py), as the home's own "Rest" outside
+    the chest          Open the Chest: the home's storage (Depot's home chest, HOME_CHEST_SLOTS single slots),
+                       in the warehouses' inventory window
+    the hearth         Put Out the Fire / Light the Fire (models/interior/room_state.py: its light, flames and
+                       crackle go with it)
+    a shuttered window Close the Shutters / Open the Shutters (the daylight through it with them)
+    the door           Leave
+
+`usable_at` finds the thing under a point of the room, `within_reach` whether the player is near enough
+(USE_REACH px from where it is reached: the floor in front of it, or under a window), and `show_menu` opens
+its menu, a house menu (house_click_menu.HouseMenu) with its name over it. The view marks the thing the
+pointer is over (`hovered`).
+"""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
+
+import pygame
+
+from ...config.constants import TILE_SIZE
+
+if TYPE_CHECKING:
+    from ...game_state import GameState
+
+USE_REACH = 56                 # px of the room between the player's middle and where a thing is reached from
+WINDOW_REACH_DEPTH = 40        # px of floor in front of the back wall a window is reached from
+
+REST, CHEST = "Rest", "Open the Chest"
+FIRE_OUT, FIRE_LIGHT = "Put Out the Fire", "Light the Fire"
+SHUT, OPEN = "Close the Shutters", "Open the Shutters"
+LEAVE = "Leave"
+FAR = "Step closer."
+
+
+@dataclass
+class Usable:
+    """Something in the room that does something: its name, what a click on it hits, where it is reached from."""
+    kind: str                  # bed, chest, hearth, window, door
+    name: str
+    hit: pygame.Rect
+    reach: pygame.Rect
+    target: Any
+
+    @property
+    def display_name(self) -> str:    # for the house menu's title
+        return self.name
+
+
+def usables(interior) -> List[Usable]:
+    found = []
+    for piece in interior.pieces:
+        if piece.use not in ("bed", "chest", "hearth"):
+            continue
+        # Its footprint and what of it stands up above that (`height`: for a picture, the part over its foot)
+        hit = pygame.Rect(piece.rect.x, piece.rect.y - piece.height, piece.rect.w, piece.rect.h + piece.height)
+        found.append(Usable(piece.use, piece.name or piece.use.title(), hit, piece.rect, piece))
+    for window in interior.windows:
+        if window.shutters:
+            reach = pygame.Rect(window.rect.x, interior.floor.top, window.rect.w, WINDOW_REACH_DEPTH)
+            found.append(Usable("window", "Shuttered Window", window.rect.inflate(16, 8), reach, window))
+    for ex in interior.exits:
+        found.append(Usable("door", "Door", ex.rect, ex.rect, ex))
+    return found
+
+
+def usable_at(interior, point: Tuple[float, float]) -> Optional[Usable]:
+    """The thing under a point of the room; the one standing nearest the viewer where they overlap."""
+    hits = [u for u in usables(interior) if u.hit.collidepoint(point)]
+    return max(hits, key=lambda u: u.reach.bottom) if hits else None
+
+
+def within_reach(player, usable: Usable) -> bool:
+    cx, cy = player.x + player.width / 2, player.y + player.height
+    reach = usable.reach
+    dx = max(reach.left - cx, 0, cx - reach.right)
+    dy = max(reach.top - cy, 0, cy - reach.bottom)
+    return (dx * dx + dy * dy) ** 0.5 <= USE_REACH
+
+
+def screen_to_room(game_map, view_rect: pygame.Rect, pos: Tuple[int, int]) -> Tuple[float, float]:
+    """A point on the screen as a point of the room the player is in (the inverse of Camera.apply)."""
+    content = view_rect.inflate(-10, -10)
+    camera = game_map.interior_camera
+    scale = round(TILE_SIZE * camera.zoom) / TILE_SIZE
+    return ((pos[0] - content.x + round(camera.x * scale)) / scale,
+            (pos[1] - content.y + round(camera.y * scale)) / scale)
+
+
+def house_of(game_state: 'GameState') -> Optional[Any]:
+    """The building on the town map whose inside the player is in."""
+    game_map = game_state.game.game_map
+    if game_map.interior is None:
+        return None
+    return next((h for h in game_map.tmx_map.houses if getattr(h, "interior", "") == game_map.interior.name), None)
+
+
+def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Callable[[], None]]]:
+    rooms = game_state.game.rooms
+    room = game_state.game.game_map.interior.name
+    if usable.kind == "bed":
+        def rest():
+            from .rest_window import open_rest_window
+            open_rest_window(game_state)
+        return [(REST, rest)]
+    if usable.kind == "chest":
+        house = house_of(game_state)
+        if house is None or game_state.game.depot.warehouse_entry(house.tmx_id) is None:
+            return []
+
+        def open_chest():
+            from .warehouse_inventory import open_warehouse_inventory
+            open_warehouse_inventory(game_state, house, house.tmx_id)
+        return [(CHEST, open_chest)]
+    if usable.kind == "hearth":
+        lit = rooms.fire_lit(room)
+
+        def fire():
+            rooms.set_fire(room, not lit)
+            game_state.show_hint("You let the fire die down." if lit else "You stir the embers back into a fire.")
+        return [(FIRE_OUT if lit else FIRE_LIGHT, fire)]
+    if usable.kind == "window":
+        shut = rooms.shutters_shut(room, usable.target.id)
+
+        def shutters():
+            rooms.toggle_shutters(room, usable.target.id)
+        return [(OPEN if shut else SHUT, shutters)]
+    if usable.kind == "door":
+        def leave():
+            from .building_entry import leave_building
+            leave_building(game_state)
+        return [(LEAVE, leave)]
+    return []
+
+
+def show_menu(game_state: 'GameState', usable: Usable, click_pos: Tuple[int, int]) -> bool:
+    """Open the thing's menu if the player can reach it, else say to step closer. Whether it took the click."""
+    from .house_click_menu import HouseMenu
+    player = game_state.game.game_map.map_player
+    if not within_reach(player, usable):
+        game_state.show_hint(FAR)
+        return True
+    options = options_for(game_state, usable)
+    if not options:
+        return False
+    actions = dict(options)
+
+    def callback(option: str) -> None:
+        game_state.info_window = None
+        game_state.active_house_menu = None
+        action = actions.get(option)
+        if action is not None:
+            action()
+
+    game_state.info_window = HouseMenu(game_state.screen, usable, [label for label, _ in options], game_state.font,
+                                       game_state, click_pos=click_pos, callback=callback)
+    return True
+
+
+def handle_click(game_state: 'GameState', pos: Tuple[int, int], view_rect: pygame.Rect) -> bool:
+    """A click on the room in `view_rect`: the menu of what it hit. Whether it took the click."""
+    game_map = game_state.game.game_map
+    usable = usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos))
+    return usable is not None and show_menu(game_state, usable, pos)
+
+
+def hovered(game_state: 'GameState', view_rect: pygame.Rect) -> Optional[Usable]:
+    """What the pointer is over in the room, if anything."""
+    game_map = game_state.game.game_map
+    pos = pygame.mouse.get_pos()
+    if not view_rect.inflate(-10, -10).collidepoint(pos):
+        return None
+    return usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos))

@@ -15,8 +15,9 @@ objects from the furniture collection, windows on `Windows` and what hangs on th
   ends, at every partition and evenly between (kept clear of windows and what hangs there), the soot
   heaviest over the hearth and lightest over byre floor, then the windows and wall decorations;
 - paints the walls' tops round the room with a gap at each exit (`<room>/wall_tops.png`, as big as the
-  map), each partition to its length (`<room>/partition_<id>.png`) and each exit's sill
-  (`<room>/threshold_<id>.png`).
+  map), each partition to its length (`<room>/partition_<id>.png`), each exit's sill
+  (`<room>/threshold_<id>.png`) and each shuttered window's shutters shut (`<room>/shutters_<id>.png`, drawn
+  over the wall while the player has them shut).
 
 Painting is deterministic; files are only written when they change (what they replace is kept, as by
 paint_interiors.py). Run it again after changing the room in Tiled, with Tiled closed or the map reloaded
@@ -219,6 +220,11 @@ def build(name: str, write: bool) -> Writer:
 
     for obj in partitions:
         writer.picture(out / f"partition_{obj.get('id')}.png", fp.hurdle(_rect(obj).h))
+    for obj in room.objects('Windows'):                  # the shutters shut, drawn over the wall when they are
+        key = _props(obj).get('Kind') or obj.get('name') or 'window_shuttered'
+        if key == 'window_shuttered':
+            r = _rect(obj)
+            writer.picture(out / f"shutters_{obj.get('id')}.png", fp.closed_shutters(r.w, r.h))
     for obj in room.objects('Exits'):
         writer.picture(out / f"threshold_{obj.get('id')}.png", fp.threshold(_rect(obj).w))
     return writer

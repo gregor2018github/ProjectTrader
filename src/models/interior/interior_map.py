@@ -79,6 +79,8 @@ class Exit:
 class Window:
     rect: pygame.Rect
     kind: str = "window_shuttered"
+    id: int = 0                      # its Tiled object id: which window a room's state means
+    shutters: Optional[str] = None   # the picture of its shutters shut, if it has shutters
 
     @property
     def shows_sky(self) -> bool:
@@ -242,7 +244,8 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                                         flat=bool(p.get("Flat", False)), solid=bool(p.get("Solid", True)),
                                         use=str(p.get("Use", "")).strip().lower()))
             elif layer.name == "Windows":
-                windows.append(Window(_rect(obj), str(p.get("Kind") or obj.name or "window_shuttered")))
+                windows.append(Window(_rect(obj), str(p.get("Kind") or obj.name or "window_shuttered"), int(obj.id),
+                                      _picture(folder, f"shutters_{obj.id}.png")))
             elif layer.name == "Exits":
                 exits.append(Exit(_rect(obj), int(p.get("Outside_door", 0)),
                                   _picture(folder, f"threshold_{obj.id}.png")))

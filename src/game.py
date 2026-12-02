@@ -14,6 +14,7 @@ from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
 from .ui.layout_modules.interior_view import draw_interior_view
 from .ui.helper_modules.building_entry import Doorways
 from .models.interior.interior_sounds import INDOOR_MUFFLE, RAIN_ON_ROOF, HouseSounds, hearth_volume
+from .models.interior.room_state import RoomStates
 from .ui.helper_modules.building_hammer import BuildingHammer
 from .ui.helper_modules.felling_axe import FellingAxe
 from .ui.helper_modules.water_bucket import WaterBucket
@@ -222,6 +223,8 @@ class Game:
         self.lost_sheep_map: LostSheepOnMap = LostSheepOnMap(self.lost_sheep, self.game_map.tmx_map)
         # Going into buildings by their doors and out again (ui/helper_modules/building_entry.py)
         self.doorways: Doorways = Doorways(self.game_map.tmx_map.houses)
+        # What the player changed in the rooms: shutters shut, a fire put out (models/interior/room_state.py)
+        self.rooms: RoomStates = RoomStates()
         # The pen's chickens: a new game's flock drawn from its seed (models/chickens.py), a save's loaded
         self.flock: Flock = Flock.new(self.sim.seed, self.state.date)
         self.game_map.tmx_map.dress_chickens(self.flock.hens, self.state.date)
@@ -365,6 +368,8 @@ class Game:
         self.game_map.restore_map_fog(save_data.get("fog"))
         # A save made inside a building puts the player back in it (models/interior/); without it, outside
         self.game_map.restore_interior(save_data.get("interior"))
+        # ...as the player left its rooms: a save without it has every shutter open and every fire burning
+        self.rooms.load(save_data.get("interiors"))
         self.weather.load(save_data.get("weather"))
         # The crops follow the calendar, so they need nothing from the save (older saves' "fields" is ignored),
         # but for how far the harvest has got (a save without it has nothing cut)
@@ -1119,7 +1124,8 @@ class Game:
                     self.ambience.update(self.game_map.tmx_map, self.game_map.map_player, self.state.date, heard,
                                          self.weather.rain, at=self.game_map.town_feet, muffle=INDOOR_MUFFLE,
                                          rain_muffle=RAIN_ON_ROOF,
-                                         hearth=hearth_volume(self.game_map.interior, self.game_map.map_player.feet))
+                                         hearth=(hearth_volume(self.game_map.interior, self.game_map.map_player.feet)
+                                                 if self.rooms.fire_lit(self.game_map.interior.name) else 0.0))
                 else:
                     self.ambience.update(self.game_map.tmx_map, self.game_map.map_player, self.state.date, heard,
                                          self.weather.rain)
@@ -1410,7 +1416,7 @@ class Game:
                   harvest=self.game_map.tmx_map.harvest, lost_sheep=self.lost_sheep, chickens=self.flock,
                   troughs=self.troughs, eggs=self.nest, farm=self.farm,
                   felled_trees=self.felled_trees, ground_items=self.ground_items,
-                  interior=self.game_map.interior_to_save(), background=background)
+                  interior=self.game_map.interior_to_save(), rooms=self.rooms, background=background)
 
     def reset_autosave_timer(self) -> None:
         """Start a full autosave interval from now (e.g. after loading a save)."""
