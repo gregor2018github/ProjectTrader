@@ -124,6 +124,25 @@ def test_a_gate_stays_open_when_the_map_is_rebuilt():
     assert next(h for h in tmx.houses if isinstance(h, Gate)).is_open
 
 
+def test_a_barrel_shows_how_full_it_is():
+    import os
+    from src.models.player_farm_pictures import barrel_level_file
+    farm, owner, tmx, on_map = _map_farm()
+    later = START_DATE + datetime.timedelta(days=3)
+    farm.update(later, owner)
+    barrel_id = farm.layout.of_kind("water_barrel")[0].id
+    capacity = farm.barrel_capacity()
+    for litres, level in ((capacity, 4), (capacity * 0.5, 2), (capacity * 0.6, 3), (0.1, 1), (0.0, 0)):
+        farm.barrels[barrel_id] = litres
+        assert farm.barrel_level(barrel_id) == level, litres
+        on_map.sync(later)
+        house = on_map.houses[barrel_id]
+        assert house.water_level == level and house.image is on_map._barrel(level)
+    assert on_map._barrel(0).get_size() == on_map._barrel(4).get_size()
+    for level in range(5):                                  # every level is painted (farm_water_painter.py)
+        assert os.path.exists(os.path.join("assets", "map_sprites", "houses", barrel_level_file(level)))
+
+
 def test_the_troughs_show_what_is_in_them():
     farm, owner, tmx, on_map = _map_farm()
     later = START_DATE + datetime.timedelta(days=3)

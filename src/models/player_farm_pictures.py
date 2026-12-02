@@ -9,7 +9,8 @@ grain, water, bread, herbs, fish and meat), the fence and its gates
 yet is drawn here and listed in ``docs/chicken_farm.md`` for the artist. The water barrel and the well
 (``farm_water/water_barrel.png``, ``farm_water/farm_well.png``, painted by
 ``build_tools/Sprite_Manager/farm_water_painter.py`` after the town's well; ``barrel_picture``,
-``well_picture``) are drawn by code here only if their pictures are missing.
+``well_picture``) are drawn by code here only if their pictures are missing; the barrel has a picture
+per level of water, in quarters (``water_barrel_<0..3>.png``, 0 empty, the full one ``water_barrel.png``).
 
 - a trough of a food with no picture of its own (``tinted_feed``: the grain
   picture tinted by ``FOOD_TINTS``; Bread, Herbs, Fish and Meat have theirs,
@@ -97,9 +98,14 @@ def _painted(file_name: str, tile: int) -> Optional[pygame.Surface]:
     return pygame.transform.scale_by(image, tile / TILE_PX)
 
 
-def barrel_picture(tile: int) -> pygame.Surface:
-    """A rain barrel standing on a tile: its painted picture, else a stand-in drawn here."""
-    painted = _painted(BARREL_FILE, tile)
+def barrel_level_file(level: int) -> str:
+    """The barrel's picture `level` quarters full: water_barrel.png full, water_barrel_<0..3>.png lower."""
+    return BARREL_FILE if level >= 4 else f"farm_water/water_barrel_{max(0, level)}.png"
+
+
+def barrel_picture(tile: int, level: int = 4) -> pygame.Surface:
+    """A rain barrel standing on a tile, `level` quarters full: its painted picture, else a stand-in drawn here."""
+    painted = _painted(barrel_level_file(level), tile) or _painted(BARREL_FILE, tile)
     if painted is not None:
         return painted
     w, h = tile, int(tile * 1.4)

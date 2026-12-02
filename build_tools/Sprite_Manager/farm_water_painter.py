@@ -402,8 +402,17 @@ def _barrel_rx(y):
     return B_RX_END + (B_RX_BELLY - B_RX_END) * math.sin(math.pi * max(0.0, min(1.0, t)))
 
 
-def paint_barrel():
+#: The barrel's water levels, in quarters: 4 brim full (water_barrel.png), 0 empty (water_barrel_0.png)
+BARREL_LEVELS = 4
+#: The inside of the staves seen above water standing lower, in shadow, darkest deep down
+INNER_WOOD = (92, 62, 38)
+
+
+def paint_barrel(level=BARREL_LEVELS):
+    """The barrel with water `level` quarters up (BARREL_LEVELS full): the lower the water, the more of
+    the staves' shadowed inside shows above it and the darker it lies; empty, only the inside and its floor."""
     rng = random.Random(zlib.crc32(b'water_barrel'))
+    fill = level / BARREL_LEVELS
     canvas = Canvas(B_SIZE)
     _shadow(canvas, B_CX + 2, B_BOTTOM + B_RY - 1, B_RX_BELLY + 2, B_RY + 2, 70)
     staves = [_wood(PALETTE, rng, (132, 92, 56), grey_chance=0.15) for _ in range(STAVES)]
@@ -455,33 +464,51 @@ def paint_barrel():
             outer = (dx / (B_RX_END + 0.5)) ** 2 + (dy / (B_RY + 0.5)) ** 2
             if outer > 1:
                 continue
-            inner = (dx / (B_RX_END - 1.2)) ** 2 + (dy / (B_RY - 0.9)) ** 2
+            inner_ry = B_RY - 0.9
+            inner = (dx / (B_RX_END - 1.2)) ** 2 + (dy / inner_ry) ** 2
+            # the water's surface shows below this row: the whole opening when full, none when empty
+            waterline = inner_ry * (1 - 2 * fill) - 0.5
             if inner > 1:
                 col = shade(PALETTE.end_grain, 1.05 - 0.25 * (dx / B_RX_END) - 0.12 * (dy / B_RY))
-            else:
+            elif fill > 0 and dy >= waterline:
                 t = (dx / B_RX_END + 1) / 2
                 col = tuple(round(a * (1 - t) + b * t) for a, b in zip(WATER_SKY, WATER))
-                if dy < -0.8:
+                if fill < 1:
+                    col = shade(col, 0.62 + 0.3 * fill)  # lower in the barrel, less sky in it
+                elif dy < -0.8:
                     col = shade(col, 0.78)              # the rim's shadow on the water
+            else:
+                # the staves' inside, lit from the left and darker down towards the water or the floor
+                down = (dy + inner_ry) / (2 * inner_ry)
+                col = shade(INNER_WOOD, 0.95 - 0.45 * down + 0.18 * (-dx / B_RX_END))
+                if fill == 0 and dy > 0.6:
+                    col = shade(INNER_WOOD, 0.4)        # the dry floor, deep down
             canvas.put(x, y, col)
     for x in range(B_CX - B_RX_END, B_CX + B_RX_END):
         s = _ellipse_s(x - B_CX + 0.5, B_RX_END + 0.5)
         canvas.put(x, round(B_TOP - B_RY * s) - 1, WOOD_INK)
-    for x, y in ((B_CX - 5, B_TOP), (B_CX - 4, B_TOP), (B_CX - 3, B_TOP + 1), (B_CX + 2, B_TOP - 1)):
-        canvas.put(x, y, WATER_SHINE)
+    shine = ((B_CX - 5, B_TOP), (B_CX - 4, B_TOP), (B_CX - 3, B_TOP + 1), (B_CX + 2, B_TOP - 1))
+    if 0 < fill < 1:
+        shine = ((B_CX - 4, B_TOP + 1), (B_CX - 3, B_TOP + 1))     # a glint on the low water only
+    for x, y in shine if fill > 0 else ():
+        canvas.put(x, y, WATER_SHINE if fill == 1 else WATER_SKY)
     # the tap: a wooden spigot low on the front, a drip under it, a darker wet patch on the ground
     tx, ty = B_CX + 4, B_BOTTOM - 4
     for x, y, c in ((tx, ty, WOOD_INK), (tx + 1, ty, WOOD_INK), (tx + 2, ty, WOOD_INK),
                     (tx, ty + 1, (150, 110, 70)), (tx + 1, ty + 1, (130, 94, 60)), (tx + 2, ty + 1, (100, 70, 44)),
                     (tx + 1, ty - 1, (150, 110, 70)), (tx + 1, ty - 2, WOOD_INK), (tx + 3, ty + 1, WOOD_INK),
                     (tx, ty + 2, WOOD_INK), (tx + 1, ty + 2, WOOD_INK), (tx + 2, ty + 2, WOOD_INK),
-                    (tx + 2, ty + 3, WATER_SKY)):
-        canvas.put(x, y, c)
+                    (tx + 2, ty + 3, WATER_SKY if fill > 0 else None)):
+        if c is not None:                           # an empty barrel does not drip
+            canvas.put(x, y, c)
     _tufts(canvas, rng, [(B_CX - B_RX_END - 1, B_BOTTOM + 2), (B_CX + B_RX_END, B_BOTTOM + 3)])
     return canvas.surface
 
 
-PICTURES = {'farm_well.png': paint_well, 'water_barrel.png': paint_barrel}
+PICTURES = {'farm_well.png': paint_well, 'water_barrel.png': paint_barrel,
+            # the barrel lower than full, its level in quarters (player_farm_pictures.barrel_picture)
+            **{f'water_barrel_{level}.png': (lambda level=level: paint_barrel(level))
+               for level in range(BARREL_LEVELS)}}
 
 
 def preview(path):

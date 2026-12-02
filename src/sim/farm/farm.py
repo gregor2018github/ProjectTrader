@@ -719,6 +719,13 @@ class Farm:
             return 0.0
         return max(0.0, self.barrel_capacity() - self.barrels.get(barrel_id, 0.0))
 
+    def barrel_level(self, barrel_id: int) -> int:
+        """How full a barrel looks, in quarters: 0 empty, 4 full, any drop showing as a quarter."""
+        held = self.barrels.get(barrel_id, 0.0)
+        if held <= 1e-6:
+            return 0
+        return max(1, min(4, math.ceil(held / max(1e-9, self.barrel_capacity()) * 4 - 1e-9)))
+
     def fill_barrel(self, barrel_id: int, litres: float) -> Outcome:
         """Pour up to `litres` of water into a barrel; its ``amount`` is the litres it took."""
         room = self.barrel_room(barrel_id)

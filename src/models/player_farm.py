@@ -374,6 +374,7 @@ class FarmOnMap:
             self._signature = signature
             self._rebuild(now)
         self.show_troughs()
+        self.show_barrels()
         self._sync_chickens(now)
         self.ground.update(self.farm)
 
@@ -446,11 +447,13 @@ class FarmOnMap:
                            house_class="Trough")
             collision = pygame.Rect(footprint.left + 3, footprint.top + 12, footprint.width - 5, 17)
         else:
-            picture = self._picture(kind, lambda: barrel_picture(self.tile) if kind == WATER_BARREL
-                                    else well_picture(self.tile))
+            # A barrel shows how full it is (show_barrels); a plan is shown full
+            level = self.farm.barrel_level(structure.id) if kind == WATER_BARREL and structure.built else 4
+            picture = self._barrel(level) if kind == WATER_BARREL else self._picture(kind, lambda: well_picture(self.tile))
             house = FarmPiece(footprint.left, footprint.bottom, "", width, height, width, height, self.tile,
                               name=name, sort_y=footprint.bottom - 2)
             house.image = picture
+            house.water_level = level
             house.x = footprint.centerx - picture.get_width() / 2
             collision = footprint.inflate(-6, -footprint.height // 2).move(0, footprint.height // 4)
         house.collision_rect = collision
@@ -529,6 +532,23 @@ class FarmOnMap:
             house.source_image = None
             house.scaled_image_cache = {}
         return house
+
+    def _barrel(self, level: int) -> pygame.Surface:
+        return self._picture(f"{WATER_BARREL}_{level}", lambda: barrel_picture(self.tile, level))
+
+    def show_barrels(self) -> None:
+        """Each built water barrel's picture by how full it is, in quarters (empty shows its dark inside)."""
+        for sid, house in self.houses.items():
+            structure = self.farm.structure(sid)
+            if structure is None or structure.kind != WATER_BARREL or not structure.built:
+                continue
+            level = self.farm.barrel_level(sid)
+            if getattr(house, "water_level", None) == level:
+                continue
+            house.water_level = level
+            house.image = self._barrel(level)
+            house.source_image = None
+            house.scaled_image_cache = {}
 
     def show_troughs(self) -> None:
         """Each trough's picture by what is in it, each food its own (a food without one: grain tinted)."""
