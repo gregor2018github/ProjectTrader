@@ -235,6 +235,10 @@ def handle_mouse_click(pos: Tuple[int, int],
                 from ..settings import SettingsWindow
                 game_state.info_window = SettingsWindow(game_state.screen, game_state.font, game_state.game)
                 return
+            elif menu_action == "Cheats":
+                from ..ui.helper_modules.cheat_window import CheatWindow
+                game_state.info_window = CheatWindow(game_state)
+                return
             return
 
     # Top bar goods scroll arrows: one column per click

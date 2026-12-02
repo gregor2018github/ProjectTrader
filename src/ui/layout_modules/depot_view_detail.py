@@ -584,6 +584,13 @@ class DepotViewDetail:
             self.cached_stats["Income"].append(f"      {sub_name}: {sub_val:,.2f}")
         self.cached_stats["Income"].append("__SEPARATOR__")
 
+        # Cheating (debug mode's cheats): money that came out of thin air
+        cheat = breakdown.get("cheating", {"total": 0.0})
+        if cheat["total"]:
+            self.cached_stats["Income"].append("Cheating")
+            self.cached_stats["Income"].append(f"      Total: {cheat['total']:,.2f}")
+            self.cached_stats["Income"].append("__SEPARATOR__")
+
     def _update_expenses(self, depot: Any, time_frame: str) -> None:
         """Update the 'Expenses' detail statistics based on selected time frame.
 
@@ -676,6 +683,13 @@ class DepotViewDetail:
                 continue
             self.cached_stats["Expenses"].append(f"      {sub_name}: {sub_val:,.2f}")
         self.cached_stats["Expenses"].append("__SEPARATOR__")
+
+        # Cheating (debug mode's cheats): money that came out of thin air
+        cheat = breakdown.get("cheating", {"total": 0.0})
+        if cheat["total"]:
+            self.cached_stats["Expenses"].append("Cheating")
+            self.cached_stats["Expenses"].append(f"      Total: {cheat['total']:,.2f}")
+            self.cached_stats["Expenses"].append("__SEPARATOR__")
 
     def draw(self, screen: pygame.Surface, font: pygame.font.Font) -> None:
         """Draw the panel on a leaf of the counting house's sheet: the statistic's name, then its

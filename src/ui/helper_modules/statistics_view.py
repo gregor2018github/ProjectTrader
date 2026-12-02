@@ -56,6 +56,11 @@ SECTIONS = [
         ("Minigame income",         "minigame_income_total",   _fmt_gold),
         ("Woodhacking Highscore",   "woodhacking_highscore",   _fmt_woodhacking_score),
     ]),
+    ("Cheating", [
+        ("Cheats used",           "cheats_used",       _fmt_int),
+        ("Money cheated in",      "cheated_in",        _fmt_gold),
+        ("Money cheated away",    "cheated_out",       _fmt_gold),
+    ]),
     ("Progress", [
         ("Days played",           "days_played",       _fmt_int),
     ]),

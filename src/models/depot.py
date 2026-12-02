@@ -17,6 +17,8 @@ LAND = "land"
 LAND_PLOT_NAME = "Farm Plot"
 #: Depot.properties' key for the houses bought to live in, a record each (see HOMES)
 HOMES = "houses"
+#: The income and the expense category of money a cheat made appear or vanish (CheatWindow, debug only)
+CHEAT_CATEGORY = "Cheating"
 
 Storage = Tuple[Any, List[Dict[str, Any]], int, Optional[List[str]]]  # key, slots, slot size, goods it accepts
 
@@ -76,6 +78,8 @@ class Depot:
         self.miscellaneous_expenditures: float = 0.0    # current miscellaneous expenditures today
         self.property_expenditures: float = 0.0         # current property purchase expenditures today (land included)
         self.land_expenditures: float = 0.0             # of them, what farm land cost today
+        self.cheat_income: float = 0.0                  # money a cheat added today (see book_cheat)
+        self.cheat_expenditures: float = 0.0            # money a cheat took away today
         self.donations: Dict[str, float] = {            # donation subcategories (current day)
             "Church Donations": 0,
             "Town Donations": 0,
@@ -113,6 +117,8 @@ class Depot:
         self.miscellaneous_expenditure_history: List[float] = [0.0]  # miscellaneous expenditures tracking for bookkeeping
         self.property_expenditure_history: List[float] = [0.0]     # property purchase expenditures tracking for bookkeeping
         self.land_expenditure_history: List[float] = [0.0]         # of them, land bought
+        self.cheat_income_history: List[float] = [0.0]             # money added by cheating
+        self.cheat_expenditure_history: List[float] = [0.0]        # money taken away by cheating
         self.donation_history: Dict[str, List[float]] = {          # donation subcategory history for bookkeeping
             "Church Donations": [0.0],
             "Town Donations": [0.0],
@@ -565,6 +571,8 @@ class Depot:
         self.miscellaneous_expenditure_history.append(self.miscellaneous_expenditures)
         self.property_expenditure_history.append(self.property_expenditures)
         self.land_expenditure_history.append(self.land_expenditures)
+        self.cheat_income_history.append(self.cheat_income)
+        self.cheat_expenditure_history.append(self.cheat_expenditures)
         for category, amount in self.donations.items():
             self.donation_history[category].append(amount)
         for category, amount in self.labor_income.items():
@@ -582,6 +590,8 @@ class Depot:
         self.miscellaneous_expenditures = 0.0
         self.property_expenditures = 0.0
         self.land_expenditures = 0.0
+        self.cheat_income = 0.0
+        self.cheat_expenditures = 0.0
         for category in self.donations:
             self.donations[category] = 0
         for category in self.labor_income:
@@ -850,6 +860,28 @@ class Depot:
             self.labor_income[category] = 0.0
             self.labor_income_history[category] = [0.0] * len(self.income_history)
         self.labor_income[category] += amount
+
+    def book_cheat(self, amount: float) -> None:
+        """Money out of thin air (a cheat, only offered in debug mode): a positive amount added, a
+        negative one taken away, booked as income or as an expense under CHEAT_CATEGORY, apart from
+        everything earned or spent, and counted in the statistics. The balance may go below nought.
+
+        Args:
+            amount: Coins to add (positive) or take away (negative).
+        """
+        if amount > 0:
+            self.money += amount
+            self.income += amount
+            self.cheat_income += amount
+            self.stats.cheated_in += amount
+        elif amount < 0:
+            self.money += amount
+            self.expenditures -= amount
+            self.cheat_expenditures -= amount
+            self.stats.cheated_out -= amount
+        else:
+            return
+        self.stats.cheats_used += 1
 
     def book_loan_interest(self, amount: float) -> None:
         """Charge loan interest.
@@ -1521,6 +1553,7 @@ class Depot:
                 total_misc = sum(self.miscellaneous_expenditure_history[-num_history_days:]) + self.miscellaneous_expenditures
                 total_property = sum(self.property_expenditure_history[-num_history_days:]) + self.property_expenditures
                 total_land = sum(self.land_expenditure_history[-num_history_days:]) + self.land_expenditures
+                total_cheat = sum(self.cheat_expenditure_history[-num_history_days:]) + self.cheat_expenditures
                 by_donation_cat = {}
                 for category, history in self.donation_history.items():
                     by_donation_cat[category] = sum(history[-num_history_days:]) + self.donations.get(category, 0)
@@ -1537,6 +1570,7 @@ class Depot:
                 total_misc = self.miscellaneous_expenditures
                 total_property = self.property_expenditures
                 total_land = self.land_expenditures
+                total_cheat = self.cheat_expenditures
                 by_donation_cat = dict(self.donations)
                 by_col_cat = dict(self.cost_of_living)
         else:
@@ -1550,6 +1584,7 @@ class Depot:
             total_misc = sum(self.miscellaneous_expenditure_history) + self.miscellaneous_expenditures
             total_property = sum(self.property_expenditure_history) + self.property_expenditures
             total_land = sum(self.land_expenditure_history) + self.land_expenditures
+            total_cheat = sum(self.cheat_expenditure_history) + self.cheat_expenditures
             by_donation_cat = {}
             for category, history in self.donation_history.items():
                 by_donation_cat[category] = sum(history) + self.donations.get(category, 0)
@@ -1559,7 +1594,7 @@ class Depot:
         # Good cost = trading expenditures minus transaction fees and other known categories
         total_good_cost = (total_exp - total_transaction - total_col - total_donation
                            - total_license - total_loan - total_overdraft - total_misc
-                           - total_property)
+                           - total_property - total_cheat)
 
         return {
             "total": total_exp,
@@ -1601,6 +1636,10 @@ class Depot:
                 "Buildings": total_property - total_land,
                 "Land": total_land,
             },
+            "cheating": {
+                "total": total_cheat,
+                CHEAT_CATEGORY: total_cheat,
+            },
         }
 
     def get_income_breakdown(self, period_days: Optional[int] = None) -> Dict[str, Any]:
@@ -1620,21 +1659,24 @@ class Depot:
             num_history_days = period_days - 1
             if num_history_days > 0:
                 total_inc = sum(self.income_history[-num_history_days:]) + self.income
+                total_cheat = sum(self.cheat_income_history[-num_history_days:]) + self.cheat_income
                 by_labor_cat = {}
                 for category, history in self.labor_income_history.items():
                     by_labor_cat[category] = sum(history[-num_history_days:]) + self.labor_income.get(category, 0)
             else:
                 total_inc = self.income
+                total_cheat = self.cheat_income
                 by_labor_cat = dict(self.labor_income)
         else:
             total_inc = sum(self.income_history) + self.income
+            total_cheat = sum(self.cheat_income_history) + self.cheat_income
             by_labor_cat = {}
             for category, history in self.labor_income_history.items():
                 by_labor_cat[category] = sum(history) + self.labor_income.get(category, 0)
 
         total_labor = sum(by_labor_cat.values())
         # Everything else currently derives from selling goods.
-        total_sold_goods = total_inc - total_labor
+        total_sold_goods = total_inc - total_labor - total_cheat
 
         return {
             "total": total_inc,
@@ -1645,6 +1687,10 @@ class Depot:
             "sold_goods": {
                 "total": total_sold_goods,
                 "Market": total_sold_goods,
+            },
+            "cheating": {
+                "total": total_cheat,
+                CHEAT_CATEGORY: total_cheat,
             },
             # Future categories — uncomment and implement when ready:
             # "property_income": {"total": 0.0, "Rent": 0.0},

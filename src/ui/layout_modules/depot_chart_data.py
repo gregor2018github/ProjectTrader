@@ -61,6 +61,7 @@ INKS: Tuple[Colour, ...] = (
 AZURITE, OCHRE, MUREX, MALACHITE, VERMILION, VERDIGRIS, OLIVE, MADDER = INKS
 INK = (44, 32, 22)                      # a total's line, in the ink the page is written in
 GAIN, LOSS = (46, 118, 66), (164, 52, 40)
+CHEAT_INK = (128, 128, 128)             # money out of thin air (debug cheats), the same grey in income and expenses
 CLASS_COLOURS: Dict[str, Colour] = {
     "Poor": (180, 60, 60), "Commons": (128, 120, 108), "Middling Sort": (70, 130, 190), "Nobility": (110, 60, 160),
 }
@@ -447,6 +448,7 @@ _EXPENSE_PARTS = (
      ("loan_expenditures", "overdraft_expenditures")),
     ("Property", MADDER, ("property_expenditure_history",), ("property_expenditures",)),
     ("Miscellaneous", OLIVE, ("miscellaneous_expenditure_history",), ("miscellaneous_expenditures",)),
+    ("Cheating", CHEAT_INK, ("cheat_expenditure_history",), ("cheat_expenditures",)),
 )
 
 
@@ -463,6 +465,8 @@ def _income(depot, goods, population, now) -> _Daily:
     inks = [ink for ink in INKS if ink != MALACHITE]           # malachite is the goods sold's
     parts = [(name, inks[i % len(inks)], depot.labor_income_history[name], depot.labor_income.get(name, 0.0))
              for i, name in enumerate(sorted(depot.labor_income_history))]
+    parts.append(("Cheating", CHEAT_INK, getattr(depot, "cheat_income_history", [0.0]),
+                  getattr(depot, "cheat_income", 0.0)))
     return _flows(now, depot.income_history, parts, depot.income, "Goods sold", MALACHITE)
 
 

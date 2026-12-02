@@ -225,6 +225,10 @@ def _serialize_game(game_state: Any, player: Any, depot: Any, goods: List[Any], 
             "property_expenditures": depot.property_expenditures,
             "land_expenditure_history": list(depot.land_expenditure_history),
             "land_expenditures": depot.land_expenditures,
+            "cheat_income": depot.cheat_income,
+            "cheat_expenditures": depot.cheat_expenditures,
+            "cheat_income_history": list(depot.cheat_income_history),
+            "cheat_expenditure_history": list(depot.cheat_expenditure_history),
             "active_loans": [dict(loan) for loan in depot.active_loans],
             "donation_history": {k: list(v) for k, v in depot.donation_history.items()},
             "labor_income_history": {k: list(v) for k, v in depot.labor_income_history.items()},
@@ -664,6 +668,13 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     depot.land_expenditure_history = (d.get("land_expenditure_history")
                                       or [0.0] * len(depot.property_expenditure_history))
     depot.land_expenditures = d.get("land_expenditures", 0.0)
+    # A save from before the cheats has never cheated
+    depot.cheat_income = d.get("cheat_income", 0.0)
+    depot.cheat_expenditures = d.get("cheat_expenditures", 0.0)
+    depot.cheat_income_history = (d.get("cheat_income_history")
+                                  or [0.0] * len(depot.income_history))
+    depot.cheat_expenditure_history = (d.get("cheat_expenditure_history")
+                                       or [0.0] * len(depot.expenditure_history))
     depot.active_loans = d.get("active_loans", [])
     depot.donation_history = d["donation_history"]
     depot.labor_income_history = d.get("labor_income_history", {})

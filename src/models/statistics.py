@@ -39,6 +39,11 @@ class Statistics:
         self.goods_donated_value: float = 0.0   # their market value on the day they were given
         self.overdraft_count: int = 0           # days ending with a negative balance (penalty fired)
 
+        # Cheating (debug mode's cheats, Depot.book_cheat)
+        self.cheats_used: int = 0               # cheats applied
+        self.cheated_in: float = 0.0            # money a cheat added
+        self.cheated_out: float = 0.0           # money a cheat took away
+
         # Minigames
         self.minigames_played: int = 0          # completed minigame sessions (all types)
         self.minigame_income_total: float = 0.0 # cumulative gold earned from minigames
@@ -118,6 +123,9 @@ class Statistics:
             "goods_donated": self.goods_donated,
             "goods_donated_value": self.goods_donated_value,
             "overdraft_count": self.overdraft_count,
+            "cheats_used": self.cheats_used,
+            "cheated_in": self.cheated_in,
+            "cheated_out": self.cheated_out,
             "days_played": self.days_played,
             "minigames_played": self.minigames_played,
             "minigame_income_total": self.minigame_income_total,
@@ -157,6 +165,9 @@ class Statistics:
         obj.goods_donated = d.get("goods_donated", 0)
         obj.goods_donated_value = d.get("goods_donated_value", 0.0)
         obj.overdraft_count = d.get("overdraft_count", 0)
+        obj.cheats_used = d.get("cheats_used", 0)
+        obj.cheated_in = d.get("cheated_in", 0.0)
+        obj.cheated_out = d.get("cheated_out", 0.0)
         obj.days_played = d.get("days_played", 0)
         obj.minigames_played = d.get("minigames_played", 0)
         obj.minigame_income_total = d.get("minigame_income_total", 0.0)

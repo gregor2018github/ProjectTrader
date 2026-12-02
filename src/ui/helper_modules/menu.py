@@ -3,6 +3,10 @@ import pygame
 from typing import List, Optional, Tuple, Union
 from ...config.colors import *
 from ...config.constants import FONTS_PATH
+from ...config import settings_store
+
+ITEMS = ["Save Game", "Load Game", "Settings", "Main Menu", "Quit"]
+CHEATS_ITEM = "Cheats"   # offered before "Main Menu" only while the debug overlay is on
 
 class Menu:
     """A persistent menu button and dropdown menu for global game actions.
@@ -30,7 +34,7 @@ class Menu:
             os.path.join(FONTS_PATH, "RomanAntique.ttf"), 20
         )
         self.is_open: bool = False
-        self.items: List[str] = ["Save Game", "Load Game", "Settings", "Main Menu", "Quit"]
+        self.items: List[str] = list(ITEMS)
         
         # Menu button dimensions and position
         self.button_width: int = 100
@@ -44,7 +48,14 @@ class Menu:
         
         # Dropdown dimensions
         self.item_height: int = 40
-        self.dropdown_rect: pygame.Rect = pygame.Rect(
+        self._refresh_items()
+
+    def _refresh_items(self) -> None:
+        """The dropdown's items, with the cheats while the debug overlay is on, and its rect to fit."""
+        self.items = list(ITEMS)
+        if settings_store.get("show_map_debug"):
+            self.items.insert(self.items.index("Main Menu"), CHEATS_ITEM)
+        self.dropdown_rect = pygame.Rect(
             self.button_rect.x,
             self.button_rect.bottom,
             self.button_width,
@@ -115,6 +126,8 @@ class Menu:
         """
         if self.button_rect.collidepoint(pos):
             self.is_open = not self.is_open
+            if self.is_open:
+                self._refresh_items()
             return "_menu_toggled"
             
         if self.is_open and self.dropdown_rect.collidepoint(pos):

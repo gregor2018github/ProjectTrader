@@ -26,7 +26,7 @@ _SCROLL_W = 12  # scrollbar width
 _CLOSE = 24     # close-button size
 
 # ── categories ───────────────────────────────────────────────────────────────
-CATEGORIES = ["ALL", "TRADE", "LICENSE", "LOAN", "DONATION", "FINANCE", "RANK", "COUNCIL", "QUEST", "SYSTEM"]
+CATEGORIES = ["ALL", "TRADE", "LICENSE", "LOAN", "DONATION", "FINANCE", "RANK", "COUNCIL", "QUEST", "CHEAT", "SYSTEM"]
 
 _BADGE_COLOR: Dict[str, Tuple[int, int, int]] = {
     "TRADE":    (60, 140, 60),
@@ -37,6 +37,7 @@ _BADGE_COLOR: Dict[str, Tuple[int, int, int]] = {
     "RANK":     (30, 90, 150),
     "COUNCIL":  (120, 40, 60),
     "QUEST":    (40, 120, 120),
+    "CHEAT":    (110, 110, 110),
     "SYSTEM":   (80, 80, 80),
 }
 
