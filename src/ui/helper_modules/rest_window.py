@@ -20,7 +20,9 @@ the gold of the rest still to come shrinking ahead of it. It rests there a
 moment (`ARRIVED_SECONDS`); then the clock is moved on and the tiredness brought
 down (`Tiredness.rest`), and the window on black dissolves into the game as it
 now is (`Game.fade_in_from`). A click or a key meanwhile wakes the player at
-once, at the chosen moment all the same. A clock ticks meanwhile (the recording
+once, at the chosen moment all the same; "Cancel", the close button or Escape
+instead stop the rest where the clock has got to (`stop`). "Until sunrise" puts
+the hand at sunrise and rests at once. A clock ticks meanwhile (the recording
 `CLOCK_SOUND`, looped): it fades in as the dark falls, and out from the moment
 the hand arrives (`CLOCK_FADE_OUT_S`), or quickly when the player wakes early. The game is
 paused while the window is open; `animate(dt)` is called by the main loop.
@@ -264,7 +266,10 @@ class RestWindow(_BaseDialog):
     def handle_event(self, event: pygame.event.Event) -> None:
         if self.turning:
             if event.type == pygame.KEYDOWN:
-                self.wake()           # any key: up at once
+                if event.key == pygame.K_ESCAPE:
+                    self.stop()       # Escape: up now, the rest cut short
+                else:
+                    self.wake()       # any other key: up at once, at the chosen moment
             return
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
@@ -289,7 +294,11 @@ class RestWindow(_BaseDialog):
 
     def handle_click(self, pos: Tuple[int, int]) -> bool:
         if self.turning:
-            self.wake()               # any click: up at once
+            if (self.buttons["cancel"].collidepoint(pos) or self.close_rect.collidepoint(pos)
+                    or not self.panel.collidepoint(pos)):
+                self.stop()           # called off: up now, the rest cut short where the clock has got to
+            else:
+                self.wake()           # any other click: up at once, at the chosen moment
             return True
         if self.close_rect.collidepoint(pos) or not self.panel.collidepoint(pos):
             self.close()
@@ -300,6 +309,7 @@ class RestWindow(_BaseDialog):
             self.rest()
         elif self.buttons["sunrise"].collidepoint(pos):
             self.set_end(self.sunrise)
+            self.rest()
         elif self.on_dial(pos):
             self._drag_hours = self.hours_ahead
             self._follow(pos)
@@ -348,25 +358,33 @@ class RestWindow(_BaseDialog):
         if self._clock.get_sound() is self._clock_sound:
             self._clock.fadeout(round(seconds * 1000))
 
-    def wake(self) -> None:
-        """Rest until the hand: the clock moves on, the tiredness falls, the picture comes back from black."""
+    def stop(self) -> None:
+        """The rest called off while the clock turns: up at the moment it has got to, to the minute."""
+        moment = self.now + datetime.timedelta(hours=self.hours_turned)
+        self.wake(moment.replace(second=0, microsecond=0))
+
+    def wake(self, until: Optional[datetime.datetime] = None) -> None:
+        """Rest until the hand (or `until`, a rest cut short): the clock moves on, the tiredness falls,
+        the picture comes back from black."""
         if self.game_state.info_window is not self:
             return
         game = self.game_state.game
         self._fade_clock(CLOCK_WAKE_FADE_S)      # up early: the ticking goes quickly (already going if not)
-        # What the game comes back from: the window with the hand at the chosen moment, on black
-        self.turn_t = max(self.turn_t or 0.0, DARKEN_SECONDS + self.turn_s)
+        end = self.end if until is None else max(self.now, min(self.end, until))
+        if until is None:
+            # What the game comes back from: the window with the hand at the chosen moment, on black
+            self.turn_t = max(self.turn_t or 0.0, DARKEN_SECONDS + self.turn_s)
         cover = self._snapshot_on_black()
-        span = self.end - self.now
-        hours = game.tiredness.rest(self.game_state, self.end)
+        span = end - self.now
+        hours = game.tiredness.rest(self.game_state, end)
         weather = getattr(game, "weather", None)
         if weather is not None:
             # The weather takes a jump of the clock as at most MAX_STEP_MINUTES (meant for loading a
             # save): the rest of the time rested is spent on it here, so the night's weather has passed
             from ...models.weather import MAX_STEP_MINUTES
             weather.advance(max(0.0, hours - MAX_STEP_MINUTES / 60.0))
-        self.game_state.log_event("SYSTEM", f"Rested {describe_hours(span)}, until {format_long(self.end)}, "
-                                            f"{self.end:%H:%M}")
+        self.game_state.log_event("SYSTEM", f"Rested {describe_hours(span)}, until {format_long(end)}, "
+                                            f"{end:%H:%M}")
         self.game_state.time_level = self.restore_time_level
         self.game_state.info_window = None
         self.game_state.active_house_menu = None
@@ -671,7 +689,7 @@ class RestWindow(_BaseDialog):
         for key, rect in self.buttons.items():
             self._draw_btn(surf, rect.move(*off), self.labels[key], mouse_pos, active=False)
         if self.turning:
-            hint_text = "Click or press a key to wake at once."
+            hint_text = "Click to skip ahead; Cancel stops here."
         elif self.until is not None:
             hint_text = f"The room is yours until {self.until:%H:%M}, {format_date(self.until)}."
         else:

@@ -80,10 +80,13 @@ def test_clicking_the_ring_sets_the_hand_and_dragging_past_the_top_stops_at_the_
     assert not window.dragging
 
 
-def test_the_sunrise_button_puts_the_hand_back(window):
+def test_the_sunrise_button_puts_the_hand_back_and_rests_at_once(window, state):
     _press(window, pygame.K_UP)
     window.handle_click(window.buttons["sunrise"].center)
     assert window.end == default_end(NOW)
+    assert window.turning
+    _turn_through(window)
+    assert state.date == default_end(NOW) and state.info_window is None
 
 
 def _turn_through(window):
@@ -158,8 +161,37 @@ def test_a_click_or_a_key_while_it_turns_wakes_at_once_at_the_chosen_moment(wind
     end = window.end
     window.handle_click(window.buttons["rest"].center)
     window.animate(0.2)
-    window.handle_click(window.buttons["cancel"].center)
+    window.handle_click(window.buttons["rest"].center)
     assert state.date == end and state.info_window is None and state.time_level == 3
+
+
+def _halfway(window):
+    window.handle_click(window.buttons["rest"].center)
+    while window.hours_turned < window.hours_ahead / 2:
+        window.animate(1 / 60)
+    return window.now + datetime.timedelta(hours=window.hours_turned)
+
+
+def test_cancel_while_it_turns_stops_the_rest_where_the_clock_has_got_to(window, state):
+    end = window.end
+    moment = _halfway(window)
+    window.handle_click(window.buttons["cancel"].center)
+    assert abs((state.date - moment).total_seconds()) < 60 and state.date < end
+    assert state.info_window is None and state.time_level == 3
+
+
+def test_escape_while_it_turns_stops_the_rest_too(window, state):
+    end = window.end
+    _halfway(window)
+    _press(window, pygame.K_ESCAPE)
+    assert NOW < state.date < end and state.info_window is None
+
+
+def test_cancel_before_the_clock_turns_rests_nothing(window, state):
+    window.handle_click(window.buttons["rest"].center)
+    window.animate(0.1)                       # still darkening
+    window.handle_click(window.buttons["cancel"].center)
+    assert state.date == NOW.replace(second=0) and state.info_window is None
 
 
 class FakeChannel:
