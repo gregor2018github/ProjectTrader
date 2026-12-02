@@ -132,7 +132,7 @@ def get_hovered_house(
     return candidates[0][1]
 
 
-def is_player_near(player, target, max_distance: float = HOUSE_INTERACTION_DISTANCE) -> bool:
+def is_player_near(player, target, max_distance: Optional[float] = None) -> bool:
     """Check if the player is close enough to a house or figurine to interact.
 
     Uses the target's collision rect for distance calculation, checking if
@@ -142,12 +142,17 @@ def is_player_near(player, target, max_distance: float = HOUSE_INTERACTION_DISTA
         player: The MapPlayer instance.
         target: The House or Figurine to check proximity to.
         max_distance: How far apart the two may be, in world pixels.
-            Defaults to HOUSE_INTERACTION_DISTANCE, the reach needed to start
-            an interaction.
+            Defaults to the target's own `interaction_reach` if it has one (a
+            chicken, clickable from beyond where it runs), else
+            HOUSE_INTERACTION_DISTANCE, the reach needed to start an
+            interaction. The same default keeps an open menu open as far as
+            it could be opened (map_view's auto-close).
 
     Returns:
         True if the player is within interaction distance.
     """
+    if max_distance is None:
+        max_distance = getattr(target, "interaction_reach", HOUSE_INTERACTION_DISTANCE)
     # Player center position in world coordinates
     player_center_x = player.x + player.width / 2
     player_center_y = player.y + player.height / 2

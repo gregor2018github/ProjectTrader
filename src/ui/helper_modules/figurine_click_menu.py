@@ -94,7 +94,7 @@ def get_hovered_figurine(
     ghost = map_ghost(game_map)
     for figurine in (*iter_figurines(game_map), *((ghost,) if ghost is not None else ())):
         # A figurine may reach further: a chicken, which runs from a player any nearer (chicken.py)
-        if not is_player_near(player, figurine, getattr(figurine, "interaction_reach", HOUSE_INTERACTION_DISTANCE)):
+        if not is_player_near(player, figurine):
             continue
 
         sprite = figurine._get_scaled_sprite(camera.zoom)

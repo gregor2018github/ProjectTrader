@@ -422,5 +422,9 @@ def test_a_chicken_can_be_clicked_from_beyond_where_it_runs():
         py = fy + away * math.sin(math.radians(angle))
         player = SimpleNamespace(x=px - TILE / 2, y=py - 52, width=TILE, height=52)
         assert is_player_near(player, chicken, chicken.interaction_reach), angle
+        # The default reach is the chicken's own, which is what keeps its menu open once clicked
+        # (map_view closes a menu whose figurine is no longer is_player_near)
+        assert is_player_near(player, chicken), angle
     far = SimpleNamespace(x=fx + 6 * TILE, y=fy - 52, width=TILE, height=52)
     assert not is_player_near(far, chicken, chicken.interaction_reach)
+    assert not is_player_near(far, chicken)
