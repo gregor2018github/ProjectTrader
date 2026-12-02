@@ -294,6 +294,16 @@ A piece listed but not made yet is a dashed card saying whether code or the imag
 "Paint pieces" (P) paints every piece again into assets/interiors/ (paint_interiors.py), "Build room"
 (B) a room's pictures after it was changed in Tiled (build_room.py).
 
+Farm: "Farm" on the start page (-) shows the farm's things painted by code, not by the image model
+(farm_items.py, view_farm_items.py), in tabs (1 to 5, Left and Right): the troughs at every fill
+(trough_painter.py), the farm's well and the water barrel at every level (farm_water_painter.py), the
+farm fence's pieces and gates (farm_fence_painter.py), the bucket, hammer and axe (their painters), and
+the eggs lying in a pen and a hen of every colour, which the game paints while it runs. Each tab's
+pictures at one whole scale on grass (G the dark), each card saying whether the game's file is as its
+painter paints it now, differs or is missing. R reads the painters again after changing one, "Paint
+tab" (P) writes the pictures that differ or are missing, keeping the old ones in
+build_tools/output/farm_items/replaced/.
+
 The code, for whoever works on it next:
 
     Sprite_Manager.py  this file: the window, the main loop, shared state
@@ -377,6 +387,8 @@ The code, for whoever works on it next:
     view_spirits.py    the spirits area: the pre-drawing, the floating preview, the sheet and the answers
     interiors.py       the interiors' pieces and rooms, read from build_tools/Interior_Painter and assets/interiors
     view_interiors.py  the interiors area: the pieces by kind, made or still to make, and the rooms as the game draws them
+    farm_items.py      the farm's things painted by code: each picture, its file and whether its painter paints it so now
+    view_farm_items.py the farm area: troughs, well and barrel, fence and gates, tools, eggs and chickens, by kind
 """
 
 import io
@@ -419,6 +431,7 @@ from view_fence import FenceView  # noqa: E402
 from view_fences import FencesView  # noqa: E402
 from view_spirits import SpiritsView  # noqa: E402
 from view_interiors import InteriorsView  # noqa: E402
+from view_farm_items import FarmItemsView  # noqa: E402
 from view_first import FirstSpriteView  # noqa: E402
 from view_frames import FramesView  # noqa: E402
 from view_goods import GoodsView  # noqa: E402
@@ -445,9 +458,9 @@ DOMAINS = {d.key: d for d in (PLANTS, BUILDINGS)}
 SCREENS = (('humans', 'Humans'), ('plants', 'Plants'), ('buildings', 'Buildings'), ('crops', 'Crops'),
            ('animals', 'Animals'), ('menu', 'Goods'), ('food', 'Food'),
            ('fences', 'Fences'), ('spirits', 'Spirits'),
-           ('interiors', 'Interiors'))   # Tab goes round them, as the start page's cards
+           ('interiors', 'Interiors'), ('farm', 'Farm'))   # Tab goes round them, as the start page's cards
 FPS = 30
-SWITCH_BUTTON_W = 96        # the footer's buttons to the other areas: all nine fit a 1280 px window
+SWITCH_BUTTON_W = 84        # the footer's buttons to the other areas: all ten fit a 1280 px window
 
 
 class SpriteManager:
@@ -829,6 +842,8 @@ class SpriteManager:
             self.show(SpiritsView(self))
         elif screen == 'interiors':
             self.show(InteriorsView(self))
+        elif screen == 'farm':
+            self.show(FarmItemsView(self))
         else:
             self.show(LibraryView(self, DOMAINS[screen]))
 
@@ -848,6 +863,8 @@ class SpriteManager:
             current = 'spirits'
         elif isinstance(self.view, InteriorsView):
             current = 'interiors'
+        elif isinstance(self.view, FarmItemsView):
+            current = 'farm'
         else:
             current = 'animals' if isinstance(self.view, AnimalsView) else 'humans'
         self.switch_to(keys[(keys.index(current) + 1) % len(keys)])

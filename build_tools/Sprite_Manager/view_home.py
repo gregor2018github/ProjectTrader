@@ -7,7 +7,8 @@ Along the top, over everything:
     Work          answers waiting for review, and unfinished new plants and buildings
 
 Under it one card per area, three to a row (four, with seven or eight areas) (humans, plants, buildings,
-crops; animals, goods, food, fences, spirits, interiors); clicking it (or 1 to 9, 0 the tenth; Tab is the humans) opens it,
+crops; animals, goods, food, fences, spirits, interiors, farm); clicking it (or 1 to 9, 0 the tenth, - the eleventh;
+Tab is the humans) opens it,
 and Escape there comes back here.
 
     Humans        the share of their sprites done, a bar per kind, and the figures
@@ -20,6 +21,7 @@ and Escape there comes back here.
     Fences        the share of the fences' and walls' pieces drawn, a bar per style, and the longest pieces
     Spirits       the share of the spirits' standing sprites made, a bar per spirit, and the spirits
     Interiors     the share of the interiors' pieces made, a bar per kind, and the furniture
+    Farm          the share of the farm's painted pictures as their painters paint them now, a bar per kind
 
 On a wide card the bars take the left and the pictures the right; the pictures fill whatever room is
 left, so a bigger window shows more.
@@ -39,6 +41,7 @@ from spirits import DIRECTIONS as SPIRIT_DIRECTIONS, SPIRITS
 from goods import KINDS as GOOD_KINDS, find_goods, tally
 import food
 import interiors
+import farm_items
 from figures import TRADER_CATEGORY
 from images import pixel_fit, smooth_fit
 from library_summary import Stats, gather, mini
@@ -57,8 +60,10 @@ LABEL_W = 116
 COUNT_W = 70
 PICTURE = 58             # the small pictures along an area's card
 PICTURE_GAP = 8
-PER_ROW = 3              # area cards to a row, while there are no more than two rows of them
+PER_ROW = 3              # area cards to a row, while there are no more than MAX_ROWS rows of them
 MAX_ROWS = 2             # more cards than that take more to a row
+TALL_ROWS = 3            # ... or this many rows, where each card is still MIN_CARD_H tall
+MIN_CARD_H = 260
 SIDE_BY_SIDE_W = 380     # from this inner width a card puts its pictures beside its bars
 WORK_H = 30              # the work line and the hint along a card's foot
 NEW_COLOR = STATUS_COLORS[pose_review.ACCEPTED]
@@ -256,6 +261,33 @@ def gather_interiors():
     return stats
 
 
+#: The farm card's pictures, by farm_items key
+FARM_PICTURES = ('farm_well', 'water_barrel', 'trough_water_4', 'trough_feed_4', 'tool_bucket_full')
+
+
+def gather_farm():
+    """The numbers of the farm's card: its pictures as painted, by kind (crops counts the pictures)."""
+    stats = Crops()
+    try:
+        stats.stages = farm_items.tally()
+    except Exception:                     # a painter half edited must not stop the start page
+        return stats
+    stats.done = sum(done for _, done, _ in stats.stages)
+    stats.needed = sum(needed for _, _, needed in stats.stages)
+    stats.crops = stats.needed
+    stats.today = made_today(farm_items.files())
+    shown = {item.key: item for tab in ('water', 'troughs', 'tools') for item in farm_items.items(tab)}
+    for key in FARM_PICTURES:
+        picture = shown[key].shown() if key in shown else None
+        if picture is not None and picture.get_bounding_rect().w:
+            stats.pictures.append(HomeView.face(picture.subsurface(picture.get_bounding_rect())))
+    return stats
+
+
+#: The start page's keys for its cards, in order
+SHORTCUTS = '1234567890-'
+
+
 class Area:
     """One of the cards: which screen it opens, and its rect as last drawn."""
 
@@ -269,8 +301,9 @@ class Area:
 class HomeView(View):
     def __init__(self, app):
         super().__init__(app)
-        # 1 to 9, and 0 for the tenth
-        self.areas = [Area(key, title, str((index + 1) % 10)) for index, (key, title) in enumerate(app.screens())]
+        # 1 to 9, 0 for the tenth, - for the eleventh
+        self.areas = [Area(key, title, SHORTCUTS[index] if index < len(SHORTCUTS) else '')
+                      for index, (key, title) in enumerate(app.screens())]
         self.humans = Humans()
         self.domains = {}    # {domain key: library_summary.Stats}
         self.today = {}      # {domain key: Today}, of the plants' and buildings' files
@@ -282,6 +315,7 @@ class HomeView(View):
         self.fences = Crops()
         self.spirits = Crops()
         self.interiors = Crops()
+        self.farm = Crops()
 
     def refresh(self):
         app = self.app
@@ -298,11 +332,13 @@ class HomeView(View):
         self.fences = gather_fences()
         self.spirits = gather_spirits()
         self.interiors = gather_interiors()
+        self.farm = gather_farm()
 
     def grown(self, key):
         """The crops', the animals' or the menu's numbers, for a card of theirs; None for the other areas."""
         return {'crops': self.crops, 'animals': self.animals, 'menu': self.menu, 'food': self.food,
-                'fences': self.fences, 'spirits': self.spirits, 'interiors': self.interiors}.get(key)
+                'fences': self.fences, 'spirits': self.spirits, 'interiors': self.interiors,
+                'farm': self.farm}.get(key)
 
     @staticmethod
     def face(thumb):
@@ -314,7 +350,7 @@ class HomeView(View):
 
     def header(self):
         return ('Sprite Manager',
-                'Every sprite of the game at a glance. Click an area, or press 1 to 9 or 0, to work on it; '
+                'Every sprite of the game at a glance. Click an area, or press its key (1 to 9, 0, -), to work on it; '
                 'Escape there comes back here, and here closes the tool.')
 
     def footer(self):
@@ -329,7 +365,9 @@ class HomeView(View):
         area = self.app.card_area()
         self.draw_summary(screen, pygame.Rect(area.x, area.y, area.w, SUMMARY_H))
         top = area.y + SUMMARY_H + PANEL_GAP + 8
-        per_row = max(PER_ROW, -(-len(self.areas) // MAX_ROWS))
+        room = area.bottom - top
+        max_rows = TALL_ROWS if room - (TALL_ROWS - 1) * PANEL_GAP >= TALL_ROWS * MIN_CARD_H else MAX_ROWS
+        per_row = max(PER_ROW, -(-len(self.areas) // max_rows))
         rows = (len(self.areas) + per_row - 1) // per_row
         height = (area.bottom - top - (rows - 1) * PANEL_GAP) // rows
         width = (area.w - (per_row - 1) * PANEL_GAP) // per_row
@@ -350,13 +388,15 @@ class HomeView(View):
                                                                           ('food', self.food.done),
                                                                           ('fences', self.fences.done),
                                                                           ('spirits', self.spirits.done),
-                                                                          ('interiors', self.interiors.done)]
+                                                                          ('interiors', self.interiors.done),
+                                                                          ('farm', self.farm.done)]
         self.draw_numbers(screen, panels[0], 'All sprites', [(sum(n for _, n in counts), 'sprites', TEXT)],
                           ', '.join(f'{n} {key}' for key, n in counts))
         today = [self.humans.today, *self.today.values(), self.crops.today or Today(0, 0),
                  self.animals.today or Today(0, 0), self.menu.today or Today(0, 0),
                  self.food.today or Today(0, 0), self.fences.today or Today(0, 0),
-                 self.spirits.today or Today(0, 0), self.interiors.today or Today(0, 0)]
+                 self.spirits.today or Today(0, 0), self.interiors.today or Today(0, 0),
+                 self.farm.today or Today(0, 0)]
         new = sum(t.new for t in today)
         redone = sum(t.redone for t in today)
         self.draw_numbers(screen, panels[1], 'Today', [(new, 'new', NEW_COLOR), (redone, 'redone', DONE_COLOR)])
@@ -420,6 +460,8 @@ class HomeView(View):
             elif card.key == 'fences':
                 subtitle = (f"{crops.crops} style{'' if crops.crops == 1 else 's'} of fence and wall, "
                             f'{crops.done} of {crops.needed} pieces')
+            elif card.key == 'farm':
+                subtitle = f'{crops.done} of {crops.needed} pictures painted by code as their painters paint them'
             elif card.key == 'interiors':
                 subtitle = (f"{crops.crops} room{'' if crops.crops == 1 else 's'}, "
                             f'{crops.done} of {crops.needed} pieces made')
@@ -437,9 +479,13 @@ class HomeView(View):
             subtitle = f'{stats.total} sprites: ' + ', '.join(parts)
             pictures = [mini(sprite) for sprite in stats.newest]   # made lazily: only the first few are drawn
 
-        title = fonts.title.render(card.title, True, TEXT)
-        screen.blit(title, inner.topleft)
         number = fonts.title.render(big, True, big_color)
+        title = fonts.title.render(card.title, True, TEXT)
+        if title.get_width() + number.get_width() + 12 > inner.w:     # a narrow card: a smaller title
+            small_title = fonts.font.render(card.title, True, TEXT)
+            screen.blit(small_title, small_title.get_rect(midleft=(inner.x, inner.y + title.get_height() // 2)))
+        else:
+            screen.blit(title, inner.topleft)
         screen.blit(number, number.get_rect(topright=inner.topright))
         y = inner.y + title.get_height()
         line = fonts.small.render(fit_text(fonts.small, subtitle, inner.w), True, TEXT_DIM)
