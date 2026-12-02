@@ -61,6 +61,9 @@ def test_each_structure_offers_its_own_work():
     trough = farm_menus.farm_options(state, _house(tmx, "trough", farm))
     assert farm_menus.POUR_OPTION in trough and f"{farm_menus.FILL_PREFIX}Wheat ({wheat} in your stores)" in trough
     assert farm_menus.FETCH_OPTION in farm_menus.farm_options(state, _house(tmx, "well", farm))
+    # Taking a building down is the build mode's work, not its own menu's
+    for kind in ("coop_small", "trough", "well"):
+        assert "Take Down" not in farm_menus.farm_options(state, _house(tmx, kind, farm))
 
 
 def test_water_from_the_well_into_the_trough_in_the_players_bucket():

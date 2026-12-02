@@ -33,7 +33,6 @@ LEDGER_OPTION = "Farm Ledger"            # farm_ledger_window.py
 FETCH_OPTION = "Fill Your Bucket"
 POUR_OPTION = "Pour in Your Bucket"
 TIP_OPTION = "Tip It Out"
-TAKE_DOWN_OPTION = "Take Down"
 CALL_OFF_OPTION = "Call Off Building"
 KEEP_OPTION = "Keep It Standing"
 HIRE_OPTION = "Hire a Herder"
@@ -110,7 +109,8 @@ def farm_options(game_state: 'GameState', house) -> List[str]:
         options.append(FETCH_OPTION)
         if structure.kind == WATER_BARREL:
             options.append(POUR_OPTION)
-    options += [TAKE_DOWN_OPTION, BUILD_OPTION]
+    # Taking it down is the build mode's (its Take Down tool), not the building's own menu
+    options.append(BUILD_OPTION)
     return options
 
 
@@ -162,7 +162,7 @@ def do_farm_option(game_state: 'GameState', house, option: str) -> None:
     region = farm.layout.pen_of(structure) if structure.kind in (*COOPS, TROUGH) else None
     if option == BUILD_OPTION:
         open_build_mode(game_state)
-    elif option in (TAKE_DOWN_OPTION, CALL_OFF_OPTION, KEEP_OPTION):
+    elif option in (CALL_OFF_OPTION, KEEP_OPTION):
         _say(game_state, farm.mark_teardown(structure.id, owner))     # taken down with the hammer
     elif option == LEDGER_OPTION:
         from .farm_ledger_window import open_farm_ledger
