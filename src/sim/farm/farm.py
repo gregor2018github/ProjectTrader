@@ -22,7 +22,10 @@ Each game hour (``_hour``), in this order:
    in by rations), and still thirsty, from water poured out in puddles in its
    pen (``puddles``, the map's, set by the game), though that fills it only to
    ``needs.puddle_fills_to`` of its belly, so it is still thirsty, but does
-   not die of it; a bird carried in the crate gets hungrier and thirstier
+   not die of it; a starving bird, the troughs leaving it nothing, picks worms
+   off the pen's grass (``Ground.forage``, less the more worn, none bare) up to
+   ``needs.forage_fills_to`` of its belly, those that get them by chance when
+   there are too few; a bird carried in the crate gets hungrier and thirstier
    with nothing to eat or drink;
 3. its neglect, health and happiness follow (birds.py, happiness.py: its mood
    glides towards what its belly, its pen's room, company and foods, a
@@ -962,6 +965,8 @@ class Farm:
         drunk, _ = share_out(waters, [needs.water_belly - b.water for b in birds])
         if region is not None and self.puddles is not None:
             drunk = self._drink_puddles(region, birds, drunk)
+        if region is not None:
+            eaten = self._forage(region, birds, eaten, t)
         diet = diet_of(taken, self.config)
         glide = self.config.happiness.glide_per_day / 24.0
         for bird, food, water in zip(birds, eaten, drunk):
@@ -1001,6 +1006,30 @@ class Farm:
         ratio = min(1.0, held / wanted)
         self.puddles.drink(region.tiles, wanted * ratio / per_litre)
         return [d + w * ratio for d, w in zip(drunk, wants)]
+
+    def _forage(self, region: Region, birds: List[Bird], eaten: List[float], t: datetime.datetime) -> List[float]:
+        """What each bird eats this hour, the troughs' food and then the worms of the pen's grass
+        (``Ground.forage``): only a starving bird, one the troughs left with nothing in its belly, picks them,
+        up to ``forage_fills_to`` of its belly; when there are too few for all, it is chance which of the
+        starving get them. With none starving the ground is left alone. Returns the troughs' food and the
+        worms together, in rations (the worms do nothing for laying or health beyond filling the belly)."""
+        needs = self.config.needs
+        starving = [i for i, (b, e) in enumerate(zip(birds, eaten)) if b.food + e <= 1e-9]
+        if not starving:
+            return eaten
+        supply = self.ground.forage(region.tiles)
+        if supply <= 1e-9:
+            return eaten
+        eaten = list(eaten)
+        self._rng("forage", region.key, t.isoformat()).shuffle(starving)
+        portion = needs.forage_fills_to * needs.food_belly
+        for i in starving:
+            if supply <= 1e-9:
+                break
+            got = min(portion, supply)
+            eaten[i] += got
+            supply -= got
+        return eaten
 
     def _lay(self, region: Optional[Region], birds: List[Bird], t: datetime.datetime, season: str) -> None:
         roosters = [b for b in birds if b.sex == ROOSTER and b.is_grown(t, self.config)]

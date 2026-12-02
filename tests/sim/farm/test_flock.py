@@ -201,7 +201,8 @@ def test_neglect_goes_by_stages_to_death(config, owner):
     assert datetime.timedelta(days=1.5) < died < datetime.timedelta(days=5)
 
 
-def test_hungry_with_water_lasts_longer_than_thirsty(config, owner):
+def test_hungry_with_water_lasts_longer_than_thirsty(owner):
+    config = make_config(**{"ground.forage_per_day": 0})        # no worms in the grass to live on
     def days_to_die(water: bool):
         farm = penned_farm(config, owner)
         add_birds(farm, owner, hens=1)

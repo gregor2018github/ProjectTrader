@@ -142,6 +142,7 @@ class NeedsConfig:
     starving_health_per_day: float
     thirst_health_per_day: float
     puddle_fills_to: float        # share of the water belly a bird can fill from puddles at most
+    forage_fills_to: float        # share of the food belly a starving bird can fill from the pen's ground at most
     regen_per_day: float
     outside_health_per_night: float
     winter_outside_factor: float

@@ -8,7 +8,12 @@ the crowding at which a pen is scratched bare all over, and at least
 the pen is roomy. It wears at ``wear_per_day`` and grows back, out of a pen
 or under fewer birds, only at ``regrow_per_day``, so a crowded pen's mud
 stays a while after the birds are thinned out. The look of it is
-``src/models/pen_ground.py``. No pygame.
+``src/models/pen_ground.py``.
+
+Grass still standing feeds the birds a little: worms and grubs picked off the
+ground, ``forage_per_day`` rations a tile of untouched grass gives a day, less
+by its wear and none from bare earth (``forage``; eaten by the starving only,
+farm.py). No pygame.
 """
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Mapping, Optional, Tuple
@@ -25,9 +30,10 @@ class GroundConfig:
     trodden_floor: float            # the least wear of a pen with any bird in it: its ways trodden
     wear_per_day: float             # how fast the wear rises to its target
     regrow_per_day: float           # how fast it falls back, the grass growing again
+    forage_per_day: float = 0.05    # rations of worms a tile of untouched grass gives a day
 
 
-DEFAULT_GROUND = GroundConfig(1.25, 0.18, 0.3, 0.06)
+DEFAULT_GROUND = GroundConfig(1.25, 0.18, 0.3, 0.06, 0.05)
 
 
 def target_wear(birds: int, tiles: int, config: GroundConfig) -> float:
@@ -50,6 +56,11 @@ class Ground:
     def mean(self, tiles: Iterable[Tile]) -> float:
         tiles = list(tiles)
         return sum(self.at(t) for t in tiles) / len(tiles) if tiles else 0.0
+
+    def forage(self, tiles: Iterable[Tile], hours: float = 1.0) -> float:
+        """Rations of worms these tiles give in `hours`: each by how much grass is left on it."""
+        per_tile = self.config.forage_per_day / 24.0 * hours
+        return sum(per_tile * max(0.0, 1.0 - self.at(t)) for t in tiles)
 
     def hour(self, pens: Iterable[Tuple[Iterable[Tile], int]], hours: float = 1.0) -> None:
         """One hour: each pen (its tiles, the birds in it) wears towards its target, every other tile grows back."""
@@ -89,7 +100,7 @@ def ground_config(raw: Optional[Mapping]) -> GroundConfig:
     values = {}
     for name in GroundConfig.__annotations__:
         value = float(raw.get(name, getattr(DEFAULT_GROUND, name)))
-        if value <= 0 or (name == "trodden_floor" and value >= 1):
+        if value < 0 or (value == 0 and name != "forage_per_day") or (name == "trodden_floor" and value >= 1):
             raise ValueError(f"ground.{name}: {value} is out of range")
         values[name] = value
     return GroundConfig(**values)

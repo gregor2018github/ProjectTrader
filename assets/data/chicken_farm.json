@@ -79,6 +79,7 @@
     "starving_health_per_day": 0.35,
     "thirst_health_per_day": 0.6,
     "puddle_fills_to": 0.5,
+    "forage_fills_to": 0.5,
     "regen_per_day": 0.1,
     "outside_health_per_night": 0.015,
     "winter_outside_factor": 2.0,
@@ -125,7 +126,8 @@
     "bare_birds_per_tile": 1.25,
     "trodden_floor": 0.18,
     "wear_per_day": 0.3,
-    "regrow_per_day": 0.06
+    "regrow_per_day": 0.06,
+    "forage_per_day": 0.05
   },
 
   "herder": {
