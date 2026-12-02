@@ -70,7 +70,7 @@ class CoopSprite:
 
 
 COOP_SPRITES: Dict[str, CoopSprite] = {
-    "coop_small": CoopSprite("House_56.png", (90, 250), (90, 140)),
+    "coop_small": CoopSprite("House_56.png", (90, 250), (90, 171)),     # the top on the pop hole's sill
     "coop_medium": CoopSprite("House_58.png", (245, 333), (245, 251), (30, 256)),
     "coop_large": CoopSprite("House_57.png", (200, 144), (165, 108)),
 }
