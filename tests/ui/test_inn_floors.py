@@ -1,6 +1,7 @@
 """Going round the Grey Griffin (docs/interior_grey_griffin.md, G1; ui/helper_modules/building_entry.py):
 in by its door in its hours, or at night only with a room booked; up the stair to the guest rooms and
-down again; the doors there shut by their locks, the player's own open while it is booked; out of the
+down again; the doors there shut by their locks, the player's own let through while it is booked, opening with a door's sound as they come up to it
+and shutting behind them; out of the
 door from the taproom only; saved and loaded on the first floor; the stair's and the bed's menus; both
 floors drawn."""
 import datetime
@@ -14,7 +15,7 @@ from src.models.interior.doorways import NIGHT_PORTER, SHUT_FOR_THE_NIGHT
 from src.models.interior.interior_map import interior_named
 from src.models.interior.locks import SAYS, BOOKED_ROOM, OCCUPIED
 from src.models.map import INTERIOR_ZOOMS, Camera, GameMap
-from src.ui.helper_modules import interior_menus
+from src.ui.helper_modules import building_entry, interior_menus
 from src.ui.helper_modules.building_entry import (
     Doorways, building_of, climb, enter_building, settle_doors,
 )
@@ -138,6 +139,45 @@ def test_the_guest_rooms_doors_shut_by_their_locks():
     state.game.player.rooms["House_3"] = state.date + datetime.timedelta(hours=5)
     settle_doors(state)
     assert yours.id not in rooms.shut_doors and len(rooms.shut_doors) == len(rooms.doors) - 1
+
+
+def test_your_door_opens_as_you_come_up_to_it_and_shuts_behind_you_with_its_sound(monkeypatch):
+    state, game_map, house = make_game(booked=True)
+    doorways = Doorways([house])
+    enter_building(state, house)
+    climb(state, game_map.interior.stairs[0])
+    rooms = game_map.interior
+    yours = next(door for door in rooms.doors if door.lock == BOOKED_ROOM)
+    played = []
+    monkeypatch.setattr(building_entry, "_play", lambda sounds: played.append(sounds))
+    player = game_map.map_player
+    far = (yours.rect.centerx, yours.rect.bottom + 60)
+    player.place_feet(*far)
+    doorways.update(state)
+    assert yours.id not in rooms.open_doors and yours.id not in rooms.shut_doors, "shut, but not locked"
+    assert played == []
+    player.place_feet(yours.rect.centerx, yours.rect.bottom + 8)          # up to it
+    doorways.update(state)
+    assert yours.id in rooms.open_doors and len(played) == 1
+    doorways.update(state)
+    assert len(played) == 1, "one sound for opening it"
+    player.place_feet(yours.rect.centerx, yours.rect.bottom + building_entry.OPEN_REACH_PX + 18)
+    doorways.update(state)
+    assert yours.id in rooms.open_doors, "not shut again at once, a step back"
+    player.place_feet(*far)
+    doorways.update(state)
+    assert yours.id not in rooms.open_doors and len(played) == 2, "shut behind them, with a sound"
+
+
+def test_a_locked_door_never_opens_however_near():
+    state, game_map, house = make_game()
+    enter_building(state, house)
+    climb(state, game_map.interior.stairs[0])
+    rooms = game_map.interior
+    yours = next(door for door in rooms.doors if door.lock == BOOKED_ROOM)
+    game_map.map_player.place_feet(yours.rect.centerx, yours.rect.bottom + 4)
+    settle_doors(state)
+    assert yours.id in rooms.shut_doors and yours.id not in rooms.open_doors
 
 
 def test_pushing_a_shut_door_says_why_once():

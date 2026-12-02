@@ -6,7 +6,9 @@ into the door of a building with an inside (models/interior/doorways.py, an inn 
 to a guest); inside, it takes them out when they walk out through the gap in the front wall
 (`InteriorMap.exit_at`), and to another floor when they walk into a stair's foot or head
 (`InteriorMap.stair_at`, `climb`). It also sets which doors inside stand shut (`settle_doors`, by their
-locks, models/interior/locks.py) and says why when the player pushes against one. The house menu's
+locks, models/interior/locks.py) and says why when the player pushes against one; a door they may pass
+stands shut until they come up to it (`OPEN_REACH_PX`), opens with a door's sound and shuts behind them
+with another once they are `SHUT_REACH_PX` away. The house menu's
 "Enter" goes in at once (`enter_building`). Going in or out, the screen fades in from black, as after
 the loading screen, and a door sounds; on a stair it fades in quicker (`STAIR_FADE_S`), with the
 sound of the stair if there is one (`stairs_*` in assets/sound).
@@ -32,6 +34,8 @@ ENTER_OPTION = "Enter"
 NOT_WHILE_BUILDING = "Close the build mode first."
 STAIR_FADE_S = 0.35            # the fade on going up or down a stair, shorter than the door's
 PUSH_PX = 3                    # how near a shut door the feet box must come to count as pushing it
+OPEN_REACH_PX = 12             # how near a door they may pass the feet box comes before it opens
+SHUT_REACH_PX = 24             # and how far off it before it shuts behind them again
 
 
 def interior_of(house: Any) -> Optional[InteriorMap]:
@@ -83,6 +87,7 @@ def enter_building(game_state: 'GameState', house: Any) -> bool:
     game_state.tool = None                  # tools are for the town; they are put away at the door
     game = game_state.game
     game.game_map.enter_interior(interior, door.step, door.facing_out)
+    settle_doors(game_state)                # as they are on coming in, without a sound
     _cross_threshold(game)
     date = getattr(game_state, "date", None)
     if date is not None and not is_open(house, date.hour):
@@ -112,14 +117,27 @@ def building_of(game_map: Any) -> Optional[Any]:
     return next((h for h in houses if getattr(h, "interior", "") == interior.building), None)
 
 
-def settle_doors(game_state: 'GameState') -> None:
-    """Shut the doors of the floor the player is on that will not let them through; open the rest."""
-    interior = game_state.game.game_map.interior
+def settle_doors(game_state: 'GameState', sound: bool = False) -> None:
+    """Shut the doors of the floor the player is on that will not let them through; open the others the
+    player has come up to and shut those they have left behind, with a door's sound if `sound`."""
+    game_map = game_state.game.game_map
+    interior = game_map.interior
     if interior is None or not interior.doors:
         return
-    booked = has_room_at(game_state, building_of(game_state.game.game_map))
+    booked = has_room_at(game_state, building_of(game_map))
     interior.shut_doors = {door.id for door in interior.doors
                            if why_shut(door.lock, room_booked=booked, says=door.says) is not None}
+    box = _feet_box(game_map.map_player, interior.tile_size)
+    opened = set()
+    for door in interior.doors:
+        if door.id in interior.shut_doors:
+            continue
+        reach = SHUT_REACH_PX if door.id in interior.open_doors else OPEN_REACH_PX
+        if door.rect.inflate(reach * 2, reach * 2).colliderect(box):
+            opened.add(door.id)
+    if sound and opened != interior.open_doors:
+        _play(getattr(game_state.game, "door_sounds", None))
+    interior.open_doors = opened
 
 
 def door_reason(game_state: 'GameState', door: InnerDoor) -> Optional[str]:
@@ -215,7 +233,7 @@ class Doorways:
         player = game_map.map_player
         if game_map.inside:
             interior = game_map.interior
-            settle_doors(game_state)
+            settle_doors(game_state, sound=True)
             if interior.exit_at(player.feet) is not None:
                 leave_building(game_state)
                 return

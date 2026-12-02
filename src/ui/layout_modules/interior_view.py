@@ -457,7 +457,7 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
     queue = [(sort_y, sprite) for sort_y, sprite in art.standing]
     queue += [(piece.sort_y, piece) for piece in art.boxes]
     for door, shut_sprite, open_sprite in art.doors:
-        door_shut = door.id in interior.shut_doors
+        door_shut = door.id in interior.shut_doors or door.id not in interior.open_doors
         sprite = shut_sprite if door_shut else open_sprite
         queue.append((door.rect.bottom, sprite if sprite is not None else (door, door_shut)))
     if draw_player is not None:

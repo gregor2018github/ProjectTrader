@@ -247,7 +247,9 @@ it settled:
 - **Doors inside** (`Door` objects on `Room`, `InteriorMap.doors`): their locks are
   `models/interior/locks.py` (`none`, `booked_room`, `occupied`, `private`, and a door's own `Says`).
   `building_entry.settle_doors` shuts each frame the doors that will not let the player through
-  (`InteriorMap.shut_doors`, which block); pushing against one says why, once until let go. Pictures
+  (`InteriorMap.shut_doors`, which block); pushing against one says why, once until let go. A door that
+  lets the player through stands shut until they come up to it, opens with a door's sound and shuts
+  behind them with another (`InteriorMap.open_doors`, `OPEN_REACH_PX`, `SHUT_REACH_PX`). Pictures
   `door_<id>_shut.png` / `_open.png` are used when there; until then a plain leaf is drawn.
 - **The inn's hours** (`doorways.is_open`, `TAVERN_OPENS` 6 to `TAVERN_CLOSES` midnight): shut for the
   night to all but a guest with a room booked there, whom the night porter lets in. Someone inside at

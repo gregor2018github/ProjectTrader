@@ -195,6 +195,9 @@ class InteriorMap:
     doors: List[InnerDoor] = field(default_factory=list)
     #: The ids of the doors standing shut now (the game sets them each frame, building_entry.settle_doors)
     shut_doors: Set[int] = field(default_factory=set)
+    #: The ids of the doors the player may pass standing open now, as they come up to one; the rest of those
+    #: are drawn shut but do not block (building_entry.settle_doors)
+    open_doors: Set[int] = field(default_factory=set)
     #: The building it is a floor of: the ground floor's interior name (its own name if not given)
     building: str = ""
     #: The floor's tiles: (col, row) -> (picture's path, the tile's rect in it)
