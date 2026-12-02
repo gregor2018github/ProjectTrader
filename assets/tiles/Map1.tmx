@@ -11442,6 +11442,7 @@
     <property name="Collision_to_right" type="int" value="14"/>
     <property name="Collision_up" type="int" value="6"/>
     <property name="Display_name" value="The Grey Griffin Inn"/>
+    <property name="Interior" value="grey_griffin"/>
     <property name="File_name" value="House_2.png"/>
     <property name="Max_inhabitants" type="int" value="35"/>
     <property name="Tavern" value="middle"/>

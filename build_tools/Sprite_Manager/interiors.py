@@ -88,8 +88,11 @@ def preview(piece):
             row = data['floors'][piece.key]['row']
             tile = T
             picture = pygame.Surface((4 * tile, 4 * tile), pygame.SRCALPHA)
+            by_place = data['floors'][piece.key].get('by_place')
             for i in range(16):
                 variant = (i * 5 + i // 4) % data['variants']
+                if by_place:                        # cut from one sheet: each tile by its place
+                    variant = ((i // 4) % by_place[1]) * by_place[0] + (i % 4) % by_place[0]
                 picture.blit(sheet, ((i % 4) * tile, (i // 4) * tile),
                              pygame.Rect(variant * tile, row * tile, tile, tile))
     elif piece.kind == 'furniture':

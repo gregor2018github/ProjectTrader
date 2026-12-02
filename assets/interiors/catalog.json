@@ -1,5 +1,17 @@
 {
  "floors": {
+  "boards": {
+   "row": 4,
+   "title": "Oak boards"
+  },
+  "boards_sawdust": {
+   "row": 6,
+   "title": "Oak boards with sawdust"
+  },
+  "boards_worn": {
+   "row": 5,
+   "title": "Oak boards, worn pale"
+  },
   "byre": {
    "row": 2,
    "title": "Byre: straw and dung"
@@ -7,6 +19,14 @@
   "earth": {
    "row": 0,
    "title": "Beaten earth"
+  },
+  "flagstones": {
+   "by_place": [
+    4,
+    3
+   ],
+   "row": 3,
+   "title": "Flagstones"
   },
   "rushes": {
    "row": 1,
@@ -82,6 +102,23 @@
    "title": "Plank chest",
    "use": "chest"
   },
+  "elk_hide": {
+   "file": "furniture/elk_hide.png",
+   "flat": true,
+   "foot": [
+    1,
+    11,
+    112,
+    50
+   ],
+   "size": [
+    114,
+    62
+   ],
+   "solid": false,
+   "title": "Elk hide",
+   "use": ""
+  },
   "firewood": {
    "file": "furniture/firewood.png",
    "flat": false,
@@ -97,6 +134,271 @@
    ],
    "solid": true,
    "title": "Firewood stack",
+   "use": ""
+  },
+  "griffin_bench": {
+   "file": "furniture/griffin_bench.png",
+   "flat": false,
+   "foot": [
+    1,
+    9,
+    110,
+    8
+   ],
+   "size": [
+    112,
+    18
+   ],
+   "solid": true,
+   "title": "Bench",
+   "use": ""
+  },
+  "griffin_bench_long": {
+   "file": "furniture/griffin_bench_long.png",
+   "flat": false,
+   "foot": [
+    1,
+    9,
+    140,
+    8
+   ],
+   "size": [
+    142,
+    18
+   ],
+   "solid": true,
+   "title": "Bench",
+   "use": ""
+  },
+  "griffin_casks": {
+   "file": "furniture/griffin_casks.png",
+   "flat": false,
+   "foot": [
+    1,
+    27,
+    88,
+    10
+   ],
+   "size": [
+    90,
+    38
+   ],
+   "solid": true,
+   "title": "Casks on a stillage",
+   "use": ""
+  },
+  "griffin_counter": {
+   "candle": [
+    112,
+    3
+   ],
+   "file": "furniture/griffin_counter.png",
+   "flat": false,
+   "foot": [
+    1,
+    25,
+    152,
+    12
+   ],
+   "size": [
+    154,
+    38
+   ],
+   "solid": true,
+   "title": "Counter",
+   "use": "counter"
+  },
+  "griffin_counter_end": {
+   "file": "furniture/griffin_counter_end.png",
+   "flat": false,
+   "foot": [
+    1,
+    25,
+    16,
+    80
+   ],
+   "size": [
+    18,
+    106
+   ],
+   "solid": true,
+   "title": "Counter",
+   "use": "counter"
+  },
+  "griffin_empties": {
+   "file": "furniture/griffin_empties.png",
+   "flat": false,
+   "foot": [
+    1,
+    35,
+    34,
+    12
+   ],
+   "size": [
+    36,
+    48
+   ],
+   "solid": true,
+   "title": "Barrel of empties",
+   "use": ""
+  },
+  "griffin_hearth": {
+   "file": "furniture/griffin_hearth.png",
+   "flat": false,
+   "foot": [
+    1,
+    15,
+    92,
+    10
+   ],
+   "glow": {
+    "at": [
+     29,
+     -19
+    ],
+    "file": "furniture/griffin_hearth_glow.png"
+   },
+   "size": [
+    94,
+    26
+   ],
+   "solid": true,
+   "title": "Fireplace",
+   "use": "hearth"
+  },
+  "griffin_round_table": {
+   "candle": [
+    11,
+    9
+   ],
+   "file": "furniture/griffin_round_table.png",
+   "flat": false,
+   "foot": [
+    1,
+    35,
+    56,
+    12
+   ],
+   "size": [
+    58,
+    48
+   ],
+   "solid": true,
+   "title": "Round table",
+   "use": ""
+  },
+  "griffin_settle": {
+   "file": "furniture/griffin_settle.png",
+   "flat": false,
+   "foot": [
+    1,
+    29,
+    104,
+    12
+   ],
+   "size": [
+    106,
+    42
+   ],
+   "solid": true,
+   "title": "Settle",
+   "use": ""
+  },
+  "griffin_small_table": {
+   "candle": [
+    27,
+    12
+   ],
+   "file": "furniture/griffin_small_table.png",
+   "flat": false,
+   "foot": [
+    1,
+    31,
+    40,
+    12
+   ],
+   "size": [
+    42,
+    44
+   ],
+   "solid": true,
+   "title": "Table for two",
+   "use": ""
+  },
+  "griffin_stair": {
+   "file": "furniture/griffin_stair.png",
+   "flat": false,
+   "foot": [
+    1,
+    89,
+    128,
+    28
+   ],
+   "size": [
+    130,
+    118
+   ],
+   "solid": true,
+   "title": "Stair",
+   "use": ""
+  },
+  "griffin_stool": {
+   "file": "furniture/griffin_stool.png",
+   "flat": false,
+   "foot": [
+    1,
+    13,
+    16,
+    6
+   ],
+   "size": [
+    18,
+    20
+   ],
+   "solid": true,
+   "title": "Stool",
+   "use": ""
+  },
+  "griffin_table_ale": {
+   "candle": [
+    114,
+    15
+   ],
+   "file": "furniture/griffin_table_ale.png",
+   "flat": false,
+   "foot": [
+    1,
+    47,
+    150,
+    12
+   ],
+   "size": [
+    152,
+    60
+   ],
+   "solid": true,
+   "title": "Table",
+   "use": ""
+  },
+  "griffin_table_meal": {
+   "candle": [
+    63,
+    19
+   ],
+   "file": "furniture/griffin_table_meal.png",
+   "flat": false,
+   "foot": [
+    1,
+    47,
+    120,
+    12
+   ],
+   "size": [
+    122,
+    60
+   ],
+   "solid": true,
+   "title": "Table",
    "use": ""
   },
   "hay_heap": {

@@ -19,6 +19,24 @@ objects from the furniture collection, windows on `Windows` and what hangs on th
   (`<room>/threshold_<id>.png`) and each shuttered window's shutters shut (`<room>/shutters_<id>.png`, drawn
   over the wall while the player has them shut).
 
+A room whose map property `Wall_style` is `plaster_timber` (the inns, griffin_pieces.py) gets that wall
+instead: limewashed plaster between oak posts over a wainscot, its features the `Wall_Deco` objects named
+`chimney`, `sconce` (a point at its candle's flame, `Candle` true), `hatch`, `shelves`, `slate` (a
+rectangle round its frame, `Use` `menu`), `stair` and `post` (where the posts stand, else placed as for
+the Farmhouse), and the windows on `Windows` (`window_leaded`). Its sills are flagstones. A floor kind cut
+from one sheet by place (catalog.json's `by_place`, the flagstones) takes its variant from the tile's
+place, not by chance, and wherever stone meets boards a strip of darker oak is painted into
+`<room>/edging.png` (griffin_pieces.edging), which the game lays over the floor's tiles.
+
+A room whose `Wall_style` is `stone` (the church, church_pieces.py, docs/interior_church.md) gets a
+limewashed stone wall with red ochre lines and a painted hanging, its features the `Wall_Deco` objects
+named as church_pieces.FEATURES (`east_window` and `reredos` rectangles, the others points, `lamp` at the
+sanctuary lamp's flame with `Lamp` true); its walls' tops are thick stone cut from above (`Wall_thickness`
+px, church_pieces.SIDE if not given), the side walls with an embrasure for each window on `Windows` that
+has a `Wall` (`left` or `right`) and its `Glass` colours; the panes of every window go into
+`<room>/glass.png`, as big as the map, which the game draws after the light. A `Partition` running
+across is a low stone wall.
+
 Painting is deterministic; files are only written when they change (what they replace is kept, as by
 paint_interiors.py). Run it again after changing the room in Tiled, with Tiled closed or the map reloaded
 after.
@@ -39,7 +57,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import catalog  # noqa: E402
+import church_pieces as cp  # noqa: E402
 import farmhouse_pieces as fp  # noqa: E402
+import griffin_pieces as gp  # noqa: E402
 from paint_kit import T, Canvas  # noqa: E402
 from paint_interiors import ASSETS, ROOT, Writer  # noqa: E402
 
@@ -110,6 +130,7 @@ class Room:
         kind_of_row = {row: kind for kind, row in rows.items()}
         default = self.props.get('Floor_kind', 'earth')
         variants = self.catalog['variants']
+        by_place = {kind: entry['by_place'] for kind, entry in self.catalog['floors'].items() if 'by_place' in entry}
         kinds = {}
         for row in range(self.height):
             for col in range(self.width):
@@ -120,7 +141,11 @@ class Room:
                     continue
                 local = (cells[index] & 0x1FFFFFFF) - first
                 kind = kind_of_row.get(local // variants if local >= 0 else -1, default)
-                variant = zlib.crc32(f'{self.name}/{col}/{row}'.encode()) % variants
+                if kind in by_place:                  # cut from one repeating sheet: the tile's place
+                    w, h = by_place[kind]
+                    variant = (row % h) * w + col % w
+                else:
+                    variant = zlib.crc32(f'{self.name}/{col}/{row}'.encode()) % variants
                 cells[index] = first + rows[kind] * variants + variant
                 kinds[(col, row)] = kind
         lines = [','.join(str(v) for v in cells[r * self.width:(r + 1) * self.width]) for r in range(self.height)]
@@ -171,6 +196,11 @@ def build(name: str, write: bool) -> Writer:
 
     kinds = room.relay_floor()
     writer.text(room.path, room.text())
+    style = room.props.get('Wall_style', 'wattle_daub')
+    if style == 'plaster_timber':
+        return _build_plaster_timber(room, kinds, writer)
+    if style == 'stone':
+        return _build_stone(room, writer)
 
     # The back wall: posts, soot, then what is cut into it and hung on it
     partitions = [obj for obj in room.objects('Room') if (obj.get('type') or obj.get('class')) == 'Partition']
@@ -228,6 +258,123 @@ def build(name: str, write: bool) -> Writer:
     for obj in room.objects('Exits'):
         writer.picture(out / f"threshold_{obj.get('id')}.png", fp.threshold(_rect(obj).w))
     return writer
+
+
+def _build_plaster_timber(room: Room, kinds: dict, writer: Writer) -> Writer:
+    """An inn's room (griffin_pieces.py): the plaster and timber wall with its features, the floor's
+    edging where stone meets boards, the walls' tops and flagstone sills."""
+    floor, wall_h = room.floor, room.wall_height
+    wall_top = floor.top - wall_h
+    out = ASSETS / room.name
+    features, posts = [], []
+    for obj in room.objects('Windows'):
+        features.append(('window', _rect(obj).left - floor.left))
+    for obj in room.objects('Wall_Deco'):
+        name, r = obj.get('name'), _rect(obj)
+        x, y = r.left - floor.left, r.top - wall_top
+        if name == 'post':
+            posts.append(x)
+        elif name == 'sconce':                       # the point is the flame: the bracket sits under it
+            features.append(('sconce', x - 5, y + 3))
+        elif name == 'slate':                        # the rectangle is the slate's frame
+            features.append(('slate', x + 2))
+        elif name:
+            features.append((name, x))
+    if not posts:
+        posts = place_posts(floor.w, [], [(x - 4, x + 40) for _, x, *rest in features])
+    face, _ = gp.back_wall(floor.w, sorted(posts), features, height=wall_h)
+    writer.picture(out / 'back_wall.png', face)
+    writer.picture(out / 'edging.png', gp.edging((room.width * T, room.height * T), kinds))
+    _write_wall_tops(room, writer)
+    for obj in room.objects('Exits'):
+        writer.picture(out / f"threshold_{obj.get('id')}.png", gp.threshold(_rect(obj).w))
+    return writer
+
+
+def _build_stone(room: Room, writer: Writer) -> Writer:
+    """A church (church_pieces.py): the limewashed stone wall with its features, thick stone walls cut from
+    above with the side windows' embrasures, the glass of every window, low stone partitions and sills."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from src.models.interior.stained_glass import glass_colours
+    floor, wall_h = room.floor, room.wall_height
+    wall_top = floor.top - wall_h
+    out = ASSETS / room.name
+    features = []
+    for obj in room.objects('Wall_Deco'):
+        name, r = obj.get('name'), _rect(obj)
+        if name in cp.FEATURES:
+            features.append((name, r.left - floor.left, r.top - wall_top, r.w, r.h))
+        elif name:
+            print(f'{room.name}: Wall_Deco {name!r} is not one of the stone wall features, {cp.FEATURES}')
+    face, glass, _ = cp.back_wall(floor.w, wall_h, features)
+    writer.picture(out / 'back_wall.png', face)
+    room_glass = pygame.Surface((room.width * T, room.height * T), pygame.SRCALPHA)
+    room_glass.blit(glass, (floor.left, wall_top))
+
+    thick = int(room.props.get('Wall_thickness', cp.SIDE))
+    top = wall_top - cp.TOP_CAP
+    length = floor.bottom + cp.FRONT - top
+    tops = pygame.Surface((room.width * T, room.height * T), pygame.SRCALPHA)
+    cut, _ = cp.wall_cut(floor.w + 2 * thick, cp.TOP_CAP, 'h', 'bottom', seed=f'{room.name}-east')
+    tops.blit(cut, (floor.left - thick, top))
+    for side, x in (('left', floor.left - thick), ('right', floor.right)):
+        windows = []
+        for obj in room.objects('Windows'):
+            p = _props(obj)
+            if (p.get('Wall') or '').strip().lower() == side:
+                r = _rect(obj)
+                windows.append((r.centery - top, r.h, glass_colours(p.get('Glass', ''))))
+        cut, panes = cp.wall_cut(length, thick, 'v', 'right' if side == 'left' else 'left', windows,
+                                 seed=f'{room.name}-{side}')
+        tops.blit(cut, (x, top))
+        room_glass.blit(panes, (x, top))
+    x = floor.left - thick
+    for gap in sorted(_rect(obj) for obj in room.objects('Exits')) + [None]:
+        end = gap.left if gap is not None else floor.right + thick
+        if end - x > 0:
+            cut, _ = cp.wall_cut(end - x, cp.FRONT, 'h', 'top', seed=f'{room.name}-west-{x}')
+            tops.blit(cut, (x, floor.bottom))
+        if gap is not None:
+            x = gap.right
+    writer.picture(out / 'wall_tops.png', tops)
+    writer.picture(out / 'glass.png', room_glass)
+
+    for obj in room.objects('Room'):
+        if (obj.get('type') or obj.get('class')) == 'Partition':
+            r = _rect(obj)
+            if r.w >= r.h:
+                writer.picture(out / f"partition_{obj.get('id')}.png", cp.low_wall(r.w))
+            else:
+                print(f'{room.name}: partition {obj.get("id")} runs down the room; a stone one only runs across')
+    for obj in room.objects('Exits'):
+        writer.picture(out / f"threshold_{obj.get('id')}.png", gp.threshold(_rect(obj).w))
+    return writer
+
+
+def _write_wall_tops(room: Room, writer: Writer) -> None:
+    """The walls' tops round the room, a gap at each exit."""
+    floor = room.floor
+    wall_top = floor.top - room.wall_height
+    exits = sorted(_rect(obj) for obj in room.objects('Exits'))
+    tops = pygame.Surface((room.width * T, room.height * T), pygame.SRCALPHA)
+    cap = fp.CAP
+    left, right, top = floor.left - cap, floor.right + cap, wall_top - cap
+    tops.blit(fp.beam_top(right - left, 'h'), (left, top))
+    for x in (left, floor.right):
+        tops.blit(fp.beam_top(floor.bottom + cap - top, 'v'), (x, top))
+    x = left
+    post = fp.door_post_top()
+    for gap in exits:
+        if gap.left - x > 0:
+            tops.blit(fp.beam_top(gap.left - x, 'h'), (x, floor.bottom))
+        x = gap.right
+    if right - x > 0:
+        tops.blit(fp.beam_top(right - x, 'h'), (x, floor.bottom))
+    for gap in exits:
+        tops.blit(post, (gap.left - post.get_width() + 3, floor.bottom - 2))
+        tops.blit(post, (gap.right - 3, floor.bottom - 2))
+    writer.picture(ASSETS / room.name / 'wall_tops.png', tops)
 
 
 def main(argv=None):

@@ -7,34 +7,62 @@ answers what the player's walking (`MapPlayer.can_move_to`) and its view (`inter
 Its layers (build_tools/Interior_Painter/ makes its pictures, docs/interiors.md 4.4):
 
 - `Floor`: a tile layer of the floors tileset (`assets/interiors/floors.tsx`).
-- `Room`: the rectangle `Floor`, where feet may stand, and rectangles of type `Partition` (a hurdle
-  or a low wall standing on the floor, `Height` px tall, its picture `partition_<id>.png`).
+- `Room`: the rectangle `Floor`, where feet may stand, rectangles of type `Partition` (a hurdle
+  or a low wall standing on the floor, `Height` px tall, its picture `partition_<id>.png`; an inn's
+  inner walls, cut low, east-west or north-south alike), and rectangles of type `Door`: a door in a gap
+  of an inner wall (or at the back wall's foot), its `Lock` saying who may pass (models/interior/locks.py:
+  `none`, `booked_room`, `occupied`, `private`) and `Says` its own words when it is shut. A door the
+  player may not pass stands shut and blocks (`shut_doors`, set each frame by the game); the rest
+  stand open. Its pictures, if any, are `door_<id>_shut.png` and `door_<id>_open.png`, standing on
+  its rect's foot.
 - `Furniture`: a tile object per piece from the furniture collection (`furniture.tsx`); where it stands
   on the floor and what it is comes from `assets/interiors/catalog.json` (its `foot` in the picture's
   own pixels, `flat`: lies on the floor and casts no shadow, `solid`, `use`: `bed`, `hearth`, ...,
   `glow`: a picture drawn after the lighting). A plain rectangle is a piece without a picture yet:
   its footprint, with `Height`, `Flat`, `Solid` and `Use` as properties, drawn as a box.
 - `Windows`: rectangles on the back wall's face, named by their kind (`window_shuttered`, where the sky
-  shows through, or `hole_straw`).
-- `Wall_Deco`: what hangs on the back wall, painted into `back_wall.png` (the game does not read it).
+  shows through, or `hole_straw`). A rectangle with `Wall` `left` or `right` is a window in a side wall
+  instead (a church's stained glass, models/interior/stained_glass.py): it lies in the wall's top where its
+  embrasure is painted, `Glass` naming its colours ("red, gold, blue"); a right-hand one throws the sun's
+  coloured light across the floor (`side_windows`).
+- `Wall_Deco`: what hangs on the back wall, painted into `back_wall.png`. The game reads only a
+  rectangle with a `Use` (something on the wall used by a click, as the inn's slate with the day's
+  dishes, `menu`: `wall_uses`), a point with `Candle` true (a candle on the wall, burning from dusk,
+  the point its flame: `wall_candles`) and a point with `Lamp` true (a lamp that never goes out, as a
+  church's sanctuary lamp, the point its flame: `wall_lamps`).
+- `Figures`: points where a figure stands still in the room, the point its feet: `Sprite` the folder of
+  its sprites under `assets/map_sprites/figurines/humans/npcs/`, `Facing` the way it looks (`front` if not
+  given) and `Use` what a click on it does, as a piece's (the inn's innkeeper, `counter`).
 - `Exits`: a rectangle in the gap of the front wall, `Outside_door` the id of the town map's door
   point it leads out through. Walking down into its far part takes the player out.
-- `Entry`: a point, where the player stands on coming in (`Facing`, the way they look, `back` if
-  not given).
+- `Entry`: points where the player stands on arriving (`Facing`, the way they look, `back` if not
+  given): the one named `Entry` on coming in from the town, the others by name on coming up or down
+  a stair.
+- `Stairs`: rectangles on the floor at a stair's foot or head: walking into one (`stair_at`) takes the
+  player to the interior named `To`, onto its `Entry` point named `Arrive`, if they walk into it the
+  way `Enter` says (`up`, `down`, `left`, `right` on the screen; `up` if not given), so brushing past
+  its foot does not take them. `Way` is `up` or `down`, the stair's own way, for its menu.
 
-The map's own properties: `Display_name`, and `Wall_height`, the back wall's face in px (above the
-floor's top edge). Beside the TMX lie the room's pictures: `back_wall.png` (drawn with its bottom on
+A building of several floors is several interiors, each its own TMX, linked by their stairs; only the
+ground floor has `Exits` to the town. The map's own properties: `Display_name`, `Building` (the ground
+floor's interior name, which the town's building names in its `Interior`; a floor without it is its
+own building), and `Wall_height`, the back wall's face in px (above the floor's top edge). Beside the TMX lie the room's pictures: `back_wall.png` (drawn with its bottom on
 the floor's top edge), `wall_tops.png` (as big as the map, drawn over everyone), the partitions' and
-each exit's `threshold_<id>.png`.
+each exit's `threshold_<id>.png`, and, if it has stained glass, `glass.png` (as big as the map: only the
+panes, drawn after the light as bright as the day). A piece of furniture whose catalog entry has `lamp`
+burns there all the time; one whose Tiled object has an `Epitaph` names the inscription it bears
+(models/epitaphs.py), as a ledger stone set in the floor.
 """
 
 import json
 import os
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import pygame
 import pytmx
+
+from .stained_glass import SideWindow, glass_colours
 
 INTERIORS_PATH = os.path.join("assets", "interiors")
 CATALOG_PATH = os.path.join(INTERIORS_PATH, "catalog.json")
@@ -61,6 +89,10 @@ class Piece:
     glow_pos: Tuple[float, float] = (0.0, 0.0)
     #: Where a candle on it burns, in the room, if it has one
     candle: Optional[Tuple[float, float]] = None
+    #: Where a lamp on it burns all the time, in the room, if it has one
+    lamp: Optional[Tuple[float, float]] = None
+    #: The inscription it bears (a key of models/epitaphs.EPITAPHS), as a ledger stone's
+    epitaph: str = ""
 
     @property
     def sort_y(self) -> int:
@@ -73,6 +105,57 @@ class Exit:
     rect: pygame.Rect
     outside_door: int
     threshold: Optional[str] = None  # the sill's picture, drawn at the rect's top-left
+
+
+@dataclass
+class Stair:
+    """A stair's foot or head: walking into it takes the player to another floor."""
+    rect: pygame.Rect
+    to: str                          # the interior it leads to
+    arrive: str = "Entry"            # the name of the Entry point there
+    way: str = "up"                  # 'up' or 'down'
+    enter: str = "up"                # the way on the screen the player walks to take it
+
+    def walked_into(self, velocity: Tuple[float, float]) -> bool:
+        """Whether moving by `velocity` walks into the stair (the way `enter` says)."""
+        vx, vy = velocity
+        return {"up": vy < 0, "down": vy > 0, "left": vx < 0, "right": vx > 0}.get(self.enter, vy < 0)
+
+
+@dataclass
+class InnerDoor:
+    """A door inside, in a gap of an inner wall: shut and blocking while its lock keeps the player out."""
+    id: int
+    name: str
+    rect: pygame.Rect
+    lock: str = "none"
+    says: str = ""                   # its own words when shut, instead of the lock's
+    shut_image: Optional[str] = None
+    open_image: Optional[str] = None
+
+
+@dataclass
+class WallUse:
+    """Something on the back wall used by a click (`use`), as the inn's slate."""
+    name: str
+    rect: pygame.Rect
+    use: str
+
+
+@dataclass
+class Figure:
+    """Someone standing still in the room: their feet, the folder of their sprites and the way they look."""
+    name: str
+    feet: Tuple[float, float]
+    sprite: str
+    facing: str = "front"
+    use: str = ""
+
+    def picture_path(self) -> str:
+        """Their standing sprite: `<folder>/<name>_<facing>_static.png`, the folder named `<class>_<name>`."""
+        name = self.sprite.split("_", 1)[-1]
+        return os.path.join("assets", "map_sprites", "figurines", "humans", "npcs", self.sprite,
+                            f"{name}_{self.facing}_static.png")
 
 
 @dataclass
@@ -102,10 +185,28 @@ class InteriorMap:
     exits: List[Exit] = field(default_factory=list)
     entry: Tuple[float, float] = (0.0, 0.0)
     entry_facing: str = "back"
+    #: Every Entry point by its name: (feet, facing); the stairs arrive at them
+    entries: Dict[str, Tuple[Tuple[float, float], str]] = field(default_factory=dict)
+    stairs: List[Stair] = field(default_factory=list)
+    doors: List[InnerDoor] = field(default_factory=list)
+    #: The ids of the doors standing shut now (the game sets them each frame, building_entry.settle_doors)
+    shut_doors: Set[int] = field(default_factory=set)
+    #: The building it is a floor of: the ground floor's interior name (its own name if not given)
+    building: str = ""
     #: The floor's tiles: (col, row) -> (picture's path, the tile's rect in it)
     floor_tiles: Dict[Tuple[int, int], Tuple[str, Tuple[int, int, int, int]]] = field(default_factory=dict)
     back_wall: Optional[str] = None
     wall_tops: Optional[str] = None
+    #: Where stone meets boards, the strips of oak laid over the floor's tiles (`edging.png`), if any
+    edging: Optional[str] = None
+    wall_uses: List[WallUse] = field(default_factory=list)
+    wall_candles: List[Tuple[float, float]] = field(default_factory=list)
+    figures: List[Figure] = field(default_factory=list)
+    #: The windows in the side walls (stained glass), and lamps on the wall that never go out
+    side_windows: List[SideWindow] = field(default_factory=list)
+    wall_lamps: List[Tuple[float, float]] = field(default_factory=list)
+    #: The panes of the room's glass, drawn after the light (`glass.png`), if it has any
+    glass: Optional[str] = None
 
     # --- what MapPlayer.can_move_to asks of a map ---
 
@@ -115,7 +216,9 @@ class InteriorMap:
         for corner in ((rect.left, rect.top), (right, rect.top), (rect.left, bottom), (right, bottom)):
             if not self._on_floor(*corner):
                 return True
-        return any(piece.solid and piece.rect.colliderect(rect) for piece in self.pieces)
+        if any(piece.solid and piece.rect.colliderect(rect) for piece in self.pieces):
+            return True
+        return any(door.id in self.shut_doors and door.rect.colliderect(rect) for door in self.doors)
 
     def is_walkable(self, gx: int, gy: int) -> bool:
         return 0 <= gx < self.width and 0 <= gy < self.height
@@ -144,6 +247,19 @@ class InteriorMap:
             if ex.rect.left <= x < ex.rect.right and y >= self.floor.bottom + EXIT_DEPTH:
                 return ex
         return None
+
+    # --- other floors ---
+
+    def stair_at(self, feet: Tuple[float, float]) -> Optional[Stair]:
+        """The stair whose foot or head the feet stand in."""
+        return next((stair for stair in self.stairs if stair.rect.collidepoint(feet)), None)
+
+    def arrival(self, name: str) -> Tuple[Tuple[float, float], str]:
+        """Where the player stands on arriving at the Entry point `name` (else the room's entry): feet, facing."""
+        return self.entries.get(name, (self.entry, self.entry_facing))
+
+    def door_named(self, door_id: int) -> Optional[InnerDoor]:
+        return next((door for door in self.doors if door.id == door_id), None)
 
     @property
     def pixel_size(self) -> Tuple[int, int]:
@@ -199,6 +315,9 @@ def _furniture_piece(obj, catalog: Dict) -> Optional[Piece]:
         piece.glow_pos = (x + glow["at"][0], y + glow["at"][1])
     if entry.get("candle"):
         piece.candle = (x + entry["candle"][0], y + entry["candle"][1])
+    if entry.get("lamp"):
+        piece.lamp = (x + entry["lamp"][0], y + entry["lamp"][1])
+    piece.epitaph = str((obj.properties or {}).get("Epitaph", ""))
     return piece
 
 
@@ -213,6 +332,14 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
     pieces: List[Piece] = []
     windows: List[Window] = []
     exits: List[Exit] = []
+    stairs: List[Stair] = []
+    doors: List[InnerDoor] = []
+    entries: Dict[str, Tuple[Tuple[float, float], str]] = {}
+    wall_uses: List[WallUse] = []
+    wall_candles: List[Tuple[float, float]] = []
+    figures: List[Figure] = []
+    side_windows: List[SideWindow] = []
+    wall_lamps: List[Tuple[float, float]] = []
     tiles: Dict[Tuple[int, int], Tuple[str, Tuple[int, int, int, int]]] = {}
     entry, facing = None, "back"
     for layer in data.layers:
@@ -234,6 +361,11 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                     piece.image = _picture(folder, f"partition_{obj.id}.png")
                     piece.image_pos = (piece.rect.left, piece.rect.top - piece.height - 1)
                     pieces.append(piece)
+                elif (obj.type or "") == "Door":
+                    doors.append(InnerDoor(int(obj.id), obj.name or "Door", _rect(obj),
+                                           str(p.get("Lock", "none")).strip().lower(), str(p.get("Says", "")),
+                                           _picture(folder, f"door_{obj.id}_shut.png"),
+                                           _picture(folder, f"door_{obj.id}_open.png")))
             elif layer.name == "Furniture":
                 if getattr(obj, "gid", 0):
                     piece = _furniture_piece(obj, catalog)
@@ -242,7 +374,12 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                 else:
                     pieces.append(Piece(obj.name or "", _rect(obj), int(p.get("Height", 0)),
                                         flat=bool(p.get("Flat", False)), solid=bool(p.get("Solid", True)),
-                                        use=str(p.get("Use", "")).strip().lower()))
+                                        use=str(p.get("Use", "")).strip().lower(),
+                                        epitaph=str(p.get("Epitaph", ""))))
+            elif layer.name == "Windows" and str(p.get("Wall", "")).strip().lower() in ("left", "right"):
+                r = _rect(obj)
+                side_windows.append(SideWindow(int(obj.id), str(p["Wall"]).strip().lower(), float(r.centery),
+                                               float(r.height), glass_colours(str(p.get("Glass", "")))))
             elif layer.name == "Windows":
                 windows.append(Window(_rect(obj), str(p.get("Kind") or obj.name or "window_shuttered"), int(obj.id),
                                       _picture(folder, f"shutters_{obj.id}.png")))
@@ -250,8 +387,24 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                 exits.append(Exit(_rect(obj), int(p.get("Outside_door", 0)),
                                   _picture(folder, f"threshold_{obj.id}.png")))
             elif layer.name == "Entry":
-                entry = (float(obj.x), float(obj.y))
-                facing = str(p.get("Facing", "back"))
+                spot, way = (float(obj.x), float(obj.y)), str(p.get("Facing", "back"))
+                entries[obj.name or "Entry"] = (spot, way)
+                if entry is None or obj.name == "Entry":
+                    entry, facing = spot, way
+            elif layer.name == "Wall_Deco":
+                if p.get("Use") and obj.width:
+                    wall_uses.append(WallUse(obj.name or "", _rect(obj), str(p["Use"]).strip().lower()))
+                if p.get("Candle"):
+                    wall_candles.append((float(obj.x), float(obj.y)))
+                if p.get("Lamp"):
+                    wall_lamps.append((float(obj.x), float(obj.y)))
+            elif layer.name == "Figures":
+                figures.append(Figure(obj.name or "", (float(obj.x), float(obj.y)), str(p.get("Sprite", "")),
+                                      str(p.get("Facing", "front")), str(p.get("Use", "")).strip().lower()))
+            elif layer.name == "Stairs":
+                stairs.append(Stair(_rect(obj), str(p.get("To", "")), str(p.get("Arrive", "Entry")),
+                                    str(p.get("Way", "up")).strip().lower(),
+                                    str(p.get("Enter", "up")).strip().lower()))
     if floor is None:
         raise ValueError(f"Interior {name!r} has no Floor rectangle on its Room layer")
     if entry is None:
@@ -260,8 +413,12 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                        tile_size=data.tilewidth, width=data.width, height=data.height, floor=floor,
                        wall_height=int(props.get("Wall_height", DEFAULT_WALL_HEIGHT)),
                        pieces=pieces, windows=windows, exits=exits, entry=entry, entry_facing=facing,
+                       entries=entries, stairs=stairs, doors=doors,
+                       building=str(props.get("Building", "") or name),
                        floor_tiles=tiles, back_wall=_picture(folder, "back_wall.png"),
-                       wall_tops=_picture(folder, "wall_tops.png"))
+                       wall_tops=_picture(folder, "wall_tops.png"), edging=_picture(folder, "edging.png"),
+                       wall_uses=wall_uses, wall_candles=wall_candles, figures=figures,
+                       side_windows=side_windows, wall_lamps=wall_lamps, glass=_picture(folder, "glass.png"))
 
 
 _cache: Dict[str, InteriorMap] = {}

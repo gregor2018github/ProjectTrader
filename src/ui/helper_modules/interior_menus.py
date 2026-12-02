@@ -7,6 +7,10 @@
                        crackle go with it)
     a shuttered window Close the Shutters / Open the Shutters (the daylight through it with them)
     the door           Leave
+    a stair            Go Upstairs / Go Downstairs (building_entry.climb)
+    an inn's counter   Daily Menu (tavern_menu_window.py) and Book a Room (room_booking_window.py), and its
+    or innkeeper       innkeeper the same
+    an inn's slate     Daily Menu
 
 `usable_at` finds the thing under a point of the room, `within_reach` whether the player is near enough
 (USE_REACH px from where it is reached: the floor in front of it, or under a window), and `show_menu` opens
@@ -24,6 +28,7 @@ from ...config.constants import TILE_SIZE
 if TYPE_CHECKING:
     from ...game_state import GameState
 
+FIGURE_HALF_W, FIGURE_H = 14, 54     # what a click on a figure standing in the room hits, round its feet
 USE_REACH = 56                 # px of the room between the player's middle and where a thing is reached from
 WINDOW_REACH_DEPTH = 40        # px of floor in front of the back wall a window is reached from
 
@@ -31,13 +36,15 @@ REST, CHEST = "Rest", "Open the Chest"
 FIRE_OUT, FIRE_LIGHT = "Put Out the Fire", "Light the Fire"
 SHUT, OPEN = "Close the Shutters", "Open the Shutters"
 LEAVE = "Leave"
+UPSTAIRS, DOWNSTAIRS = "Go Upstairs", "Go Downstairs"
+DAILY_MENU, BOOK_ROOM = "Daily Menu", "Book a Room"
 FAR = "Step closer."
 
 
 @dataclass
 class Usable:
     """Something in the room that does something: its name, what a click on it hits, where it is reached from."""
-    kind: str                  # bed, chest, hearth, window, door
+    kind: str                  # bed, chest, hearth, window, door, stairs, counter, menu
     name: str
     hit: pygame.Rect
     reach: pygame.Rect
@@ -51,7 +58,7 @@ class Usable:
 def usables(interior) -> List[Usable]:
     found = []
     for piece in interior.pieces:
-        if piece.use not in ("bed", "chest", "hearth"):
+        if piece.use not in ("bed", "chest", "hearth", "counter"):
             continue
         # Its footprint and what of it stands up above that (`height`: for a picture, the part over its foot)
         hit = pygame.Rect(piece.rect.x, piece.rect.y - piece.height, piece.rect.w, piece.rect.h + piece.height)
@@ -62,6 +69,18 @@ def usables(interior) -> List[Usable]:
             found.append(Usable("window", "Shuttered Window", window.rect.inflate(16, 8), reach, window))
     for ex in interior.exits:
         found.append(Usable("door", "Door", ex.rect, ex.rect, ex))
+    for stair in interior.stairs:
+        found.append(Usable("stairs", "Stairs", stair.rect.inflate(8, 8), stair.rect, stair))
+    for thing in interior.wall_uses:                # on the back wall: reached from the floor under it
+        reach = pygame.Rect(thing.rect.x, interior.floor.top, thing.rect.w, WINDOW_REACH_DEPTH)
+        found.append(Usable(thing.use, "Menu Slate" if thing.use == "menu" else thing.name.title(),
+                            thing.rect, reach, thing))
+    for figure in interior.figures:
+        if not figure.use:
+            continue
+        x, y = figure.feet
+        hit = pygame.Rect(round(x - FIGURE_HALF_W), round(y - FIGURE_H), FIGURE_HALF_W * 2, FIGURE_H)
+        found.append(Usable(figure.use, figure.name, hit, hit, figure))
     return found
 
 
@@ -89,20 +108,26 @@ def screen_to_room(game_map, view_rect: pygame.Rect, pos: Tuple[int, int]) -> Tu
 
 
 def house_of(game_state: 'GameState') -> Optional[Any]:
-    """The building on the town map whose inside the player is in."""
-    game_map = game_state.game.game_map
-    if game_map.interior is None:
-        return None
-    return next((h for h in game_map.tmx_map.houses if getattr(h, "interior", "") == game_map.interior.name), None)
+    """The building on the town map whose inside the player is in, on whichever of its floors."""
+    from .building_entry import building_of
+    return building_of(game_state.game.game_map)
 
 
 def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Callable[[], None]]]:
     rooms = game_state.game.rooms
     room = game_state.game.game_map.interior.name
     if usable.kind == "bed":
+        house = house_of(game_state)
+        until = None
+        if getattr(house, "tavern_class", None):      # a room at an inn: rested in only till it is up
+            from ...models.inn_rooms import room_until
+            until = room_until(game_state.game.player, house, game_state.date)
+            if until is None:
+                return []
+
         def rest():
             from .rest_window import open_rest_window
-            open_rest_window(game_state)
+            open_rest_window(game_state, until)
         return [(REST, rest)]
     if usable.kind == "chest":
         house = house_of(game_state)
@@ -131,6 +156,24 @@ def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Call
             from .building_entry import leave_building
             leave_building(game_state)
         return [(LEAVE, leave)]
+    if usable.kind in ("counter", "menu"):
+        house = house_of(game_state)
+        if house is None or not getattr(house, "tavern_class", None):
+            return []
+
+        def menu():
+            from .tavern_menu_window import open_tavern_menu
+            open_tavern_menu(game_state, house)
+
+        def book():
+            from .room_booking_window import open_room_booking
+            open_room_booking(game_state, house)
+        return [(DAILY_MENU, menu)] + ([(BOOK_ROOM, book)] if usable.kind == "counter" else [])
+    if usable.kind == "stairs":
+        def go():
+            from .building_entry import climb
+            climb(game_state, usable.target)
+        return [(UPSTAIRS if usable.target.way == "up" else DOWNSTAIRS, go)]
     return []
 
 

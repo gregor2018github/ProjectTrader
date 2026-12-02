@@ -1715,6 +1715,13 @@ class GameMap:
         self.interior = interior
         self._place_player(interior.entry, interior.entry_facing)
 
+    def change_floor(self, interior: 'InteriorMap', arrive: str) -> None:
+        """Take the player up or down a stair to another floor of the building they are in, onto its
+        Entry point `arrive`; they still come out by the door they went in by."""
+        self.interior = interior
+        feet, facing = interior.arrival(arrive)
+        self._place_player(feet, facing)
+
     def leave_interior(self) -> None:
         """Put the player back out on the step of the door they went in by."""
         if self.outside_spot is None:

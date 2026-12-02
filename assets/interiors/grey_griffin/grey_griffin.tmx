@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="18" height="15" tilewidth="32" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="42">
+ <properties>
+  <property name="Display_name" value="The Grey Griffin Inn" />
+  <property name="Building" value="grey_griffin" />
+  <property name="Wall_height" value="88" type="int" />
+  <property name="Wall_style" value="plaster_timber" />
+  <property name="Floor_kind" value="boards" />
+ </properties>
+ <tileset firstgid="1" source="../floors.tsx" />
+ <tileset firstgid="1001" source="../furniture.tsx" />
+ <layer id="1" name="Floor" width="18" height="15">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,57,50,44,41,42,43,59,52,49,56,57,62,71,52,49,50,0,
+0,59,52,48,45,46,47,57,50,51,54,51,64,61,58,51,52,0,
+0,57,58,55,52,49,54,51,52,53,56,57,70,71,60,53,58,0,
+0,63,64,69,62,67,64,61,70,67,70,67,64,69,66,63,68,0,
+0,60,83,74,81,76,59,66,61,68,65,60,55,74,73,80,59,0,
+0,54,77,80,75,74,73,68,67,70,71,54,57,80,83,74,53,0,
+0,49,75,80,83,84,82,61,67,72,63,52,54,49,78,77,59,0,
+0,55,53,58,53,58,56,67,45,46,69,58,52,51,60,51,57,0,
+0,53,55,52,55,56,58,40,37,38,39,52,58,57,58,57,55,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="2" name="Room">
+  <object id="1" name="Floor" x="32" y="128" width="512" height="288" />
+ </objectgroup>
+ <objectgroup id="3" name="Furniture">
+  <object id="15" name="Fireplace" x="113" y="139" width="94" height="26" gid="1017" />
+  <object id="16" name="Elk hide" x="107" y="200" width="114" height="62" gid="1027" />
+  <object id="17" name="Firewood stack" x="34" y="174" width="40" height="38" gid="1004" />
+  <object id="18" name="Settle" x="86" y="220" width="106" height="42" gid="1018" />
+  <object id="19" name="Casks on a stillage" x="310" y="142" width="90" height="38" gid="1016" />
+  <object id="20" name="Counter" x="258" y="220" width="154" height="38" gid="1014" />
+  <object id="21" name="Counter" x="258" y="209" width="18" height="106" gid="1015" />
+  <object id="22" name="Counter" x="394" y="209" width="18" height="106" gid="1015" />
+  <object id="24" name="Stair" x="415" y="157" width="130" height="118" gid="1028" />
+  <object id="26" name="Bench" x="73" y="278" width="142" height="18" gid="1021" />
+  <object id="27" name="Table" x="68" y="318" width="152" height="60" gid="1019" />
+  <object id="28" name="Bench" x="73" y="340" width="142" height="18" gid="1021" />
+  <object id="29" name="Bench" x="265" y="278" width="112" height="18" gid="1022" />
+  <object id="30" name="Table" x="260" y="318" width="122" height="60" gid="1020" />
+  <object id="31" name="Bench" x="265" y="340" width="112" height="18" gid="1022" />
+  <object id="32" name="Stool" x="422" y="296" width="18" height="20" gid="1025" />
+  <object id="33" name="Stool" x="490" y="294" width="18" height="20" gid="1025" />
+  <object id="34" name="Round table" x="436" y="314" width="58" height="48" gid="1023" />
+  <object id="35" name="Stool" x="456" y="336" width="18" height="20" gid="1025" />
+  <object id="36" name="Stool" x="478" y="406" width="18" height="20" gid="1025" />
+  <object id="37" name="Table for two" x="494" y="408" width="42" height="44" gid="1024" />
+  <object id="38" name="Barrel of empties" x="36" y="412" width="36" height="48" gid="1026" />
+ </objectgroup>
+ <objectgroup id="4" name="Windows">
+  <object id="13" name="window_leaded" x="51" y="50" width="26" height="32" />
+  <object id="14" name="window_leaded" x="231" y="50" width="26" height="32" />
+ </objectgroup>
+ <objectgroup id="5" name="Wall_Deco">
+  <object id="2" name="post" x="36" y="80">
+   <point />
+  </object>
+  <object id="3" name="post" x="90" y="80">
+   <point />
+  </object>
+  <object id="4" name="post" x="278" y="80">
+   <point />
+  </object>
+  <object id="5" name="post" x="416" y="80">
+   <point />
+  </object>
+  <object id="6" name="chimney" x="96" y="80">
+   <point />
+  </object>
+  <object id="7" name="sconce" x="285" y="67">
+   <properties>
+    <property name="Candle" value="true" type="bool" />
+   </properties>
+   <point />
+  </object>
+  <object id="8" name="sconce" x="425" y="67">
+   <properties>
+    <property name="Candle" value="true" type="bool" />
+   </properties>
+   <point />
+  </object>
+  <object id="9" name="hatch" x="290" y="66">
+   <point />
+  </object>
+  <object id="10" name="shelves" x="350" y="52">
+   <point />
+  </object>
+  <object id="11" name="slate" x="360" y="71" width="38" height="29">
+   <properties>
+    <property name="Use" value="menu" />
+   </properties>
+  </object>
+  <object id="12" name="stair" x="416" y="40">
+   <point />
+  </object>
+ </objectgroup>
+ <objectgroup id="6" name="Exits">
+  <object id="39" name="Door" x="266" y="416" width="44" height="32">
+   <properties>
+    <property name="Outside_door" value="425" type="int" />
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="7" name="Entry">
+  <object id="40" name="Entry" x="288" y="402">
+   <properties>
+    <property name="Facing" value="back" />
+   </properties>
+   <point />
+  </object>
+  <object id="41" name="From_above" x="440" y="190">
+   <properties>
+    <property name="Facing" value="front" />
+   </properties>
+   <point />
+  </object>
+ </objectgroup>
+ <objectgroup id="8" name="Stairs">
+  <object id="25" name="Up" x="416" y="156" width="48" height="20">
+   <properties>
+    <property name="To" value="grey_griffin_rooms" />
+    <property name="Arrive" value="From_below" />
+    <property name="Way" value="up" />
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="9" name="Figures">
+  <object id="23" name="Innkeeper" x="340" y="180">
+   <properties>
+    <property name="Sprite" value="commons_rupert" />
+    <property name="Facing" value="front" />
+    <property name="Use" value="counter" />
+   </properties>
+   <point />
+  </object>
+ </objectgroup>
+</map>

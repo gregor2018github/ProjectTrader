@@ -151,7 +151,11 @@ def paint_floors(writer: Writer) -> dict:
             tile = ET.SubElement(root, 'tile', {'id': str(row * catalog.VARIANTS + variant)})
             _properties(tile, {'kind': kind, 'variant': variant})
     writer.text(ASSETS / 'floors.tsx', _xml(root))
-    return {kind: {'row': row, 'title': catalog.by_key(kind).title} for kind, row in rows.items()}
+    floors = {kind: {'row': row, 'title': catalog.by_key(kind).title} for kind, row in rows.items()}
+    for kind, entry in floors.items():
+        if catalog.by_key(kind).by_place:
+            entry['by_place'] = list(catalog.by_key(kind).by_place)
+    return floors
 
 
 def paint_furniture(writer: Writer) -> dict:

@@ -8,7 +8,7 @@ A piece is one of these kinds:
     furniture   a sprite standing on the floor, placed by a tile object on a room's Furniture layer
     partition   a low wall or hurdle standing across the floor, painted to its length by build_room.py
 
-Each is made either by code (`painter`, in farmhouse_pieces.py), by the image model ('model', not
+Each is made either by code (`painter`, in farmhouse_pieces.py or griffin_pieces.py, the Grey Griffin's), by the image model ('model', not
 wired yet: Phase 3 of docs/interiors.md), or not yet at all (`painter` None): such a piece is listed
 all the same, so the Sprite Manager's Interiors area shows what is still to make.
 
@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional, Tuple
 
 import farmhouse_pieces as fp
+import griffin_pieces as gp
 
 VARIANTS = 12            # of every floor kind
 CODE, MODEL = 'code', 'model'
@@ -46,6 +47,9 @@ class PieceDef:
     #: For a piece the image model draws: its size in the room (px, the outline included) and what it is
     size: Optional[Tuple[int, int]] = None
     description: str = ''
+    #: A floor whose tiles are cut from one repeating sheet: its variant is the tile's place, `(col % w) + (row
+    #: % h) * w` for this (w, h), not a free pick (the flagstones, griffin_pieces.flag_sheet)
+    by_place: Optional[Tuple[int, int]] = None
 
     @property
     def planned(self) -> bool:
@@ -66,17 +70,45 @@ def _only(painter):
     return lambda: (painter(), {})
 
 
+def _with_candle(painter):
+    """A piece whose painter returns (surface, candle) before its outline is added."""
+    def paint():
+        surface, candle = painter()
+        return surface, ({'candle': (1 + candle[0], 1 + candle[1])} if candle else {})
+    return paint
+
+
+def _griffin_hearth():
+    body, flames, at = gp.hearth()
+    return body, {'glow': (flames, at)}
+
+
 FLOORS = (
     PieceDef('earth', 'floor', 'Beaten earth', painter=lambda v: fp.floor_tile('earth', v)),
     PieceDef('rushes', 'floor', 'Earth strewn with rushes', painter=lambda v: fp.floor_tile('rushes', v)),
     PieceDef('byre', 'floor', 'Byre: straw and dung', painter=lambda v: fp.floor_tile('byre', v)),
-    PieceDef('flagstones', 'floor', 'Flagstones', note='for the shop and the taverns'),
-    PieceDef('boards', 'floor', 'Wooden boards', note='for an upper room'),
+    PieceDef('flagstones', 'floor', 'Flagstones', painter=lambda v: gp.floor_tile('flags', v),
+             by_place=gp.FLAG_SHEET, note='cut from one sheet by place'),
+    PieceDef('boards', 'floor', 'Oak boards', painter=lambda v: gp.floor_tile('boards', v)),
+    PieceDef('boards_worn', 'floor', 'Oak boards, worn pale', painter=lambda v: gp.floor_tile('worn', v)),
+    PieceDef('boards_sawdust', 'floor', 'Oak boards with sawdust', painter=lambda v: gp.floor_tile('sawdust', v)),
 )
+
+
+class _Face:
+    """A wall painted whole, as a wall painter's Canvas would give it (the Sprite Manager's preview)."""
+
+    def __init__(self, surface):
+        self.surface = surface
+
+
+def _plaster_preview(width, posts, seed=''):
+    return _Face(gp.back_wall(width, posts, [('window', width // 2 - 13)], height=80)[0])
 
 WALLS = (
     PieceDef('wattle_daub', 'wall', 'Wattle and daub, timber frame', painter=fp.wall_face),
-    PieceDef('plaster_timber', 'wall', 'Limewashed plaster, half-timbered', note='a burgher house'),
+    PieceDef('plaster_timber', 'wall', 'Limewashed plaster, half-timbered', painter=_plaster_preview,
+             note='the inns: Wall_style plaster_timber'),
     PieceDef('stone', 'wall', 'Rubble stone', note='a cellar, a church'),
 )
 
@@ -114,6 +146,32 @@ FURNITURE = (
              description='a box bed of dark wooden planks with a high headboard, its open front showing a '
                          'straw mattress, a linen bolster and a red-brown woollen blanket'),
     PieceDef('rug_wool', 'furniture', 'Woollen rug', flat=True, solid=False, note='painted like the fleece'),
+    # --- the Grey Griffin's taproom (griffin_pieces.py, docs/interior_grey_griffin.md)
+    PieceDef('griffin_counter', 'furniture', 'Counter', painter=_with_candle(lambda: gp.counter(152, 0)),
+             use='counter', depth=12),
+    PieceDef('griffin_counter_end', 'furniture', 'Counter', painter=_only(lambda: gp.counter_return(80)),
+             use='counter', foot=(1, 1 + gp.COUNTER_HEIGHT, 16, 80)),
+    PieceDef('griffin_casks', 'furniture', 'Casks on a stillage', painter=_only(gp.casks), depth=10),
+    PieceDef('griffin_hearth', 'furniture', 'Fireplace', painter=_griffin_hearth, use='hearth',
+             foot=(1, 1 + gp.HEARTH_BACK, gp.HEARTH_W, 10)),
+    PieceDef('griffin_settle', 'furniture', 'Settle', painter=_only(lambda: gp.settle(104)), depth=12),
+    PieceDef('griffin_table_ale', 'furniture', 'Table', painter=_with_candle(lambda: gp.long_table(150, 'ale')),
+             depth=12),
+    PieceDef('griffin_table_meal', 'furniture', 'Table',
+             painter=_with_candle(lambda: gp.long_table(120, 'meal')), depth=12),
+    PieceDef('griffin_bench_long', 'furniture', 'Bench', painter=_only(lambda: gp.bench(140)), depth=8),
+    PieceDef('griffin_bench', 'furniture', 'Bench', painter=_only(lambda: gp.bench(110)), depth=8),
+    PieceDef('griffin_round_table', 'furniture', 'Round table', painter=_with_candle(gp.round_table),
+             depth=12),
+    PieceDef('griffin_small_table', 'furniture', 'Table for two', painter=_with_candle(gp.small_table),
+             depth=12),
+    PieceDef('griffin_stool', 'furniture', 'Stool', painter=_only(gp.stool), depth=6),
+    PieceDef('griffin_empties', 'furniture', 'Barrel of empties', painter=_only(gp.empties_and_broom),
+             depth=12),
+    PieceDef('elk_hide', 'furniture', 'Elk hide', painter=_only(gp.elk_hide), flat=True, solid=False,
+             depth=50),
+    PieceDef('griffin_stair', 'furniture', 'Stair', painter=_only(lambda: gp.stair_flight(128)),
+             depth=gp.STAIR_DEPTH),
 )
 
 PARTITIONS = (

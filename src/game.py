@@ -430,10 +430,11 @@ class Game:
         pygame.mixer.set_num_channels(reserved + MIXER_FREE_CHANNELS)
         pygame.mixer.set_reserved(reserved)
 
-    def fade_in_from(self, cover: pygame.Surface) -> None:
-        """Have the first frames of run() fade in from *cover*, e.g. the loading screen."""
+    def fade_in_from(self, cover: pygame.Surface, seconds: float = GAME_FADE_IN_SECONDS) -> None:
+        """Have the first frames of run() fade in from *cover*, e.g. the loading screen, over `seconds`."""
         self._fade_cover = cover.convert()
         self._fade_start = None
+        self._fade_seconds = seconds
 
     def _draw_fade_cover(self) -> None:
         """Lay the cover of fade_in_from() over the frame, fainter every frame.
@@ -445,7 +446,7 @@ class Game:
         now = time.monotonic()
         if self._fade_start is None:
             self._fade_start = now
-        progress = (now - self._fade_start) / GAME_FADE_IN_SECONDS
+        progress = (now - self._fade_start) / getattr(self, "_fade_seconds", GAME_FADE_IN_SECONDS)
         if progress >= 1:
             self._fade_cover = None
             return
