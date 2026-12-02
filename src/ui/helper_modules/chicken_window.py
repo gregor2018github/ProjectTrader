@@ -15,7 +15,11 @@ space, company, food variety: green when met, red when not, each counting for
 its weight), then what comes on top (a petting, chicks about) or off it (a night
 outside). Hovering a bar shows a note of what it means and what would help.
 On that sheet only a click off it, or Escape, puts it away; the happiness is
-looked at again every game hour while it is open.
+looked at again every game hour while it is open. Its title can be clicked to
+name the bird (typed in place, Enter or a click elsewhere keeps it, Escape
+leaves it; an empty name takes it away; Farm.rename, saved with the bird); a
+named bird's title is its name, and its stage of life the About page's first
+line. Edric's hens are not the player's and cannot be named.
 """
 
 import datetime
@@ -27,6 +31,7 @@ import pygame
 from ...config.constants import FONTS_PATH, SCREEN_HEIGHT, SCREEN_WIDTH, SIDEBAR_WIDTH
 from ...models.chickens import ADULT_SIZE, observation
 from ...models.minigames.tutorial_sheet import INK, RUBRIC, draw_divider, draw_tab, framed_sheet
+from ...sim.farm.farm import BIRD_NAME_LENGTH
 from ...sim.farm.happiness import BONUS, NEED, PENALTY, Factor, Happiness, describe
 from ..paper import draw_paper
 from .loan_dialog import _close_dialog
@@ -135,8 +140,13 @@ class ChickenWindow:
         now = game_state.date
         #: The player's own birds say more of themselves and how happy they are (models/player_farm.py FarmHenView)
         self.farm_bird = callable(getattr(hen, "happiness", None))
-        own = getattr(hen, "observation", None)
-        self.lines: List[Tuple[str, str]] = own(now) if own is not None else observation(hen, now)
+        #: Only the player's own birds can be named: a click on the title types a name (FarmHenView.rename)
+        self.renamable = self.farm_bird and callable(getattr(hen, "rename", None))
+        #: The name being typed while the title is clicked, else None
+        self.editing: Optional[str] = None
+        self.title_font = _font("Medici Text.ttf", TITLE_SIZE)
+        self.name_hint_font = _font("Augusta.ttf", HINT_SIZE)
+        self.lines: List[Tuple[str, str]] = self._observe()
         self.title = hen.stage(now)
         self.page = ABOUT
         self.size = FARM_SHEET_SIZE if self.farm_bird else SHEET_SIZE
@@ -163,6 +173,77 @@ class ChickenWindow:
         self.sheet = self.pages[ABOUT]
         self.hint = self._make_hint("Click off the sheet to look away." if self.farm_bird else "Click to look away.")
 
+    # -- the name ---------------------------------------------------------------------
+
+    @property
+    def name(self) -> str:
+        return getattr(self.chicken.hen, "name", "") or ""
+
+    @property
+    def takes_text(self) -> bool:
+        """While a name is typed the keys don't walk the player (game.py)."""
+        return self.editing is not None
+
+    def _observe(self) -> List[Tuple[str, str]]:
+        """The About page's lines; a named bird's title is its name, so its stage of life goes there."""
+        hen, now = self.chicken.hen, self.game_state.date
+        own = getattr(hen, "observation", None)
+        lines = own(now) if own is not None else observation(hen, now)
+        if self.renamable and self.name:
+            lines = [("Stage", hen.stage(now))] + lines
+        return lines
+
+    def heading(self) -> str:
+        """What the title says: the bird's name if it has one, else its stage of life."""
+        return self.name or self.title
+
+    def title_rect(self) -> pygame.Rect:
+        """The title's place on the sheet, in the sheet's own pixels (what a click names the bird on)."""
+        text = self.editing if self.editing is not None else self.heading()
+        width = max(self.title_font.size(text)[0], 220 if self.editing is not None else 0) + 24
+        rect = pygame.Rect(0, 0, width, self.title_font.get_linesize() + 4)
+        rect.center = (self.size[0] // 2, PAD + 8)
+        return rect
+
+    def start_naming(self) -> None:
+        if self.renamable:
+            self.editing = self.name
+
+    def finish_naming(self) -> None:
+        """Give the bird the typed name (an empty one takes its name away)."""
+        if self.editing is None:
+            return
+        self.chicken.hen.rename(self.editing)
+        self.editing = None
+        self.lines = self._observe()
+        self.pages[ABOUT] = self._draw_about()
+        if self.page == ABOUT:
+            self.sheet = self.pages[ABOUT]
+
+    def _draw_title(self, sheet: pygame.Surface, local: Tuple[int, int]) -> None:
+        """The title of a bird that can be named: a field while typing, else its name, underlined on hover."""
+        rect = self.title_rect()
+        if self.editing is not None:
+            pygame.draw.rect(sheet, BAR_GROUND, rect, border_radius=4)
+            pygame.draw.rect(sheet, BAR_EDGE, rect, 2, border_radius=4)
+            words = self.title_font.render(self.editing, True, INK)
+            spot = words.get_rect(center=rect.center)
+            sheet.blit(words, spot)
+            if pygame.time.get_ticks() // 500 % 2 == 0:            # the caret
+                x = spot.right + 2
+                pygame.draw.line(sheet, INK, (x, rect.top + 6), (x, rect.bottom - 6), 2)
+            tip = "Enter to name it, Escape to leave it" + (" (empty takes the name away)" if self.name else "")
+        else:
+            words = self.title_font.render(self.heading(), True, INK)
+            spot = words.get_rect(center=rect.center)
+            sheet.blit(words, spot)
+            if not rect.collidepoint(local):
+                return
+            pygame.draw.line(sheet, RUBRIC, (spot.left, spot.bottom - 2), (spot.right, spot.bottom - 2), 1)
+            tip = "Click to rename it" if self.name else "Click to give it a name"
+        hint = self.name_hint_font.render(tip, True, FAINT)
+        sheet.blit(hint, hint.get_rect(midleft=(rect.right + 10, rect.centery)))
+
     # -- the sheets -------------------------------------------------------------------
 
     def _top(self) -> int:
@@ -173,9 +254,9 @@ class ChickenWindow:
         """A sheet with the title and the chicken's picture on it."""
         page = framed_sheet(self.size)
         sheet = page.get_rect()
-        title_font = _font("Medici Text.ttf", TITLE_SIZE)
-        title = title_font.render(self.title, True, INK)
-        page.blit(title, title.get_rect(center=(sheet.centerx, PAD + 8)))
+        if not self.renamable:                      # else drawn each frame, _draw_title
+            title = self.title_font.render(self.title, True, INK)
+            page.blit(title, title.get_rect(center=(sheet.centerx, PAD + 8)))
         draw_divider(page, (sheet.centerx, PAD + 38), 150)
 
         # The chicken as it looks now, standing, as large as fits in whole pixels
@@ -309,14 +390,33 @@ class ChickenWindow:
             self.sheet = self.pages[page]
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        if self.editing is not None:
+            if event.type == pygame.TEXTINPUT:
+                for char in event.text:
+                    if char.isprintable() and len(self.editing) < BIRD_NAME_LENGTH:
+                        self.editing += char
+            elif event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    self.finish_naming()
+                elif event.key == pygame.K_ESCAPE:
+                    self.editing = None
+                elif event.key == pygame.K_BACKSPACE:
+                    self.editing = self.editing[:-1]
+            return
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             _close_dialog(self.game_state)
 
     def handle_click(self, pos: Tuple[int, int]) -> bool:
         if not self.farm_bird or not self.panel.collidepoint(pos):
+            self.finish_naming()
             _close_dialog(self.game_state)
             return True
         local = (pos[0] - self.panel.left, pos[1] - self.panel.top)
+        if self.renamable and self.title_rect().collidepoint(local):
+            if self.editing is None:
+                self.start_naming()
+            return True
+        self.finish_naming()                        # a click elsewhere on the sheet keeps what was typed
         for page, rect in self.tabs.items():
             if rect.collidepoint(local):
                 self.show_page(page)
@@ -360,11 +460,13 @@ class ChickenWindow:
             self._look_at_happiness()
         sheet, hint = self.sheet, self.hint
         mouse = pygame.mouse.get_pos()
-        if self.tabs:
+        if self.tabs or self.renamable:
             sheet = sheet.copy()
             local = (mouse[0] - self.panel.left, mouse[1] - self.panel.top)
             for page, rect in self.tabs.items():
                 draw_tab(sheet, rect, page, self.tab_font, page == self.page, False, rect.collidepoint(local))
+            if self.renamable:
+                self._draw_title(sheet, local)
         shadow = pygame.Surface(sheet.get_size(), pygame.SRCALPHA)
         shadow.fill(SHADOW)
         if alpha_scale < 1.0:

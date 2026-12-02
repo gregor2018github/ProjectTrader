@@ -187,7 +187,8 @@ class Chicken(Animal):
 
     @property
     def display_name(self) -> str:
-        return "Chicken"
+        """Its name if the player has given it one (a bird of their farm, FarmHenView.name)."""
+        return getattr(self.hen, "name", "") or "Chicken"
 
     @property
     def feet(self) -> Tuple[float, float]:

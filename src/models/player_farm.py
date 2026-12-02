@@ -175,6 +175,14 @@ class FarmHenView:
         return f"Old {word}" if stage == OLD else word.capitalize()
 
     @property
+    def name(self) -> str:
+        """What the player has named it, "" for none."""
+        return self.bird.name
+
+    def rename(self, name: str) -> None:
+        self.farm.rename(self.bird.id, name)
+
+    @property
     def is_hen(self) -> bool:
         return self.bird.sex != ROOSTER
 

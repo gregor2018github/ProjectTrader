@@ -65,6 +65,8 @@ FARM_VERSION = 2
 OLD_BUCKET_LITRES = 10.0
 HOUR = datetime.timedelta(hours=1)
 EGGS_GOOD = "Eggs"
+#: The longest name the player may give a bird (rename)
+BIRD_NAME_LENGTH = 20
 #: How far from a tile's edges an egg lies, as a share of the tile (clear of the fences on its edges)
 EGG_SPOT_MARGIN = 0.22
 
@@ -322,6 +324,15 @@ class Farm:
         if bird is None:
             return Outcome(False, "There is no such chicken.")
         bird.petted = now
+        return Outcome(True, "")
+
+    def rename(self, bird_id: int, name: str) -> Outcome:
+        """The player names one of their birds: spaces trimmed and run together, at most
+        BIRD_NAME_LENGTH long; an empty name takes the name away."""
+        bird = self.birds.get(bird_id)
+        if bird is None:
+            return Outcome(False, "There is no such chicken.")
+        bird.name = " ".join(str(name).split())[:BIRD_NAME_LENGTH].strip()
         return Outcome(True, "")
 
     # -- land ----------------------------------------------------------------------------
