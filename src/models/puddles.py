@@ -520,6 +520,31 @@ class Puddles:
                 self.poured.remove(puddle)
                 self._unfile(puddle)
 
+    # -- drunk by the farm's chickens (sim/farm/farm.py, Farm.puddles) ----------------------
+
+    def poured_on(self, tiles) -> List[Puddle]:
+        """The poured puddles whose middle lies on one of these tiles."""
+        return [p for p in self.poured if (int(p.x // TILE_SIZE), int(p.y // TILE_SIZE)) in tiles]
+
+    def litres_in(self, tiles) -> float:
+        """The water lying in poured puddles on these tiles, in litres."""
+        return sum(max(0.0, p.own) for p in self.poured_on(tiles)) * POURED_FULL_LITRES
+
+    def drink(self, tiles, litres: float) -> float:
+        """Take up to `litres` out of the poured puddles on these tiles, from each by what it holds; a puddle
+        drunk dry is gone. Returns the litres taken."""
+        puddles = self.poured_on(tiles)
+        held = sum(max(0.0, p.own) for p in puddles) * POURED_FULL_LITRES
+        if litres <= 0 or held <= 0:
+            return 0.0
+        taken = min(litres, held)
+        for puddle in puddles:
+            puddle.own -= taken * max(0.0, puddle.own) / (held / POURED_FULL_LITRES) / POURED_FULL_LITRES
+            if puddle.own <= 1e-6:
+                self.poured.remove(puddle)
+                self._unfile(puddle)
+        return taken
+
     def clear_poured(self) -> None:
         """Every poured puddle gone (a save loaded)."""
         for puddle in self.poured:

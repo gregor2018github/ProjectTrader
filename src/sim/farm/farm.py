@@ -19,7 +19,10 @@ Each game hour (``_hour``), in this order:
    headless runner and the tests);
 2. every bird in a pen gets hungrier and thirstier, then eats and drinks from
    its pen's troughs (troughs.py: shared out evenly, the food's effects mixed
-   in by rations); a bird carried in the crate gets hungrier and thirstier
+   in by rations), and still thirsty, from water poured out in puddles in its
+   pen (``puddles``, the map's, set by the game), though that fills it only to
+   ``needs.puddle_fills_to`` of its belly, so it is still thirsty, but does
+   not die of it; a bird carried in the crate gets hungrier and thirstier
    with nothing to eat or drink;
 3. its neglect, health and happiness follow (birds.py, happiness.py: its mood
    glides towards what its belly, its pen's room, company and foods, a
@@ -43,7 +46,7 @@ import datetime
 import math
 import random
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Protocol, Set, Tuple
 
 from ..calendar import SEASONS, game_date
 from .birds import CHICK, HEN, ROOSTER, SEXES, Bird
@@ -85,6 +88,15 @@ def _plots(count: int) -> str:
 def describe_materials(materials: Dict[str, int]) -> str:
     """"3 Wood + 6 Stone": what a structure is built of, for the player."""
     return " + ".join(f"{amount} {good}" for good, amount in materials.items())
+
+
+class PuddleWater(Protocol):
+    """Water lying on the ground that the birds drink when their troughs have too little (the map's poured
+    puddles, models/puddles.py)."""
+
+    def litres_in(self, tiles) -> float: ...
+
+    def drink(self, tiles, litres: float) -> float: ...
 
 
 @dataclass
@@ -152,6 +164,9 @@ class Farm:
         self.layout = Layout(config, self.land)
         #: Tiles under the trunks of the trees standing on the land (``set_trees``; the map's, not saved)
         self.trees: Set[Tile] = set()
+        #: Water lying in puddles on the land, the map's (models/puddles.py; not saved, None headless): anything
+        #: with ``litres_in(tiles)`` and ``drink(tiles, litres) -> litres taken``
+        self.puddles: Optional[PuddleWater] = None
         self.birds: Dict[int, Bird] = {}
         self.next_bird_id = 1
         self.crate: List[int] = []                     # birds the player carries, by id
@@ -945,6 +960,8 @@ class Farm:
         waters = [c for c in troughs if not c.empty and c.kind == WATER]
         eaten, taken = share_out(foods, [needs.food_belly - b.food for b in birds])
         drunk, _ = share_out(waters, [needs.water_belly - b.water for b in birds])
+        if region is not None and self.puddles is not None:
+            drunk = self._drink_puddles(region, birds, drunk)
         diet = diet_of(taken, self.config)
         glide = self.config.happiness.glide_per_day / 24.0
         for bird, food, water in zip(birds, eaten, drunk):
@@ -965,6 +982,25 @@ class Farm:
                 bird.health = min(1.0, bird.health + (needs.regen_per_day + bird.diet_health) / 24.0 * hardy)
             target = self._happiness(bird, pen, t).target
             bird.mood += max(-glide, min(glide, target - bird.mood))
+
+    def _drink_puddles(self, region: Region, birds: List[Bird], drunk: List[float]) -> List[float]:
+        """What each bird drinks this hour, the troughs' water and then the pen's puddles: a bird the troughs
+        left below ``puddle_fills_to`` of its belly drinks from them up to that, shared out by what each lacks
+        when there is too little. Returns the troughs' and the puddles' water together, in rations."""
+        needs = self.config.needs
+        troughs = self.config.troughs
+        upto = needs.puddle_fills_to * needs.water_belly
+        wants = [max(0.0, upto - (b.water + d)) for b, d in zip(birds, drunk)]
+        wanted = sum(wants)
+        if wanted <= 1e-9:
+            return drunk
+        per_litre = troughs.water_rations / troughs.water_litres
+        held = self.puddles.litres_in(region.tiles) * per_litre
+        if held <= 1e-9:
+            return drunk
+        ratio = min(1.0, held / wanted)
+        self.puddles.drink(region.tiles, wanted * ratio / per_litre)
+        return [d + w * ratio for d, w in zip(drunk, wants)]
 
     def _lay(self, region: Optional[Region], birds: List[Bird], t: datetime.datetime, season: str) -> None:
         roosters = [b for b in birds if b.sex == ROOSTER and b.is_grown(t, self.config)]

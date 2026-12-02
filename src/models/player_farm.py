@@ -221,14 +221,46 @@ def _season(now: datetime.datetime) -> str:
     return SEASONS[game_date(now).season]
 
 
-class FarmChicken(Chicken):
-    """A chicken of the player's farm: it keeps to its pen's tiles and out of its buildings."""
+#: How often a farm chicken goes to drink at a puddle poured out in its pen, of what it does next: more while
+#: it is thirsty (under three quarters of its water belly)
+PUDDLE_CHANCE = 0.12
+PUDDLE_CHANCE_DRY = 0.35
 
-    def __init__(self, *args, pen_tiles=frozenset(), blockers=(), tile_size: int = 32, **kwargs) -> None:
+
+class FarmChicken(Chicken):
+    """A chicken of the player's farm: it keeps to its pen's tiles and out of its buildings, and drinks at the
+    puddles poured out in its pen (the farm counts the water it takes, sim/farm/farm.py)."""
+
+    def __init__(self, *args, pen_tiles=frozenset(), blockers=(), tile_size: int = 32, puddles=None,
+                 **kwargs) -> None:
         self.pen_tiles = pen_tiles
         self.blockers: List[pygame.Rect] = list(blockers)
         self._tile = tile_size
+        self.puddles = puddles
         super().__init__(*args, tile_size=tile_size, **kwargs)
+
+    def _next(self) -> None:
+        if self.puddles is not None:
+            bird, needs = getattr(self.hen, "bird", None), getattr(self.hen, "config", None)
+            thirsty = bird is not None and needs is not None and bird.water < needs.needs.water_belly * 0.75
+            if self.rng.random() < (PUDDLE_CHANCE_DRY if thirsty else PUDDLE_CHANCE) and self._go_to_puddle():
+                return
+        super()._next()
+
+    def _go_to_puddle(self) -> bool:
+        """Off to the near rim of a puddle in its pen, to drink there facing it; False with none to go to."""
+        puddles = self.puddles.poured_on(self.pen_tiles)
+        if not puddles:
+            return False
+        puddle = self.rng.choice(puddles)
+        x = puddle.x + self.rng.uniform(-0.3, 0.3) * puddle.width * self._tile / 2
+        y = puddle.y + puddle.height * self._tile / 2 * 0.8
+        if not self._clear(x, y):
+            return False
+        self._start("walk")
+        self.target = (x, y)
+        self._to_trough = True               # pecks there with its back to the viewer, its head over the water
+        return True
 
     @property
     def bird_id(self) -> int:
@@ -321,9 +353,12 @@ def tree_tiles(trees, land, tile: int) -> Set[Tuple[int, int]]:
 class FarmOnMap:
     """Keeps the map's houses and chickens in step with the farm."""
 
-    def __init__(self, farm: Farm, tmx_map) -> None:
+    def __init__(self, farm: Farm, tmx_map, puddles=None) -> None:
         self.farm = farm
         self.tmx = tmx_map
+        #: The map's puddles (models/puddles.py): the birds drink the water poured out in their pen
+        self.puddles = puddles
+        farm.puddles = puddles
         self.tile = tmx_map.tile_size
         self.houses: Dict[int, House] = {}
         self._signature = None
@@ -347,6 +382,7 @@ class FarmOnMap:
     def reset(self, farm: Farm, now: datetime.datetime) -> None:
         """A new farm (a save loaded): everything made afresh."""
         self.farm = farm
+        farm.puddles = self.puddles
         farm.set_trees(tree_tiles(getattr(self.tmx, "trees", ()), farm.land, self.tile))
         self._signature = self._chicken_signature = None
         self._gates_open = {}
@@ -625,7 +661,8 @@ class FarmOnMap:
         places = self.farm.layout.coop_places(region)
         chicken = FarmChicken(zone, hen=FarmHenView(bird, self.farm), now=now,
                               rng=random.Random(f"farm-chicken/{bird.id}"), coop=coop, has_place=index < places,
-                              troughs=troughs, pen_tiles=region.tiles, blockers=blockers, tile_size=self.tile)
+                              troughs=troughs, pen_tiles=region.tiles, blockers=blockers, tile_size=self.tile,
+                              puddles=self.puddles)
         if old is not None and chicken._clear(*old.feet):
             chicken.place_feet(*old.feet)
         return chicken

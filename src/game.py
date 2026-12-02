@@ -243,7 +243,7 @@ class Game:
         #: The map holds it too, for drawing and clicking (ui/layout_modules/ground_items_view.py)
         self.ground_items = GroundItems()
         self.game_map.ground_items = self.ground_items
-        self.farm_map: FarmOnMap = FarmOnMap(self.farm, self.game_map.tmx_map)
+        self.farm_map: FarmOnMap = FarmOnMap(self.farm, self.game_map.tmx_map, puddles=self.game_map.puddles)
         #: The building hammer at work on the farm's plans (ui/helper_modules/building_hammer.py)
         self.building_hammer = BuildingHammer()
         #: The felling axe at work on the trees of the player's land (ui/helper_modules/felling_axe.py)

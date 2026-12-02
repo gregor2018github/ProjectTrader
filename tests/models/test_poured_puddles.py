@@ -97,6 +97,17 @@ def test_it_keeps_off_water_and_shrinks_to_fit_beside_a_house_or_runs_off_to_ope
                                                             2 * half_w, 2 * half_h))
 
 
+def test_chickens_drink_the_water_in_the_poured_puddles_on_their_tiles_till_they_are_gone():
+    puddles = _puddles()
+    puddle = puddles.pour(*_middle(20, 20), 10)
+    pen = {(19, 20), (20, 20)}
+    assert puddles.litres_in(pen) == pytest.approx(10) and puddles.litres_in({(5, 5)}) == 0
+    assert puddles.drink({(5, 5)}, 3) == 0
+    assert puddles.drink(pen, 4) == pytest.approx(4) and puddle.own == pytest.approx(0.6)
+    assert puddles.drink(pen, 20) == pytest.approx(6)
+    assert not puddles.poured and puddles.litres_in(pen) == 0 and not puddles.puddle_at(*_middle(20, 20))
+
+
 def test_poured_in_a_place_with_no_open_ground_near_it_soaks_away():
     x, y = _middle(20, 20)
     # Two long buildings with only a lane of a quarter tile between them

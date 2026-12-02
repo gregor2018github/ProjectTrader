@@ -78,6 +78,7 @@
     "health_drops_hours": 24,
     "starving_health_per_day": 0.35,
     "thirst_health_per_day": 0.6,
+    "puddle_fills_to": 0.5,
     "regen_per_day": 0.1,
     "outside_health_per_night": 0.015,
     "winter_outside_factor": 2.0,
