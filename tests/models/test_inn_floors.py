@@ -254,3 +254,15 @@ def test_the_corridor_reaches_the_stair_the_private_door_and_every_door(rooms):
         corridor_below = r.bottom < rooms.floor.top + 160          # the corridor runs at y 128 to 192
         front = pygame.Rect(r.left, r.bottom, r.width, 20) if corridor_below             else pygame.Rect(r.left, r.top - 20, r.width, 20)
         assert any(front.collidepoint(spot) for spot in spots), door.name
+
+
+def test_the_kitchens_fire_shines_through_the_hatch_while_the_inn_is_awake(taproom):
+    import datetime
+    from src.models.interior.interior_light import KITCHEN_HOURS, kitchen_lit
+    assert len(taproom.wall_glows) == 1
+    x, y = taproom.wall_glows[0]
+    assert taproom.floor.top - taproom.wall_height < y < taproom.floor.top, "on the back wall"
+    assert KITCHEN_HOURS == (5, 24)
+    day = datetime.datetime(1500, 3, 2)
+    assert not kitchen_lit(day.replace(hour=4)) and kitchen_lit(day.replace(hour=5))
+    assert kitchen_lit(day.replace(hour=23)) and not kitchen_lit(day.replace(hour=0))

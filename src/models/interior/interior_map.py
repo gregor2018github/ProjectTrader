@@ -11,7 +11,8 @@ Its layers (build_tools/Interior_Painter/ makes its pictures, docs/interiors.md 
   or a low wall standing on the floor, `Height` px tall, its picture `partition_<id>.png`; an inn's
   inner walls, cut low, east-west or north-south alike), and rectangles of type `Door`: a door in a gap
   of an inner wall (or at the back wall's foot), its `Lock` saying who may pass (models/interior/locks.py:
-  `none`, `booked_room`, `occupied`, `private`) and `Says` its own words when it is shut. A door the
+  `none`, `booked_room`, `occupied`, `private`), `Says` its own words when it is shut and `Snores` true
+  if a sleeper behind it is heard by night (models/interior/interior_sounds.py, `Snoring`). A door the
   player may not pass stands shut and blocks (`shut_doors`, set each frame by the game); the rest
   stand open. Its pictures, if any, are `door_<id>_shut.png` and `door_<id>_open.png`, standing on
   its rect's foot.
@@ -28,8 +29,10 @@ Its layers (build_tools/Interior_Painter/ makes its pictures, docs/interiors.md 
 - `Wall_Deco`: what hangs on the back wall, painted into `back_wall.png`. The game reads only a
   rectangle with a `Use` (something on the wall used by a click, as the inn's slate with the day's
   dishes, `menu`: `wall_uses`), a point with `Candle` true (a candle on the wall, burning from dusk,
-  the point its flame: `wall_candles`) and a point with `Lamp` true (a lamp that never goes out, as a
-  church's sanctuary lamp, the point its flame: `wall_lamps`).
+  the point its flame: `wall_candles`), a point with `Lamp` true (a lamp that never goes out, as a
+  church's sanctuary lamp, the point its flame: `wall_lamps`) and a point with `Glow` true (the warm light
+  of a fire out of sight, as the kitchen's through the inn's hatch, while the house is awake:
+  `wall_glows`).
 - `Figures`: points where a figure stands still in the room, the point its feet: `Sprite` the folder of
   its sprites under `assets/map_sprites/figurines/humans/npcs/`, `Facing` the way it looks (`front` if not
   given) and `Use` what a click on it does, as a piece's (the inn's innkeeper, `counter`).
@@ -132,6 +135,7 @@ class InnerDoor:
     says: str = ""                   # its own words when shut, instead of the lock's
     shut_image: Optional[str] = None
     open_image: Optional[str] = None
+    snores: bool = False             # someone sleeps behind it who snores by night (interior_sounds.Snoring)
 
 
 @dataclass
@@ -205,6 +209,8 @@ class InteriorMap:
     #: The windows in the side walls (stained glass), and lamps on the wall that never go out
     side_windows: List[SideWindow] = field(default_factory=list)
     wall_lamps: List[Tuple[float, float]] = field(default_factory=list)
+    #: Where the light of a fire out of sight comes through the wall (the kitchen's, through the hatch)
+    wall_glows: List[Tuple[float, float]] = field(default_factory=list)
     #: The panes of the room's glass, drawn after the light (`glass.png`), if it has any
     glass: Optional[str] = None
 
@@ -340,6 +346,7 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
     figures: List[Figure] = []
     side_windows: List[SideWindow] = []
     wall_lamps: List[Tuple[float, float]] = []
+    wall_glows: List[Tuple[float, float]] = []
     tiles: Dict[Tuple[int, int], Tuple[str, Tuple[int, int, int, int]]] = {}
     entry, facing = None, "back"
     for layer in data.layers:
@@ -365,7 +372,8 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                     doors.append(InnerDoor(int(obj.id), obj.name or "Door", _rect(obj),
                                            str(p.get("Lock", "none")).strip().lower(), str(p.get("Says", "")),
                                            _picture(folder, f"door_{obj.id}_shut.png"),
-                                           _picture(folder, f"door_{obj.id}_open.png")))
+                                           _picture(folder, f"door_{obj.id}_open.png"),
+                                           bool(p.get("Snores", False))))
             elif layer.name == "Furniture":
                 if getattr(obj, "gid", 0):
                     piece = _furniture_piece(obj, catalog)
@@ -398,6 +406,8 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                     wall_candles.append((float(obj.x), float(obj.y)))
                 if p.get("Lamp"):
                     wall_lamps.append((float(obj.x), float(obj.y)))
+                if p.get("Glow"):
+                    wall_glows.append((float(obj.x), float(obj.y)))
             elif layer.name == "Figures":
                 figures.append(Figure(obj.name or "", (float(obj.x), float(obj.y)), str(p.get("Sprite", "")),
                                       str(p.get("Facing", "front")), str(p.get("Use", "")).strip().lower()))
@@ -418,7 +428,7 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                        floor_tiles=tiles, back_wall=_picture(folder, "back_wall.png"),
                        wall_tops=_picture(folder, "wall_tops.png"), edging=_picture(folder, "edging.png"),
                        wall_uses=wall_uses, wall_candles=wall_candles, figures=figures,
-                       side_windows=side_windows, wall_lamps=wall_lamps, glass=_picture(folder, "glass.png"))
+                       side_windows=side_windows, wall_lamps=wall_lamps, wall_glows=wall_glows, glass=_picture(folder, "glass.png"))
 
 
 _cache: Dict[str, InteriorMap] = {}

@@ -7,7 +7,9 @@ clouds (`daylight.overcast`): `window_light` and `door_light` are the colour eac
 straw lets in a little (STRAW_SHARE). At night the windows let in a faint blue (MOON_LIGHT).
 
 The fire burns all the time and flickers (`flicker`: a sum of slow and quick waves, never two moments
-alike); a candle is lit only between dusk and dawn by the sun hour (`candles_lit`).
+alike); a candle is lit only between dusk and dawn by the sun hour (`candles_lit`). A fire out of sight,
+as the inn's kitchen's seen through its hatch, gives a warm glow while the house is awake, by the clock
+(`kitchen_lit`, KITCHEN_HOURS), flickering slower than the hearth.
 """
 
 import datetime
@@ -33,6 +35,9 @@ CANDLES_FROM, CANDLES_TO = 19.0, 6.5
 HEARTH_DAY: Tuple[int, Colour] = (130, (132, 78, 34))
 HEARTH_NIGHT: Tuple[int, Colour] = (175, (232, 144, 72))
 CANDLE: Tuple[int, Colour] = (60, (150, 104, 54))
+#: The kitchen's fire through the hatch: how far its light reaches and its colour, and the hours it burns
+KITCHEN: Tuple[int, Colour] = (80, (128, 78, 34))
+KITCHEN_HOURS = (5, 24)
 #: How much the fire's light swells and sinks either way (a share of its strength)
 FLICKER = 0.12
 
@@ -96,3 +101,9 @@ def flicker(seconds: float, seed: float = 0.0) -> float:
     t = seconds + seed
     wave = (0.5 * math.sin(t * 1.7) + 0.3 * math.sin(t * 4.3 + 1.1) + 0.2 * math.sin(t * 9.7 + 2.3))
     return 1.0 + FLICKER * wave
+
+
+def kitchen_lit(moment: datetime.datetime) -> bool:
+    """Whether the kitchen's fire is up: from KITCHEN_HOURS' first hour by the clock to midnight."""
+    first, last = KITCHEN_HOURS
+    return first <= moment.hour < last

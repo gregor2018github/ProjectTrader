@@ -127,10 +127,12 @@ class Room:
         """An inner wall cut low: a sill beam and the plaster's cut edge, 12 px high."""
         self.add('Room', 'Wall', x, y, w, h, 'Partition', Height=12)
 
-    def door(self, name, x, y, w, h, lock, says=''):
+    def door(self, name, x, y, w, h, lock, says='', snores=False):
         props = {'Lock': lock}
         if says:
             props['Says'] = says
+        if snores:
+            props['Snores'] = True
         self.add('Room', name, x, y, w, h, 'Door', **props)
 
     def xml(self):
@@ -155,6 +157,7 @@ def taproom() -> Room:
     for x in (248, 388):                              # each sconce's point is its candle's flame
         r.add('Wall_Deco', 'sconce', left + x + 5, wall_top + 27, Candle=True)
     r.add('Wall_Deco', 'hatch', left + 258, wall_top + 26)
+    r.add('Wall_Deco', 'glow', left + 278, wall_top + 52, Glow=True)     # the kitchen's fire through the hatch
     r.add('Wall_Deco', 'shelves', left + 318, wall_top + 12)
     r.add('Wall_Deco', 'slate', left + 328, wall_top + 31, 38, 29, Use='menu')
     r.add('Wall_Deco', 'stair', left + 384, wall_top)
@@ -236,8 +239,8 @@ def guest_rooms() -> Room:
     def wall(x0, y0, x1, y1):
         r.wall(left + x0, top + y0, x1 - x0, y1 - y0)
 
-    def door(name, x0, y0, w, h, lock, says=''):
-        r.door(name, left + x0, top + y0, w, h, lock, says)
+    def door(name, x0, y0, w, h, lock, says='', snores=False):
+        r.door(name, left + x0, top + y0, w, h, lock, says, snores)
 
     r.lay_floor(lambda col, row: 'boards_worn' if row in (4, 5) else 'boards')
     # the back wall: posts at the inner walls, the chimney stack rising between the first two rooms, a
@@ -268,7 +271,8 @@ def guest_rooms() -> Room:
     # the rooms at the front: Room IV, the common room (x 0-189), the landing (195-317) and Room V (323-512)
     y0, y1 = 192, 198
     wall(0, y0, 64, y1)
-    door('Room IV', 64, y0, 40, 6, 'occupied', says='The common room. Snoring comes through the door.')
+    door('Room IV', 64, y0, 40, 6, 'occupied', says='The common room. Snoring comes through the door.',
+         snores=True)
     wall(104, y0, 195, y1)
     wall(317, y0, 384, y1)
     door('Room V', 384, y0, 40, 6, 'occupied')

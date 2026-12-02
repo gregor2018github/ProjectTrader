@@ -93,6 +93,7 @@
    <properties>
     <property name="Lock" value="occupied" />
     <property name="Says" value="The common room. Snoring comes through the door." />
+    <property name="Snores" value="true" type="bool" />
    </properties>
   </object>
   <object id="29" name="Wall" x="136" y="288" type="Partition" width="91" height="6">

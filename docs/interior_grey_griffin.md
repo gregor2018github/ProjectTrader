@@ -295,7 +295,7 @@ it settled:
   - The taproom's murmur, swelling in the evening: no tavern crowd recording in `assets/sound/` yet.
   - The innkeeper is Rupert (`commons_rupert`), a townsman who also strolls the town, until the inn
     has an innkeeper of his own.
-  - The kitchen hatch gives no light of its own yet.
+  - ~~The kitchen hatch gives no light of its own yet.~~ Done after G3, see §13.
 - **Tests:** `tests/models/test_inn_floors.py` (every piece painted, the flagstones by place, the edging
   beside the stone and not on it, the slate, the sconces and the innkeeper out of the player's reach)
   and `tests/ui/test_inn_floors.py` (the counter, innkeeper and slate's menus, the taproom drawn from
@@ -329,3 +329,22 @@ it settled:
   and no chest of theirs, the private and balcony doors always shut, each other room shut to the player,
   every door reached from the corridor) and `tests/ui/test_inn_floors.py` (the guest floor drawn from its
   pictures with its three candles).
+
+## 13. After G3: the hatch's light and the snoring
+
+- **The kitchen's fire through the hatch:** a `Wall_Deco` point with `Glow` true (`InteriorMap.wall_glows`)
+  adds a warm, slowly flickering light (`interior_light.KITCHEN`) behind the counter from 5:00 to midnight
+  by the clock (`kitchen_lit`, `KITCHEN_HOURS`). The taproom's is the point `glow` under the hatch, which
+  `build_room.py` paints nothing for.
+- **Snoring behind the common room's door:** a `Door` with `Snores` true (`InnerDoor.snores`, Room IV)
+  is heard by night (`SNORE_FROM` 21:30 to `SNORE_TO` 5:30 by the sun hour) on its floor: `Snoring` in
+  `src/models/interior/interior_sounds.py`, owned by `Game`, plays a `snore_*` once in
+  `SNORE_EVERY_MINUTES` of game time spent there, as loud as the player is near the door
+  (`snore_loudness`, `SNORE_VOLUME_BY_DISTANCE`) and from its side. The snores are synthesised by
+  `build_tools/Sound_Synth/snoring.py` (deterministic, `--preview` to try them first).
+- **Still open:** the taproom's murmur (a tavern crowd recording to find on Freesound, like the market's),
+  an innkeeper of his own (Rupert stands in), the balcony, patrons at the tables (sitting poses), a
+  stairs' creak (`stairs_*`, played once one is in `assets/sound`), and the Golden Sheaf.
+- **Tests:** `tests/models/test_inn_floors.py` (the glow on the back wall, the kitchen's hours) and
+  `tests/models/test_interior_sounds.py` (only the common room's door snores, loudest at it and from
+  its side, only by night, now and then, not downstairs, the sounds there).

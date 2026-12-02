@@ -30,7 +30,7 @@ from ...config.colors import BLACK, DARK_BROWN, SANDY_BROWN
 from ...config.constants import TILE_SIZE
 from ...models.daylight import ambient_light, overcast
 from ...models.interior.interior_light import (
-    CANDLE, candles_lit, door_light, flicker, hearth_light, indoor_light, window_light,
+    CANDLE, KITCHEN, candles_lit, door_light, flicker, hearth_light, indoor_light, kitchen_lit, window_light,
 )
 from ...models.interior.stained_glass import LAMP, lamp_strength
 from .stained_glass_view import add_patches, draw_glass, draw_shafts
@@ -749,6 +749,15 @@ def _apply_light(screen, content, interior, art, to_screen, scale, moment, cloud
         lit = _quantised(tuple(c * lamp_strength(seconds) for c in colour))
         light.blit(_glow(radius_px, lit), (cx - origin[0] - radius_px, cy - origin[1] - radius_px),
                    special_flags=pygame.BLEND_RGB_ADD)
+    if interior.wall_glows and kitchen_lit(moment):     # the kitchen's fire through the hatch
+        radius, colour = KITCHEN
+        strength = flicker(seconds * 0.6 + 17.0)
+        radius_px = round(radius * scale)
+        for x, y in interior.wall_glows:
+            cx, cy = to_screen(x, y)
+            glow = _glow(radius_px, _quantised(tuple(c * strength for c in colour)))
+            light.blit(glow, (cx - origin[0] - radius_px, cy - origin[1] - radius_px),
+                       special_flags=pygame.BLEND_RGB_ADD)
     if candles_lit(moment):
         radius, colour = CANDLE
         for x, y in art.candles:

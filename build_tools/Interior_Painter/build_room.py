@@ -280,6 +280,8 @@ def _build_plaster_timber(room: Room, kinds: dict, writer: Writer) -> Writer:
         x, y = r.left - floor.left, r.top - wall_top
         if name == 'post':
             posts.append(x)
+        elif name == 'glow':                         # only light (the kitchen's through the hatch): nothing painted
+            continue
         elif name == 'sconce':                       # the point is the flame: the bracket sits under it
             features.append(('sconce', x - 5, y + 3))
         elif name == 'slate':                        # the rectangle is the slate's frame

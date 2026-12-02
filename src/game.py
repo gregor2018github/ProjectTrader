@@ -13,7 +13,7 @@ from .ui.layout_modules.chart_view import draw_chart
 from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
 from .ui.layout_modules.interior_view import draw_interior_view
 from .ui.helper_modules.building_entry import Doorways
-from .models.interior.interior_sounds import INDOOR_MUFFLE, RAIN_ON_ROOF, HouseSounds, hearth_volume
+from .models.interior.interior_sounds import INDOOR_MUFFLE, RAIN_ON_ROOF, HouseSounds, Snoring, hearth_volume
 from .models.interior.room_state import RoomStates
 from .ui.helper_modules.building_hammer import BuildingHammer
 from .ui.helper_modules.felling_axe import FellingAxe
@@ -297,6 +297,8 @@ class Game:
         self.ambience: Ambience = Ambience(self.sounds, AMBIENCE_FIRST_CHANNEL, self.game_map.tmx_map)
         # The small sounds of a house the player is in (models/interior/interior_sounds.py)
         self.house_sounds: HouseSounds = HouseSounds(self.sounds)
+        # Snoring behind an inn's door by night (the Grey Griffin's common room)
+        self.snoring: Snoring = Snoring(self.sounds)
         # A thunderstorm's flashes and thunder (models/lightning.py), drawn by map_view
         self.lightning: Lightning = Lightning(self.sounds)
         # Now and then someone out in town near the player coughs (models/coughs.py)
@@ -1134,6 +1136,8 @@ class Game:
                 self.lightning.update(delta_time, self.weather.storm, is_map_visible and self.state.time_level > 1)
                 # The sparrows in the thatch and the mice in the walls
                 self.house_sounds.update(self.state.date, inside and is_map_visible and self.state.time_level > 1)
+                self.snoring.update(self.state.date, inside and is_map_visible and self.state.time_level > 1,
+                                    self.game_map.interior, self.game_map.map_player.feet)
                 if is_map_visible and self.state.time_level > 1:
                     self.drowsiness.update(delta_time, self.player.tiredness)
                 self.coughs.update(self.state.date, town_shown and self.state.time_level > 1,

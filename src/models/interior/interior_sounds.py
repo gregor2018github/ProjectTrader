@@ -10,6 +10,11 @@ game time spent inside, the sparrows in the thatch chirp (by day, `sparrow_thatc
 walls squeak or scurry (`mouse_*`, more by night, MICE_BY_NIGHT), never the same sound twice running, near
 or far by chance, a little to one side. The sounds are synthesised by
 build_tools/Sound_Synth/house_critters.py.
+
+Behind an inn's door marked `Snores` (InnerDoor.snores) a sleeper snores by night (`Snoring`, owned by Game):
+once in SNORE_EVERY_MINUTES of game time spent on that floor between SNORE_FROM and SNORE_TO by the sun
+hour, a `snore_*` (synthesised by build_tools/Sound_Synth/snoring.py), as loud as the player is near the
+nearest such door (SNORE_VOLUME_BY_DISTANCE) and from its side.
 """
 
 import datetime
@@ -36,6 +41,12 @@ MICE_BY_NIGHT = 3.0
 CRITTER_VOLUME = 0.35
 CRITTER_LOUDNESS = (0.45, 1.0)
 CRITTER_PAN = 0.6
+#: Game minutes on the floor between two snores, drawn between these, and the sun hours they come in
+SNORE_EVERY_MINUTES = (6.0, 18.0)
+SNORE_FROM, SNORE_TO = 21.5, 5.5
+#: A snore's loudness by the player's distance from the door, in tiles
+SNORE_VOLUME_BY_DISTANCE = ((0.0, 0.55), (2.0, 0.4), (5.0, 0.16), (9.0, 0.04), (12.0, 0.0))
+SNORE_PAN = 0.5
 
 
 def hearth_volume(interior, feet: Tuple[float, float]) -> float:
@@ -97,5 +108,66 @@ class HouseSounds:
         if channel:
             volume = CRITTER_VOLUME * self.rng.uniform(*CRITTER_LOUDNESS)
             pan = self.rng.uniform(-CRITTER_PAN, CRITTER_PAN)
+            channel.set_volume(volume * min(1.0, 1.0 - pan), volume * min(1.0, 1.0 + pan))
+            channel.play(sound)
+
+
+def snoring_hours(moment: datetime.datetime) -> bool:
+    """Whether the inn's sleepers are asleep: from SNORE_FROM to SNORE_TO by the sun hour."""
+    hour = sun_hour(moment)
+    return hour >= SNORE_FROM or hour < SNORE_TO
+
+
+def snore_loudness(interior, feet: Tuple[float, float]) -> Tuple[float, float]:
+    """How loud a snore is where the player stands, and from which side (-1 left to 1 right): by the
+    nearest door that `snores` in the room. (0, 0) in a room with none."""
+    doors = [door for door in getattr(interior, "doors", ()) if door.snores] if interior is not None else []
+    if not doors:
+        return 0.0, 0.0
+    door = min(doors, key=lambda d: math.hypot(feet[0] - d.rect.centerx, feet[1] - d.rect.centery))
+    dx, dy = door.rect.centerx - feet[0], door.rect.centery - feet[1]
+    tiles = math.hypot(dx, dy) / interior.tile_size
+    pan = max(-1.0, min(1.0, dx / (4 * interior.tile_size))) * SNORE_PAN
+    return by_steps(SNORE_VOLUME_BY_DISTANCE, tiles), pan
+
+
+class Snoring:
+    """When the next snore comes from behind a snoring door, and how loud.
+
+    Args:
+        sounds: The game's sounds; `snore_*` are used.
+        rng: Where the draws come from (seed one in tests).
+    """
+
+    def __init__(self, sounds: dict, rng: Optional[random.Random] = None) -> None:
+        self.rng = rng or random.Random()
+        self.snores = [s for name, s in sorted(sounds.items()) if name.startswith("snore_")]
+        self.last: Optional[pygame.mixer.Sound] = None
+        self.wait = self.rng.uniform(*SNORE_EVERY_MINUTES)
+        self.clock = MapClock()
+
+    def update(self, now: datetime.datetime, inside: bool, interior, feet: Tuple[float, float]) -> float:
+        """Count the game time spent inside (shown and not paused) and snore when due, at night, in a room
+        with a snoring door; the loudness it was played at, or 0."""
+        minutes = self.clock.hours(now, inside) * 60
+        if minutes <= 0 or not snoring_hours(now):
+            return 0.0
+        volume, pan = snore_loudness(interior, feet)
+        if volume <= 0:
+            return 0.0
+        self.wait -= minutes
+        if self.wait > 0:
+            return 0.0
+        self.wait = self.rng.uniform(*SNORE_EVERY_MINUTES)
+        self.play(volume, pan)
+        return volume
+
+    def play(self, volume: float, pan: float) -> None:
+        if not self.snores or not pygame.mixer.get_init():
+            return
+        sound = self.rng.choice([s for s in self.snores if s is not self.last] or self.snores)
+        self.last = sound
+        channel = pygame.mixer.find_channel()
+        if channel:
             channel.set_volume(volume * min(1.0, 1.0 - pan), volume * min(1.0, 1.0 + pan))
             channel.play(sound)
