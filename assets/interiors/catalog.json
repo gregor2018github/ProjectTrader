@@ -1,0 +1,252 @@
+{
+ "floors": {
+  "byre": {
+   "row": 2,
+   "title": "Byre: straw and dung"
+  },
+  "earth": {
+   "row": 0,
+   "title": "Beaten earth"
+  },
+  "rushes": {
+   "row": 1,
+   "title": "Earth strewn with rushes"
+  }
+ },
+ "furniture": {
+  "barrel_water": {
+   "file": "furniture/barrel_water.png",
+   "flat": false,
+   "foot": [
+    1,
+    21,
+    26,
+    12
+   ],
+   "size": [
+    28,
+    34
+   ],
+   "solid": true,
+   "title": "Water barrel",
+   "use": "water"
+  },
+  "bed_straw": {
+   "file": "furniture/bed_straw.png",
+   "flat": false,
+   "foot": [
+    1,
+    15,
+    48,
+    78
+   ],
+   "size": [
+    50,
+    94
+   ],
+   "solid": true,
+   "title": "Bed with a straw pallet",
+   "use": "bed"
+  },
+  "bench": {
+   "file": "furniture/bench.png",
+   "flat": false,
+   "foot": [
+    1,
+    9,
+    74,
+    8
+   ],
+   "size": [
+    76,
+    18
+   ],
+   "solid": true,
+   "title": "Bench",
+   "use": ""
+  },
+  "chest_plank": {
+   "file": "furniture/chest_plank.png",
+   "flat": false,
+   "foot": [
+    1,
+    21,
+    42,
+    12
+   ],
+   "size": [
+    44,
+    34
+   ],
+   "solid": true,
+   "title": "Plank chest",
+   "use": "chest"
+  },
+  "firewood": {
+   "file": "furniture/firewood.png",
+   "flat": false,
+   "foot": [
+    1,
+    25,
+    38,
+    12
+   ],
+   "size": [
+    40,
+    38
+   ],
+   "solid": true,
+   "title": "Firewood stack",
+   "use": ""
+  },
+  "hay_heap": {
+   "file": "furniture/hay_heap.png",
+   "flat": false,
+   "foot": [
+    1,
+    15,
+    72,
+    26
+   ],
+   "size": [
+    74,
+    42
+   ],
+   "solid": true,
+   "title": "Heap of hay",
+   "use": ""
+  },
+  "hearth_open": {
+   "file": "furniture/hearth_open.png",
+   "flat": true,
+   "foot": [
+    10,
+    34,
+    68,
+    28
+   ],
+   "glow": {
+    "at": [
+     29,
+     15
+    ],
+    "file": "furniture/hearth_open_glow.png"
+   },
+   "size": [
+    88,
+    72
+   ],
+   "solid": true,
+   "title": "Open hearth",
+   "use": "hearth"
+  },
+  "manger": {
+   "file": "furniture/manger.png",
+   "flat": false,
+   "foot": [
+    1,
+    13,
+    114,
+    18
+   ],
+   "size": [
+    116,
+    32
+   ],
+   "solid": true,
+   "title": "Manger",
+   "use": ""
+  },
+  "sack": {
+   "file": "furniture/sack.png",
+   "flat": false,
+   "foot": [
+    1,
+    15,
+    20,
+    10
+   ],
+   "size": [
+    22,
+    26
+   ],
+   "solid": true,
+   "title": "Sack of grain",
+   "use": ""
+  },
+  "sack_leaning": {
+   "file": "furniture/sack_leaning.png",
+   "flat": false,
+   "foot": [
+    1,
+    15,
+    20,
+    10
+   ],
+   "size": [
+    22,
+    26
+   ],
+   "solid": true,
+   "title": "Sack of grain, leaning",
+   "use": ""
+  },
+  "sheepskin": {
+   "file": "furniture/sheepskin.png",
+   "flat": true,
+   "foot": [
+    1,
+    1,
+    34,
+    22
+   ],
+   "size": [
+    36,
+    24
+   ],
+   "solid": false,
+   "title": "Sheepskin",
+   "use": ""
+  },
+  "stool": {
+   "file": "furniture/stool.png",
+   "flat": false,
+   "foot": [
+    1,
+    11,
+    16,
+    8
+   ],
+   "size": [
+    18,
+    20
+   ],
+   "solid": true,
+   "title": "Stool",
+   "use": ""
+  },
+  "table_trestle": {
+   "candle": [
+    73,
+    12
+   ],
+   "file": "furniture/table_trestle.png",
+   "flat": false,
+   "foot": [
+    1,
+    29,
+    86,
+    22
+   ],
+   "size": [
+    88,
+    52
+   ],
+   "solid": true,
+   "title": "Trestle table, laid",
+   "use": "table"
+  }
+ },
+ "tile": 32,
+ "variants": 12
+}

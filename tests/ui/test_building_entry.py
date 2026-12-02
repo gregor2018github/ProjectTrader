@@ -179,3 +179,14 @@ def test_the_room_is_drawn_in_the_dark(monkeypatch):
     on_floor = screen.get_at((round(floor_centre[0] + content.x), round(floor_centre[1] + content.y)))
     assert sum(on_floor[:3]) > 30
     assert screen.get_at((content.x + 5, content.y + 5))[:3] == (0, 0, 0), "black round the room"
+
+
+
+def test_the_room_is_drawn_from_its_pictures():
+    from src.ui.layout_modules.interior_view import art_for
+    art = art_for(interior_named("farmhouse"))
+    assert art.floor is not None and art.back_wall is not None and art.wall_tops is not None
+    assert not art.boxes, "every piece has its picture"
+    assert len(art.glows) == 1, "the fire"
+    strips = [sort_y for sort_y, sprite in art.standing if sprite.surface.get_height() <= 8]
+    assert len(strips) > 10, "the hurdle in strips, each sorted on its own"

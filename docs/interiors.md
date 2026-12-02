@@ -1,6 +1,6 @@
 # Interiors: going into buildings
 
-Status: **Phase 1 (the engine) built** (2026-12-02), with placeholder shapes for the art; Phase 2 next. The first interior is the Farmhouse (`House_22`, Tiled object 760,
+Status: **Phases 1 and 2 built** (2026-12-02): the engine and the asset pipeline; the Farmhouse is drawn from its painted pieces. Phase 3 (light, sound, the image-model pieces) next. The first interior is the Farmhouse (`House_22`, Tiled object 760,
 its door the `Doors` point 761), the home the player can buy.
 
 ## 1. The look we are aiming for
@@ -386,4 +386,68 @@ pictures.
   doorstep, so a save is never stranded inside a house that is gone.
 - **Tests:** `tests/models/test_interior_map.py`, `tests/models/test_doorways.py` and
   `tests/ui/test_building_entry.py`.
+
+## 9. Phase 2: what was built
+
+**The pieces** are listed in `build_tools/Interior_Painter/catalog.py`, each with its kind, how it is
+made and its footprint.
+- The kinds are floor, wall, wall_deco, furniture and partition.
+- A piece is made by code (a painter in `farmhouse_pieces.py`) or by the image model. One not made yet
+  stays in the list, so the list is the work still to do.
+
+**`paint_interiors.py --write`** paints all of them into `assets/interiors/`:
+- `floors.png` and `floors.tsx`: a row of 12 variants per floor kind, each tile's kind and variant in
+  its properties.
+- `furniture/<key>.png` (and `<key>_glow.png`, the fire), with `furniture.tsx` as an image collection
+  for Tiled.
+- `catalog.json`: every piece of furniture's size, `foot`, `flat`, `solid`, `use`, `glow` and `candle`,
+  and the floors' rows, for the game.
+
+A kind keeps its row and a piece its tile id across runs. A file is only rewritten when its pixels
+change, and what it replaces is kept.
+
+**A room is laid out in Tiled:**
+- The floor kinds are painted on the `Floor` tile layer.
+- The furniture is placed as tile objects.
+- Windows go on `Windows`, named by their kind.
+- What hangs on the wall goes on `Wall_Deco`, as points named by key.
+
+**`build_room.py <room> --write`** then does the rest:
+- It keeps each floor tile's kind and picks its variant afresh, seeded by the tile.
+- It paints `back_wall.png`. The posts go at both ends, at each partition and evenly between them,
+  kept clear of the windows. The soot is heaviest over the hearth and light over the byre floor.
+- It paints `wall_tops.png`, with a gap at each exit, plus `partition_<id>.png` and
+  `threshold_<id>.png`.
+
+**`new_room.py <room> W D --outside-door ID`** makes a new room's TMX skeleton, with its door gap and
+entry, and builds it.
+
+**The game:**
+- `InteriorMap` reads the tiles, the tile objects (their footprints from the catalog), the windows'
+  kinds and the room's pictures.
+- `interior_view.RoomArt` puts the floor together once as one picture: the tiles, the room's slow light
+  and dark, the shading along the walls' feet, the sills fading into the dark, and the shadows of what
+  stands. Pictures are scaled once per zoom, without smoothing.
+- The hurdle is drawn in strips, each sorted on its own, and the fire after the lighting.
+- A piece without a picture is still drawn as a box. `room_picture` draws a whole room, which the
+  Sprite Manager uses for its room preview.
+
+**The Sprite Manager's Interiors area** (`interiors.py`, `view_interiors.py`; on the start page with
+key 0) has tabs for floors, walls, wall decorations, furniture, partitions and rooms:
+- the floors as a 4 × 4 patch of their variants;
+- the furniture all at one scale, with their footprints (F);
+- the pieces not made yet as dashed cards;
+- the rooms as the game draws them, by day or night (N).
+
+Paint pieces (P) and Build room (B) run the two tools from there.
+
+**Left for Phase 3:** the image-model flow for furniture (a sketch beside a reference piece, sent like
+the plants and buildings, accepted into `furniture/` and the catalog) is to be built with its first
+pieces, the cupboard and the loom.
+
+**Tests:**
+- `tests/models/test_interior_map.py`: the floor tiled exactly where feet may stand, every piece of
+  furniture with its picture and footprint, the room's pictures built, the catalog naming only
+  pictures that are there.
+- `tests/ui/test_building_entry.py`: the room drawn from its pictures.
 

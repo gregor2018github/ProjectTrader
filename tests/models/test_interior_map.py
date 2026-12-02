@@ -1,14 +1,17 @@
 """An interior's map (models/interior/interior_map.py): read from its TMX, where feet may stand, the way out.
 
 Most tests run on the Farmhouse's own file, `assets/interiors/farmhouse/farmhouse.tmx`, so they also
-check that it is laid out soundly: everything on its floor, the entry free, the door leading out.
+check that it is laid out soundly: everything on its floor, the entry free, the door leading out, and
+that its pictures, the floors tileset, the furniture and assets/interiors/catalog.json (written by
+build_tools/Interior_Painter/) fit together.
 """
+import os
 import textwrap
 
 import pygame
 import pytest
 
-from src.models.interior.interior_map import EXIT_DEPTH, exists, interior_named, load_interior
+from src.models.interior.interior_map import EXIT_DEPTH, exists, interior_named, load_catalog, load_interior
 
 FARMHOUSE_DOOR = 761            # the Farmhouse's door point on Map1.tmx's Doors layer
 
@@ -42,7 +45,8 @@ def test_everything_in_the_farmhouse_stands_on_its_floor(farmhouse):
         assert farmhouse.floor.contains(piece.rect), piece.name
     for window in farmhouse.windows:
         wall_top = farmhouse.floor.top - farmhouse.wall_height
-        assert wall_top <= window.top and window.bottom <= farmhouse.floor.top, "on the back wall's face"
+        assert wall_top <= window.rect.top and window.rect.bottom <= farmhouse.floor.top, "on the back wall's face"
+    assert [w.shows_sky for w in farmhouse.windows] == [True, False], "the shutters open, the straw hole does not"
 
 
 def test_the_entry_is_free_and_the_way_out_runs_through_the_front_wall(farmhouse):
@@ -89,3 +93,50 @@ def test_an_interior_without_a_floor_is_refused(tmp_path):
         """), encoding="utf-8")
     with pytest.raises(ValueError):
         load_interior("empty", str(path))
+
+
+def test_the_floor_is_tiled_exactly_where_feet_may_stand(farmhouse):
+    tile = farmhouse.tile_size
+    cells = {(col, row) for col in range(farmhouse.width) for row in range(farmhouse.height)
+             if farmhouse.floor.collidepoint(col * tile + tile // 2, row * tile + tile // 2)}
+    assert set(farmhouse.floor_tiles) == cells
+    for path, rect in farmhouse.floor_tiles.values():
+        assert os.path.basename(path) == "floors.png" and rect[2:] == (tile, tile)
+
+
+def test_every_piece_of_furniture_has_its_picture_and_footprint(farmhouse):
+    catalog = load_catalog()
+    furniture = [piece for piece in farmhouse.pieces if piece.kind == "furniture"]
+    assert len(furniture) == 13
+    for piece in furniture:
+        assert piece.image and os.path.isfile(piece.image), piece.name
+        key = os.path.splitext(os.path.basename(piece.image))[0]
+        fx, fy, fw, fh = catalog["furniture"][key]["foot"]
+        assert piece.rect == pygame.Rect(round(piece.image_pos[0] + fx), round(piece.image_pos[1] + fy), fw, fh)
+    hearth = farmhouse.piece_used_as("hearth")
+    assert hearth.glow and os.path.isfile(hearth.glow), "the fire is a picture of its own"
+    assert farmhouse.piece_used_as("table").candle is not None
+
+
+def test_the_rooms_pictures_are_built(farmhouse):
+    for path in (farmhouse.back_wall, farmhouse.wall_tops):
+        assert path and os.path.isfile(path)
+    assert all(ex.threshold and os.path.isfile(ex.threshold) for ex in farmhouse.exits)
+    hurdle = next(piece for piece in farmhouse.pieces if piece.kind == "partition")
+    assert hurdle.image and os.path.isfile(hurdle.image)
+    wall = pygame.image.load(farmhouse.back_wall)
+    assert wall.get_size() == (farmhouse.floor.width, farmhouse.wall_height)
+    tops = pygame.image.load(farmhouse.wall_tops)
+    assert tops.get_size() == farmhouse.pixel_size
+
+
+def test_the_catalog_names_only_pictures_that_are_there():
+    catalog = load_catalog()
+    assert catalog["furniture"], "build_tools/Interior_Painter/paint_interiors.py --write has been run"
+    for key, entry in catalog["furniture"].items():
+        assert os.path.isfile(os.path.join("assets", "interiors", entry["file"])), key
+        x, y, w, h = entry["foot"]
+        assert 0 <= x and 0 <= y and x + w <= entry["size"][0] and y + h <= entry["size"][1], key
+        if "glow" in entry:
+            assert os.path.isfile(os.path.join("assets", "interiors", entry["glow"]["file"])), key
+

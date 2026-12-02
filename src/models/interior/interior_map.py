@@ -4,23 +4,31 @@ An interior is a Tiled map, `assets/interiors/<name>/<name>.tmx`, apart from the
 The building on the town map names it in its Tiled property `Interior`. It is not a `TMXMap`: it only
 answers what the player's walking (`MapPlayer.can_move_to`) and its view (`interior_view.py`) ask.
 
-Its layers, all object layers so far (the floor's and walls' tiles come in Phase 2):
+Its layers (build_tools/Interior_Painter/ makes its pictures, docs/interiors.md 4.4):
 
+- `Floor`: a tile layer of the floors tileset (`assets/interiors/floors.tsx`).
 - `Room`: the rectangle `Floor`, where feet may stand, and rectangles of type `Partition` (a hurdle
-  or a low wall standing on the floor, `Height` px tall).
-- `Furniture`: a rectangle per piece, its footprint on the floor, which blocks the way unless its
-  `Solid` is false; `Height` (px its picture rises above the footprint), `Flat` (it lies on the floor
-  and casts no shadow), `Use` (`bed`, `hearth`, `chest`, `table`, ...).
-- `Windows`: rectangles on the back wall's face, where the sky shows through.
+  or a low wall standing on the floor, `Height` px tall, its picture `partition_<id>.png`).
+- `Furniture`: a tile object per piece from the furniture collection (`furniture.tsx`); where it stands
+  on the floor and what it is comes from `assets/interiors/catalog.json` (its `foot` in the picture's
+  own pixels, `flat`: lies on the floor and casts no shadow, `solid`, `use`: `bed`, `hearth`, ...,
+  `glow`: a picture drawn after the lighting). A plain rectangle is a piece without a picture yet:
+  its footprint, with `Height`, `Flat`, `Solid` and `Use` as properties, drawn as a box.
+- `Windows`: rectangles on the back wall's face, named by their kind (`window_shuttered`, where the sky
+  shows through, or `hole_straw`).
+- `Wall_Deco`: what hangs on the back wall, painted into `back_wall.png` (the game does not read it).
 - `Exits`: a rectangle in the gap of the front wall, `Outside_door` the id of the town map's door
   point it leads out through. Walking down into its far part takes the player out.
 - `Entry`: a point, where the player stands on coming in (`Facing`, the way they look, `back` if
   not given).
 
 The map's own properties: `Display_name`, and `Wall_height`, the back wall's face in px (above the
-floor's top edge).
+floor's top edge). Beside the TMX lie the room's pictures: `back_wall.png` (drawn with its bottom on
+the floor's top edge), `wall_tops.png` (as big as the map, drawn over everyone), the partitions' and
+each exit's `threshold_<id>.png`.
 """
 
+import json
 import os
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -29,6 +37,7 @@ import pygame
 import pytmx
 
 INTERIORS_PATH = os.path.join("assets", "interiors")
+CATALOG_PATH = os.path.join(INTERIORS_PATH, "catalog.json")
 #: How far past the front wall's line the feet must go, in px, before the player has gone out
 EXIT_DEPTH = 10
 DEFAULT_WALL_HEIGHT = 80
@@ -44,6 +53,14 @@ class Piece:
     solid: bool = True
     use: str = ""
     kind: str = "furniture"          # or "partition"
+    #: Its picture (a path), and where its top-left lies in the room; None: drawn as a box of `height`
+    image: Optional[str] = None
+    image_pos: Tuple[float, float] = (0.0, 0.0)
+    #: A picture drawn after the lighting (the fire), and its top-left in the room
+    glow: Optional[str] = None
+    glow_pos: Tuple[float, float] = (0.0, 0.0)
+    #: Where a candle on it burns, in the room, if it has one
+    candle: Optional[Tuple[float, float]] = None
 
     @property
     def sort_y(self) -> int:
@@ -55,6 +72,17 @@ class Piece:
 class Exit:
     rect: pygame.Rect
     outside_door: int
+    threshold: Optional[str] = None  # the sill's picture, drawn at the rect's top-left
+
+
+@dataclass
+class Window:
+    rect: pygame.Rect
+    kind: str = "window_shuttered"
+
+    @property
+    def shows_sky(self) -> bool:
+        return self.kind != "hole_straw"
 
 
 @dataclass
@@ -68,10 +96,14 @@ class InteriorMap:
     floor: pygame.Rect
     wall_height: int = DEFAULT_WALL_HEIGHT
     pieces: List[Piece] = field(default_factory=list)
-    windows: List[pygame.Rect] = field(default_factory=list)
+    windows: List[Window] = field(default_factory=list)
     exits: List[Exit] = field(default_factory=list)
     entry: Tuple[float, float] = (0.0, 0.0)
     entry_facing: str = "back"
+    #: The floor's tiles: (col, row) -> (picture's path, the tile's rect in it)
+    floor_tiles: Dict[Tuple[int, int], Tuple[str, Tuple[int, int, int, int]]] = field(default_factory=dict)
+    back_wall: Optional[str] = None
+    wall_tops: Optional[str] = None
 
     # --- what MapPlayer.can_move_to asks of a map ---
 
@@ -131,16 +163,63 @@ def _rect(obj) -> pygame.Rect:
     return pygame.Rect(round(obj.x), round(obj.y), round(obj.width or 0), round(obj.height or 0))
 
 
+def load_catalog() -> Dict:
+    """assets/interiors/catalog.json: the furniture's footprints and uses (build_tools/Interior_Painter)."""
+    if not os.path.isfile(CATALOG_PATH):
+        return {"furniture": {}, "floors": {}}
+    with open(CATALOG_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _picture(folder: str, name: str) -> Optional[str]:
+    path = os.path.join(folder, name)
+    return path if os.path.isfile(path) else None
+
+
+def _furniture_piece(obj, catalog: Dict) -> Optional[Piece]:
+    """A tile object of the furniture collection, placed by its catalog entry; None if it is unknown."""
+    image = obj.image[0] if isinstance(obj.image, tuple) else None
+    if image is None:
+        return None
+    key = os.path.splitext(os.path.basename(image))[0]
+    entry = catalog.get("furniture", {}).get(key)
+    if entry is None:
+        print(f"Interior: furniture {key!r} is not in {CATALOG_PATH}; run paint_interiors.py")
+        return None
+    x, y = float(obj.x), float(obj.y)              # pytmx gives a tile object's top-left
+    fx, fy, fw, fh = entry["foot"]
+    piece = Piece(obj.name or entry.get("title", key), pygame.Rect(round(x + fx), round(y + fy), fw, fh),
+                  height=round(fy), flat=bool(entry.get("flat")), solid=bool(entry.get("solid", True)),
+                  use=entry.get("use", ""), image=os.path.normpath(image), image_pos=(x, y))
+    glow = entry.get("glow")
+    if glow:
+        piece.glow = os.path.normpath(os.path.join(INTERIORS_PATH, glow["file"]))
+        piece.glow_pos = (x + glow["at"][0], y + glow["at"][1])
+    if entry.get("candle"):
+        piece.candle = (x + entry["candle"][0], y + entry["candle"][1])
+    return piece
+
+
 def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
     """Read an interior's TMX (see the module's docstring). Raises ValueError if it has no floor."""
-    data = pytmx.TiledMap(path or interior_path(name))
+    path = path or interior_path(name)
+    folder = os.path.dirname(path)
+    data = pytmx.TiledMap(path)
     props = data.properties or {}
+    catalog = load_catalog()
     floor = None
     pieces: List[Piece] = []
-    windows: List[pygame.Rect] = []
+    windows: List[Window] = []
     exits: List[Exit] = []
+    tiles: Dict[Tuple[int, int], Tuple[str, Tuple[int, int, int, int]]] = {}
     entry, facing = None, "back"
     for layer in data.layers:
+        if isinstance(layer, pytmx.TiledTileLayer):
+            if layer.name == "Floor":
+                for col, row, image in layer.tiles():
+                    if isinstance(image, tuple) and image[1] is not None:
+                        tiles[(col, row)] = (os.path.normpath(image[0]), tuple(image[1]))
+            continue
         if not isinstance(layer, pytmx.TiledObjectGroup):
             continue
         for obj in layer:
@@ -149,16 +228,24 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                 if obj.name == "Floor":
                     floor = _rect(obj)
                 elif (obj.type or "") == "Partition":
-                    pieces.append(Piece(obj.name or "Partition", _rect(obj), int(p.get("Height", 20)),
-                                        kind="partition"))
+                    piece = Piece(obj.name or "Partition", _rect(obj), int(p.get("Height", 20)), kind="partition")
+                    piece.image = _picture(folder, f"partition_{obj.id}.png")
+                    piece.image_pos = (piece.rect.left, piece.rect.top - piece.height - 1)
+                    pieces.append(piece)
             elif layer.name == "Furniture":
-                pieces.append(Piece(obj.name or "", _rect(obj), int(p.get("Height", 0)),
-                                    flat=bool(p.get("Flat", False)), solid=bool(p.get("Solid", True)),
-                                    use=str(p.get("Use", "")).strip().lower()))
+                if getattr(obj, "gid", 0):
+                    piece = _furniture_piece(obj, catalog)
+                    if piece is not None:
+                        pieces.append(piece)
+                else:
+                    pieces.append(Piece(obj.name or "", _rect(obj), int(p.get("Height", 0)),
+                                        flat=bool(p.get("Flat", False)), solid=bool(p.get("Solid", True)),
+                                        use=str(p.get("Use", "")).strip().lower()))
             elif layer.name == "Windows":
-                windows.append(_rect(obj))
+                windows.append(Window(_rect(obj), str(p.get("Kind") or obj.name or "window_shuttered")))
             elif layer.name == "Exits":
-                exits.append(Exit(_rect(obj), int(p.get("Outside_door", 0))))
+                exits.append(Exit(_rect(obj), int(p.get("Outside_door", 0)),
+                                  _picture(folder, f"threshold_{obj.id}.png")))
             elif layer.name == "Entry":
                 entry = (float(obj.x), float(obj.y))
                 facing = str(p.get("Facing", "back"))
@@ -169,7 +256,9 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
     return InteriorMap(name=name, display_name=str(props.get("Display_name", name.title())),
                        tile_size=data.tilewidth, width=data.width, height=data.height, floor=floor,
                        wall_height=int(props.get("Wall_height", DEFAULT_WALL_HEIGHT)),
-                       pieces=pieces, windows=windows, exits=exits, entry=entry, entry_facing=facing)
+                       pieces=pieces, windows=windows, exits=exits, entry=entry, entry_facing=facing,
+                       floor_tiles=tiles, back_wall=_picture(folder, "back_wall.png"),
+                       wall_tops=_picture(folder, "wall_tops.png"))
 
 
 _cache: Dict[str, InteriorMap] = {}

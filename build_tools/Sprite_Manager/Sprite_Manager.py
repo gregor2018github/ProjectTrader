@@ -285,6 +285,15 @@ under them, sent as the other sheets are. The screen shows the pre-drawing, the 
 game will show it (H moving or hanging still, T see-through, P sprites or pre-drawing), the sheet, and
 the answers, each cut into its four sprites; Enter accepts them into the game.
 
+Interiors: "Interiors" on the start page (0) is what the buildings' insides are made of
+(docs/interiors.md; interiors.py, view_interiors.py): the pieces of build_tools/Interior_Painter/
+catalog.py by kind, in tabs (1 to 6, Left and Right): the floor kinds as a 4 x 4 patch of their variants,
+the wall styles, what hangs on a back wall, the furniture at their true sizes with their footprints in red
+(F), the partitions, and the rooms as the game draws them (a click shows one large, N day or night).
+A piece listed but not made yet is a dashed card saying whether code or the image model is to make it.
+"Paint pieces" (P) paints every piece again into assets/interiors/ (paint_interiors.py), "Build room"
+(B) a room's pictures after it was changed in Tiled (build_room.py).
+
 The code, for whoever works on it next:
 
     Sprite_Manager.py  this file: the window, the main loop, shared state
@@ -366,6 +375,8 @@ The code, for whoever works on it next:
     spirits.py         the spirits: their four standing sprites, pre-drawing, 2 x 4 sheet, prompt, cutting answers
     ghost_sketch.py    the churchyard ghost's pre-drawing, painted by code
     view_spirits.py    the spirits area: the pre-drawing, the floating preview, the sheet and the answers
+    interiors.py       the interiors' pieces and rooms, read from build_tools/Interior_Painter and assets/interiors
+    view_interiors.py  the interiors area: the pieces by kind, made or still to make, and the rooms as the game draws them
 """
 
 import io
@@ -407,6 +418,7 @@ from view_crops import CropsView  # noqa: E402
 from view_fence import FenceView  # noqa: E402
 from view_fences import FencesView  # noqa: E402
 from view_spirits import SpiritsView  # noqa: E402
+from view_interiors import InteriorsView  # noqa: E402
 from view_first import FirstSpriteView  # noqa: E402
 from view_frames import FramesView  # noqa: E402
 from view_goods import GoodsView  # noqa: E402
@@ -432,9 +444,10 @@ WINDOW_TITLE = "Merchant's Rise - Sprite Manager"
 DOMAINS = {d.key: d for d in (PLANTS, BUILDINGS)}
 SCREENS = (('humans', 'Humans'), ('plants', 'Plants'), ('buildings', 'Buildings'), ('crops', 'Crops'),
            ('animals', 'Animals'), ('menu', 'Goods'), ('food', 'Food'),
-           ('fences', 'Fences'), ('spirits', 'Spirits'))   # Tab goes round them, as the start page's cards
+           ('fences', 'Fences'), ('spirits', 'Spirits'),
+           ('interiors', 'Interiors'))   # Tab goes round them, as the start page's cards
 FPS = 30
-SWITCH_BUTTON_W = 108       # the footer's buttons to the other areas: all nine fit a 1280 px window
+SWITCH_BUTTON_W = 96        # the footer's buttons to the other areas: all nine fit a 1280 px window
 
 
 class SpriteManager:
@@ -814,6 +827,8 @@ class SpriteManager:
             self.show(FencesView(self))
         elif screen == 'spirits':
             self.show(SpiritsView(self))
+        elif screen == 'interiors':
+            self.show(InteriorsView(self))
         else:
             self.show(LibraryView(self, DOMAINS[screen]))
 
@@ -831,6 +846,8 @@ class SpriteManager:
             current = 'fences'
         elif isinstance(self.view, SpiritsView):
             current = 'spirits'
+        elif isinstance(self.view, InteriorsView):
+            current = 'interiors'
         else:
             current = 'animals' if isinstance(self.view, AnimalsView) else 'humans'
         self.switch_to(keys[(keys.index(current) + 1) % len(keys)])

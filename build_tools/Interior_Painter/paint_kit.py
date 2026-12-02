@@ -10,7 +10,6 @@ import os
 import random
 import zlib
 
-os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 import pygame
 
 T = 32                      # a tile, in world pixels; interiors are painted one art pixel to a world pixel

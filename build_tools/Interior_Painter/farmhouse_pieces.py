@@ -119,13 +119,14 @@ def _strand(c, r, colour, shortest, longest, margin, curve=0.0, shadow=0.5):
 
 # ---------------------------------------------------------------- the back wall
 
-def back_wall(width, posts, partition_x, window_x, hole_x, hearth_x, shelf_x):
-    """The back (north) wall's face, `width` x WALL_H: a wall plate along the top, posts, a brace,
-    wattle and daub between them, smoke-black up high over the hall, a sill beam and a stone footing.
-    The shuttered window at `window_x`, the straw-stuffed hole at `hole_x`, a shelf of pots at
-    `shelf_x`, all centres in the wall's own pixels. Returns (face, lights): where the window and the
-    hole let light in, for the lighting."""
-    r = rng('wall', 'farmhouse')
+def wall_face(width, posts, byre_from=None, hearth_x=None, seed='farmhouse'):
+    """The back (north) wall's face, `width` x WALL_H, in the wattle-and-daub style: a wall plate along
+    the top, posts at `posts` (centres, in the wall's own pixels) with a brace in the first and last
+    panel, wattle and daub between them, smoke-black up high (heavier over the hearth at `hearth_x`,
+    lighter from `byre_from` on), a sill beam and a stone footing. Returns the Canvas, for
+    `paint_wall_deco` to hang things on."""
+    byre_from = width if byre_from is None else byre_from
+    r = rng('wall', seed)
     c = Canvas(width, WALL_H)
     noise = Noise('daub', 256, 16)
     plate, sill, footing = 6, WALL_H - 16, WALL_H - 10
@@ -135,8 +136,9 @@ def back_wall(width, posts, partition_x, window_x, hole_x, hearth_x, shelf_x):
         for x in range(width):
             k = 0.93 + 0.11 * noise.at(x, y * 2)
             high = 1 - (y - plate) / (sill - plate)
-            soot = 0.62 if x < partition_x else 0.3
-            soot += 0.3 * max(0.0, 1 - abs(x - hearth_x) / 120)
+            soot = 0.62 if x < byre_from else 0.3
+            if hearth_x is not None:
+                soot += 0.3 * max(0.0, 1 - abs(x - hearth_x) / 120)
             soot *= 0.85 + 0.3 * noise.at(x * 0.5 + 900, y)       # in clouds, not a band
             k *= 1 - min(0.85, soot) * high ** 1.1
             c.put(x, y, speckle(shade(DAUB, k), r))
@@ -147,8 +149,8 @@ def back_wall(width, posts, partition_x, window_x, hole_x, hearth_x, shelf_x):
             c.darken(x, y, 0.72)
             x += r.choice((-1, 0, 1))
             y += r.choice((0, 1, 1))
-    for px, py in ((r.randint(280, 300), 48), (r.randint(470, 490), 44)):
-        _wattle_patch(c, r, px, py)
+    for _ in range(max(1, width // 200)):
+        _wattle_patch(c, r, r.randint(20, max(21, width - 20)), r.randint(40, 50))
     # the shadow under the wall plate
     for x in range(width):
         c.darken(x, plate, 0.7)
@@ -162,8 +164,9 @@ def back_wall(width, posts, partition_x, window_x, hole_x, hearth_x, shelf_x):
             for d, k in ((0, 0.76), (1, 0.86), (2, 0.94)):
                 if c.get(px + 4 + d, y) and not _is_timber(c, px + 4 + d, y):
                     c.darken(px + 4 + d, y, k)
-    _brace(c, r, posts[0] + 4, sill - 1, posts[0] + 50, plate)
-    _brace(c, r, posts[-1] - 4, sill - 1, posts[-1] - 46, plate)
+    if len(posts) > 2:
+        _brace(c, r, posts[0] + 4, sill - 1, posts[0] + 50, plate)
+        _brace(c, r, posts[-1] - 4, sill - 1, posts[-1] - 46, plate)
     _beam(c, r, 0, sill, width, footing - sill, 'h')
 
     # the stone footing, two courses
@@ -184,12 +187,49 @@ def back_wall(width, posts, partition_x, window_x, hole_x, hearth_x, shelf_x):
     for x in range(width):                            # the floor meets it in shadow
         c.darken(x, WALL_H - 1, 0.7)
 
-    lights = []
-    lights.append(_shuttered_window(c, r, window_x, 15))
-    lights.append(_straw_hole(c, r, hole_x, 20))
-    _shelf(c, r, shelf_x, 30)
-    _herbs(c, r, [posts[0] + 70, posts[0] + 82, posts[0] + 95], plate)
-    _sickle(c, r, posts[1] + 7, 26)
+    return c
+
+
+#: What hangs on or is cut into a back wall, by the key a room's `Wall_Deco` or `Windows` object names:
+#: (title, how it is painted). x, y are the wall's own pixels: the centre of a window, a hole or a shelf
+#: and its top; the first bunch of herbs; the peg of a sickle.
+WALL_DECO = {
+    'window_shuttered': 'Shuttered window',
+    'hole_straw': 'Hole stuffed with straw',
+    'shelf_pots': 'Shelf of pots',
+    'herbs': 'Herbs drying',
+    'sickle': 'Sickle on a peg',
+}
+
+
+def paint_wall_deco(c, key, x, y, seed='farmhouse'):
+    """Paint one of WALL_DECO onto the wall canvas `c`. Returns ('window', rect) for an opening the sky
+    shows through, ('hole', rect) for one only a little light comes through, else None."""
+    r = rng('wall-deco', seed, key, x, y)
+    if key == 'window_shuttered':
+        return _shuttered_window(c, r, x, y)
+    if key == 'hole_straw':
+        return _straw_hole(c, r, x, y)
+    if key == 'shelf_pots':
+        _shelf(c, r, x, y)
+    elif key == 'herbs':
+        _herbs(c, r, [x, x + 12, x + 25], y)
+    elif key == 'sickle':
+        _sickle(c, r, x, y)
+    else:
+        raise ValueError(f'No wall decoration {key!r}; known: {", ".join(WALL_DECO)}')
+    return None
+
+
+def back_wall(width, posts, partition_x, window_x, hole_x, hearth_x, shelf_x):
+    """The look test's wall (look_test.py): the face with its window, hole, shelf, herbs and sickle.
+    Returns (face, lights)."""
+    c = wall_face(width, posts, partition_x, hearth_x)
+    lights = [paint_wall_deco(c, 'window_shuttered', window_x, 15),
+              paint_wall_deco(c, 'hole_straw', hole_x, 20)]
+    paint_wall_deco(c, 'shelf_pots', shelf_x, 30)
+    paint_wall_deco(c, 'herbs', posts[0] + 70, 6)
+    paint_wall_deco(c, 'sickle', posts[1] + 7, 26)
     return c.surface, lights
 
 

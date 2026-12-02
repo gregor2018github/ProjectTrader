@@ -7,7 +7,7 @@ Along the top, over everything:
     Work          answers waiting for review, and unfinished new plants and buildings
 
 Under it one card per area, three to a row (four, with seven or eight areas) (humans, plants, buildings,
-crops; animals, goods, food, fences, spirits); clicking it (or 1 to 9; Tab is the humans) opens it,
+crops; animals, goods, food, fences, spirits, interiors); clicking it (or 1 to 9, 0 the tenth; Tab is the humans) opens it,
 and Escape there comes back here.
 
     Humans        the share of their sprites done, a bar per kind, and the figures
@@ -19,6 +19,7 @@ and Escape there comes back here.
     Food          the share of the tavern dishes with a picture, a bar per type, and the pictures
     Fences        the share of the fences' and walls' pieces drawn, a bar per style, and the longest pieces
     Spirits       the share of the spirits' standing sprites made, a bar per spirit, and the spirits
+    Interiors     the share of the interiors' pieces made, a bar per kind, and the furniture
 
 On a wide card the bars take the left and the pictures the right; the pictures fill whatever room is
 left, so a bigger window shows more.
@@ -37,6 +38,7 @@ from fences import find_styles
 from spirits import DIRECTIONS as SPIRIT_DIRECTIONS, SPIRITS
 from goods import KINDS as GOOD_KINDS, find_goods, tally
 import food
+import interiors
 from figures import TRADER_CATEGORY
 from images import pixel_fit, smooth_fit
 from library_summary import Stats, gather, mini
@@ -239,6 +241,21 @@ def gather_spirits():
     return stats
 
 
+def gather_interiors():
+    """The numbers of the interiors' card: the pieces made by kind (crops counts the rooms)."""
+    stats = Crops()
+    stats.crops = len(interiors.rooms())
+    stats.stages = interiors.tally()
+    stats.done = sum(done for _, done, _ in stats.stages)
+    stats.needed = sum(needed for _, _, needed in stats.stages)
+    stats.today = made_today(interiors.files())
+    for piece in interiors.catalog.of_kind('furniture'):
+        picture = interiors.preview(piece) if interiors.is_made(piece) else None
+        if picture is not None and picture.get_bounding_rect().w:
+            stats.pictures.append(HomeView.face(picture.subsurface(picture.get_bounding_rect())))
+    return stats
+
+
 class Area:
     """One of the cards: which screen it opens, and its rect as last drawn."""
 
@@ -252,7 +269,8 @@ class Area:
 class HomeView(View):
     def __init__(self, app):
         super().__init__(app)
-        self.areas = [Area(key, title, str(index + 1)) for index, (key, title) in enumerate(app.screens())]
+        # 1 to 9, and 0 for the tenth
+        self.areas = [Area(key, title, str((index + 1) % 10)) for index, (key, title) in enumerate(app.screens())]
         self.humans = Humans()
         self.domains = {}    # {domain key: library_summary.Stats}
         self.today = {}      # {domain key: Today}, of the plants' and buildings' files
@@ -263,6 +281,7 @@ class HomeView(View):
         self.food = Crops()
         self.fences = Crops()
         self.spirits = Crops()
+        self.interiors = Crops()
 
     def refresh(self):
         app = self.app
@@ -278,11 +297,12 @@ class HomeView(View):
         self.food = gather_food()
         self.fences = gather_fences()
         self.spirits = gather_spirits()
+        self.interiors = gather_interiors()
 
     def grown(self, key):
         """The crops', the animals' or the menu's numbers, for a card of theirs; None for the other areas."""
         return {'crops': self.crops, 'animals': self.animals, 'menu': self.menu, 'food': self.food,
-                'fences': self.fences, 'spirits': self.spirits}.get(key)
+                'fences': self.fences, 'spirits': self.spirits, 'interiors': self.interiors}.get(key)
 
     @staticmethod
     def face(thumb):
@@ -294,7 +314,7 @@ class HomeView(View):
 
     def header(self):
         return ('Sprite Manager',
-                'Every sprite of the game at a glance. Click an area, or press 1 to 9, to work on it; '
+                'Every sprite of the game at a glance. Click an area, or press 1 to 9 or 0, to work on it; '
                 'Escape there comes back here, and here closes the tool.')
 
     def footer(self):
@@ -329,13 +349,14 @@ class HomeView(View):
                                                                           ('menu', self.menu.done),
                                                                           ('food', self.food.done),
                                                                           ('fences', self.fences.done),
-                                                                          ('spirits', self.spirits.done)]
+                                                                          ('spirits', self.spirits.done),
+                                                                          ('interiors', self.interiors.done)]
         self.draw_numbers(screen, panels[0], 'All sprites', [(sum(n for _, n in counts), 'sprites', TEXT)],
                           ', '.join(f'{n} {key}' for key, n in counts))
         today = [self.humans.today, *self.today.values(), self.crops.today or Today(0, 0),
                  self.animals.today or Today(0, 0), self.menu.today or Today(0, 0),
                  self.food.today or Today(0, 0), self.fences.today or Today(0, 0),
-                 self.spirits.today or Today(0, 0)]
+                 self.spirits.today or Today(0, 0), self.interiors.today or Today(0, 0)]
         new = sum(t.new for t in today)
         redone = sum(t.redone for t in today)
         self.draw_numbers(screen, panels[1], 'Today', [(new, 'new', NEW_COLOR), (redone, 'redone', DONE_COLOR)])
@@ -399,6 +420,9 @@ class HomeView(View):
             elif card.key == 'fences':
                 subtitle = (f"{crops.crops} style{'' if crops.crops == 1 else 's'} of fence and wall, "
                             f'{crops.done} of {crops.needed} pieces')
+            elif card.key == 'interiors':
+                subtitle = (f"{crops.crops} room{'' if crops.crops == 1 else 's'}, "
+                            f'{crops.done} of {crops.needed} pieces made')
             elif card.key == 'spirits':
                 subtitle = (f"{crops.crops} spirit{'' if crops.crops == 1 else 's'}, "
                             f'{crops.done} of {crops.needed} standing sprites, floating, no walk')

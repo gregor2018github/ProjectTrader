@@ -1,0 +1,242 @@
+"""Build a room's pictures from its Tiled map (docs/interiors.md, 4.4).
+
+    python build_tools/Interior_Painter/build_room.py farmhouse            # say what would change
+    python build_tools/Interior_Painter/build_room.py farmhouse --write    # and write it
+
+You draw the room in Tiled: the `Floor` rectangle on the `Room` layer, its floor kinds painted on the
+`Floor` tile layer from the floors tileset (any variant), `Partition`s on `Room`, the furniture as tile
+objects from the furniture collection, windows on `Windows` and what hangs on the back wall as points on
+`Wall_Deco` (named after farmhouse_pieces.WALL_DECO's keys), the door's gap on `Exits`. This then:
+
+- keeps each floor tile's kind and picks its variant afresh (seeded by the room and the tile), so the
+  repeats do not show; floor tiles off the floor are cleared, and floor cells left empty get the map's
+  `Floor_kind` (beaten earth if it has none);
+- paints the back wall's face (`<room>/back_wall.png`, the floor's width by `Wall_height`): posts at its
+  ends, at every partition and evenly between (kept clear of windows and what hangs there), the soot
+  heaviest over the hearth and lightest over byre floor, then the windows and wall decorations;
+- paints the walls' tops round the room with a gap at each exit (`<room>/wall_tops.png`, as big as the
+  map), each partition to its length (`<room>/partition_<id>.png`) and each exit's sill
+  (`<room>/threshold_<id>.png`).
+
+Painting is deterministic; files are only written when they change (what they replace is kept, as by
+paint_interiors.py). Run it again after changing the room in Tiled, with Tiled closed or the map reloaded
+after.
+"""
+
+import argparse
+import json
+import math
+import os
+import sys
+import xml.etree.ElementTree as ET
+import zlib
+from pathlib import Path
+
+import pygame
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import catalog  # noqa: E402
+import farmhouse_pieces as fp  # noqa: E402
+from paint_kit import T, Canvas  # noqa: E402
+from paint_interiors import ASSETS, ROOT, Writer  # noqa: E402
+
+PANEL_MAX = 130          # a panel of wall between posts is at most this wide, px
+POST_CLEAR = 6           # px a post keeps from a window or what hangs on the wall
+
+
+class Room:
+    """A room's TMX, read with ElementTree so it can be written back as it was."""
+
+    def __init__(self, name: str):
+        self.name = name
+        self.path = ASSETS / name / f'{name}.tmx'
+        self.tree = ET.parse(self.path)
+        self.root = self.tree.getroot()
+        self.width = int(self.root.get('width'))
+        self.height = int(self.root.get('height'))
+        self.props = {p.get('name'): p.get('value') for p in self.root.findall('./properties/property')}
+        self.wall_height = int(self.props.get('Wall_height', fp.WALL_H))
+        self.catalog = json.loads((ASSETS / 'catalog.json').read_text(encoding='utf-8'))
+        self.firstgid = {}
+        for tileset in self.root.findall('tileset'):
+            self.firstgid[Path(tileset.get('source', '')).stem] = int(tileset.get('firstgid'))
+        self.floor = None
+        for obj in self.objects('Room'):
+            if obj.get('name') == 'Floor':
+                self.floor = _rect(obj)
+        if self.floor is None:
+            raise SystemExit(f'{self.path}: no Floor rectangle on the Room layer')
+
+    def objects(self, layer: str):
+        for group in self.root.findall('objectgroup'):
+            if group.get('name') == layer:
+                yield from group.findall('object')
+
+    def furniture(self):
+        """(catalog key, sprite's top-left, its size) of each tile object on the Furniture layer."""
+        first = self.firstgid.get('furniture')
+        ids = {}
+        if first is not None:
+            for tile in ET.parse(ASSETS / 'furniture.tsx').getroot().iter('tile'):
+                ids[int(tile.get('id'))] = Path(tile.find('image').get('source')).stem
+        for obj in self.objects('Furniture'):
+            gid = int(obj.get('gid', 0)) & 0x1FFFFFFF
+            key = ids.get(gid - first) if first is not None and gid else None
+            if key is None or key not in self.catalog['furniture']:
+                continue
+            w, h = self.catalog['furniture'][key]['size']
+            yield key, (round(float(obj.get('x'))), round(float(obj.get('y'))) - h), (w, h)
+
+    # --- the floor's tiles ---
+
+    def floor_layer(self):
+        for layer in self.root.findall('layer'):
+            if layer.get('name') == 'Floor':
+                return layer
+        return None
+
+    def relay_floor(self) -> list:
+        """Every floor tile's kind kept and its variant picked afresh. Returns the kinds, by (col, row)."""
+        layer = self.floor_layer()
+        if layer is None:
+            raise SystemExit(f'{self.path}: no Floor tile layer')
+        data = layer.find('data')
+        cells = [int(v) for v in data.text.replace('\n', '').split(',') if v.strip()]
+        first = self.firstgid.get('floors', 1)
+        rows = {kind: entry['row'] for kind, entry in self.catalog['floors'].items()}
+        kind_of_row = {row: kind for kind, row in rows.items()}
+        default = self.props.get('Floor_kind', 'earth')
+        variants = self.catalog['variants']
+        kinds = {}
+        for row in range(self.height):
+            for col in range(self.width):
+                index = row * self.width + col
+                cx, cy = col * T + T // 2, row * T + T // 2
+                if not self.floor.collidepoint(cx, cy):
+                    cells[index] = 0
+                    continue
+                local = (cells[index] & 0x1FFFFFFF) - first
+                kind = kind_of_row.get(local // variants if local >= 0 else -1, default)
+                variant = zlib.crc32(f'{self.name}/{col}/{row}'.encode()) % variants
+                cells[index] = first + rows[kind] * variants + variant
+                kinds[(col, row)] = kind
+        lines = [','.join(str(v) for v in cells[r * self.width:(r + 1) * self.width]) for r in range(self.height)]
+        data.text = '\n' + ',\n'.join(lines) + '\n'
+        return kinds
+
+    def text(self) -> str:
+        ET.indent(self.root, space=' ')
+        return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(self.root, encoding='unicode') + '\n'
+
+
+def _rect(obj) -> pygame.Rect:
+    return pygame.Rect(round(float(obj.get('x'))), round(float(obj.get('y'))),
+                       round(float(obj.get('width', 0))), round(float(obj.get('height', 0))))
+
+
+def _props(obj) -> dict:
+    return {p.get('name'): p.get('value') for p in obj.findall('./properties/property')}
+
+
+def place_posts(width: int, fixed, keep_clear) -> list:
+    """Post centres along a wall `width` wide: the `fixed` ones, and more evenly between them so no panel
+    is wider than PANEL_MAX, each moved off the spans in `keep_clear` (x0, x1)."""
+    fixed = sorted(set([4, width - 4] + [round(x) for x in fixed]))
+    posts = list(fixed)
+    for a, b in zip(fixed, fixed[1:]):
+        panels = math.ceil((b - a) / PANEL_MAX)
+        for i in range(1, panels):
+            x = a + (b - a) * i / panels
+            for x0, x1 in keep_clear:
+                if x0 - POST_CLEAR - 4 < x < x1 + POST_CLEAR + 4:
+                    left, right = x0 - POST_CLEAR - 4, x1 + POST_CLEAR + 4
+                    x = left if abs(x - left) <= abs(x - right) and left > a + 20 else right
+            if a + 20 < x < b - 20:
+                posts.append(round(x))
+    return sorted(posts)
+
+
+def build(name: str, write: bool) -> Writer:
+    pygame.init()
+    if pygame.display.get_surface() is None:
+        pygame.display.set_mode((1, 1))
+    room = Room(name)
+    writer = Writer(write)
+    floor, wall_h = room.floor, room.wall_height
+    wall_top = floor.top - wall_h
+    out = ASSETS / name
+
+    kinds = room.relay_floor()
+    writer.text(room.path, room.text())
+
+    # The back wall: posts, soot, then what is cut into it and hung on it
+    partitions = [obj for obj in room.objects('Room') if (obj.get('type') or obj.get('class')) == 'Partition']
+    decos = []
+    for obj in room.objects('Windows'):
+        r = _rect(obj)
+        key = _props(obj).get('Kind') or obj.get('name') or 'window_shuttered'
+        decos.append((key, r.centerx - floor.left, r.top - wall_top, (r.left - floor.left, r.right - floor.left)))
+    for obj in room.objects('Wall_Deco'):
+        x, y = round(float(obj.get('x'))) - floor.left, round(float(obj.get('y'))) - wall_top
+        span = {'shelf_pots': (x - 34, x + 34), 'herbs': (x - 4, x + 29), 'sickle': (x - 2, x + 14)}
+        decos.append((obj.get('name'), x, y, span.get(obj.get('name'), (x - 8, x + 8))))
+    hearth_x = None
+    for key, (sx, sy), (w, h) in room.furniture():
+        entry = room.catalog['furniture'][key]
+        if entry['use'] == 'hearth':
+            fx, fy, fw, fh = entry['foot']
+            hearth_x = sx + fx + fw // 2 - floor.left
+    byre = [col * T - floor.left for (col, _), kind in kinds.items() if kind == 'byre']
+    posts = place_posts(floor.w, [_rect(p).centerx - floor.left for p in partitions],
+                        [d[3] for d in decos])
+    face = fp.wall_face(floor.w, posts, min(byre) if byre else None, hearth_x, seed=name)
+    for key, x, y, _ in decos:
+        fp.paint_wall_deco(face, key, x, y, seed=name)
+    writer.picture(out / 'back_wall.png', face.surface)
+
+    # The walls' tops round the room, a gap at each exit
+    exits = sorted(_rect(obj) for obj in room.objects('Exits'))
+    tops = pygame.Surface((room.width * T, room.height * T), pygame.SRCALPHA)
+    cap = fp.CAP
+    left, right, top = floor.left - cap, floor.right + cap, wall_top - cap
+    tops.blit(fp.beam_top(right - left, 'h'), (left, top))
+    for x in (left, floor.right):
+        tops.blit(fp.beam_top(floor.bottom + cap - top, 'v'), (x, top))
+    x = left
+    post = fp.door_post_top()
+    for gap in exits:
+        if gap.left - x > 0:
+            tops.blit(fp.beam_top(gap.left - x, 'h'), (x, floor.bottom))
+        x = gap.right
+    if right - x > 0:
+        tops.blit(fp.beam_top(right - x, 'h'), (x, floor.bottom))
+    for gap in exits:
+        tops.blit(post, (gap.left - post.get_width() + 3, floor.bottom - 2))
+        tops.blit(post, (gap.right - 3, floor.bottom - 2))
+    writer.picture(out / 'wall_tops.png', tops)
+
+    for obj in partitions:
+        writer.picture(out / f"partition_{obj.get('id')}.png", fp.hurdle(_rect(obj).h))
+    for obj in room.objects('Exits'):
+        writer.picture(out / f"threshold_{obj.get('id')}.png", fp.threshold(_rect(obj).w))
+    return writer
+
+
+def main(argv=None):
+    os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')     # only when run as a script: the Sprite Manager has a window
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('room', help='the room, a folder of assets/interiors/')
+    parser.add_argument('--write', action='store_true')
+    args = parser.parse_args(argv)
+    writer = build(args.room, args.write)
+    verb = 'Wrote' if args.write else 'Would write'
+    for path in writer.changed:
+        print(f'{verb} {path.relative_to(ROOT)}')
+    if not writer.changed:
+        print('Nothing changed.')
+
+
+if __name__ == '__main__':
+    main()
