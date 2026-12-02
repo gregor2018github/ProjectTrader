@@ -521,6 +521,11 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
     if isinstance(house, Warehouse) and house.is_owned:
         options.insert(0, "Manage Inventory")
 
+    # A building the player may go into (models/interior/): first in its menu
+    from .building_entry import ENTER_OPTION, can_offer_enter, enter_building
+    if can_offer_enter(game_state, house):
+        options.insert(0, ENTER_OPTION)
+
     # The uncle's shop holds the player's first storage, the depot's starting one
     from ...models.intro import is_found_shop
     shop_storage = is_found_shop(house, getattr(game_state.game, 'intro', None))
@@ -570,6 +575,10 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
         if option_text == "Read" and house.epitaph:
             from .gravestone_window import open_gravestone
             open_gravestone(game_state, house)
+            return
+
+        if option_text == ENTER_OPTION:
+            enter_building(game_state, house)
             return
 
         if option_text == "Rest":

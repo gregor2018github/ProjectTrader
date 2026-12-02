@@ -74,19 +74,21 @@ class EventHandler:
                     answer_dialogue(game_state, answer)
             return self.running
 
+        # The tools work on the town, not inside a building (models/interior/)
+        outdoors = not getattr(getattr(game_state.game, 'game_map', None), 'inside', False)
         # The building hammer in hand takes the clicks on the farm's plans (building_hammer.py)
         hammer = getattr(game_state.game, 'building_hammer', None)
-        if (hammer is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
+        if (outdoors and hammer is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
                 and hammer.handle_event(event, game_state)):
             return self.running
         # And the felling axe the clicks on the trees of the player's land (felling_axe.py)
         axe = getattr(game_state.game, 'felling_axe', None)
-        if (axe is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
+        if (outdoors and axe is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
                 and axe.handle_event(event, game_state)):
             return self.running
         # And the bucket the clicks on wells, barrels, troughs and the ground (water_bucket.py)
         bucket = getattr(game_state.game, 'water_bucket', None)
-        if (bucket is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
+        if (outdoors and bucket is not None and not game_state.info_window and not getattr(game_state, 'dialogue', None)
                 and bucket.handle_event(event, game_state)):
             return self.running
 

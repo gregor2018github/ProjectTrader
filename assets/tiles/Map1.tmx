@@ -12316,6 +12316,7 @@
     <property name="Collision_to_right" type="int" value="15"/>
     <property name="Collision_up" type="int" value="4"/>
     <property name="Display_name" value="Farmhouse"/>
+    <property name="Interior" value="farmhouse"/>
     <property name="File_name" value="House_25.png"/>
     <property name="Scale" type="float" value="0.5"/>
     <property name="Tiles_to_right" type="int" value="15"/>

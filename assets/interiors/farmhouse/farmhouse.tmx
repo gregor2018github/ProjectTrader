@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="15" height="12" tilewidth="32" tileheight="32" infinite="0" nextlayerid="7" nextobjectid="20">
+ <properties>
+  <property name="Display_name" value="Farmhouse"/>
+  <property name="Wall_height" type="int" value="80"/>
+ </properties>
+ <objectgroup id="1" name="Room">
+  <object id="1" name="Floor" x="32" y="96" width="416" height="224"/>
+  <object id="2" name="Hurdle" type="Partition" x="316" y="96" width="10" height="136">
+   <properties>
+    <property name="Height" type="int" value="22"/>
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="2" name="Furniture">
+  <object id="3" name="Bed" x="34" y="100" width="48" height="90">
+   <properties>
+    <property name="Height" type="int" value="6"/>
+    <property name="Use" value="bed"/>
+   </properties>
+  </object>
+  <object id="4" name="Chest" x="36" y="214" width="44" height="22">
+   <properties>
+    <property name="Height" type="int" value="14"/>
+    <property name="Use" value="chest"/>
+   </properties>
+  </object>
+  <object id="5" name="Hearth" x="146" y="196" width="72" height="34">
+   <properties>
+    <property name="Flat" type="bool" value="true"/>
+    <property name="Height" type="int" value="4"/>
+    <property name="Use" value="hearth"/>
+   </properties>
+  </object>
+  <object id="6" name="Firewood" x="96" y="198" width="40" height="14">
+   <properties>
+    <property name="Height" type="int" value="20"/>
+   </properties>
+  </object>
+  <object id="7" name="Sheepskin" x="162" y="240" width="34" height="20">
+   <properties>
+    <property name="Flat" type="bool" value="true"/>
+    <property name="Solid" type="bool" value="false"/>
+   </properties>
+  </object>
+  <object id="8" name="Table" x="213" y="114" width="86" height="38">
+   <properties>
+    <property name="Height" type="int" value="14"/>
+    <property name="Use" value="table"/>
+   </properties>
+  </object>
+  <object id="9" name="Bench" x="218" y="160" width="76" height="12">
+   <properties>
+    <property name="Height" type="int" value="8"/>
+   </properties>
+  </object>
+  <object id="10" name="Stool" x="197" y="136" width="16" height="10">
+   <properties>
+    <property name="Height" type="int" value="10"/>
+   </properties>
+  </object>
+  <object id="11" name="Water Barrel" x="40" y="296" width="28" height="14">
+   <properties>
+    <property name="Height" type="int" value="22"/>
+   </properties>
+  </object>
+  <object id="12" name="Manger" x="329" y="96" width="116" height="20">
+   <properties>
+    <property name="Height" type="int" value="14"/>
+   </properties>
+  </object>
+  <object id="13" name="Sacks" x="400" y="160" width="44" height="14">
+   <properties>
+    <property name="Height" type="int" value="16"/>
+   </properties>
+  </object>
+  <object id="14" name="Hay" x="372" y="290" width="70" height="26">
+   <properties>
+    <property name="Height" type="int" value="16"/>
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="3" name="Windows">
+  <object id="15" name="Shuttered Window" x="177" y="31" width="22" height="26"/>
+  <object id="16" name="Straw Hole" x="362" y="36" width="20" height="18"/>
+ </objectgroup>
+ <objectgroup id="4" name="Exits">
+  <object id="17" name="Door" x="110" y="320" width="40" height="32">
+   <properties>
+    <property name="Outside_door" type="int" value="761"/>
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="5" name="Entry">
+  <object id="18" name="Entry" x="130" y="304">
+   <properties>
+    <property name="Facing" value="back"/>
+   </properties>
+   <point/>
+  </object>
+ </objectgroup>
+</map>

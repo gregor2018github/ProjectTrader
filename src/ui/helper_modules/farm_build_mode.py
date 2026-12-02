@@ -90,6 +90,10 @@ def open_build_mode(game_state: 'GameState', choose_land: bool = False, site: Op
     one, the site the player owns land in nearest to them, or else the nearest
     (``site_near_player``).
     """
+    game = getattr(game_state, "game", None)
+    if getattr(getattr(game, "game_map", None), "inside", False):
+        game_state.show_hint("Step outside to build.")       # the build mode is over the town
+        return
     if choose_land:
         if game_state.left_side_mode != "map":
             game_state.left_side_prev_mode, game_state.left_side_mode = game_state.left_side_mode, "map"

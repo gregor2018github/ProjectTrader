@@ -11,6 +11,8 @@ from .ui.general_layout.layout import draw_layout, draw_right_bar
 from .models.institutions.market import Market
 from .ui.layout_modules.chart_view import draw_chart
 from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
+from .ui.layout_modules.interior_view import draw_interior_view
+from .ui.helper_modules.building_entry import Doorways
 from .ui.helper_modules.building_hammer import BuildingHammer
 from .ui.helper_modules.felling_axe import FellingAxe
 from .ui.helper_modules.water_bucket import WaterBucket
@@ -217,6 +219,8 @@ class Game:
         # (models/lost_sheep.py), and the quest's figures and places on the map (lost_sheep_map.py)
         self.lost_sheep: LostSheep = LostSheep()
         self.lost_sheep_map: LostSheepOnMap = LostSheepOnMap(self.lost_sheep, self.game_map.tmx_map)
+        # Going into buildings by their doors and out again (ui/helper_modules/building_entry.py)
+        self.doorways: Doorways = Doorways(self.game_map.tmx_map.houses)
         # The pen's chickens: a new game's flock drawn from its seed (models/chickens.py), a save's loaded
         self.flock: Flock = Flock.new(self.sim.seed, self.state.date)
         self.game_map.tmx_map.dress_chickens(self.flock.hens, self.state.date)
@@ -356,6 +360,8 @@ class Game:
         self.game_map.map_player.x = self.player.position[0]
         self.game_map.map_player.y = self.player.position[1]
         self.game_map.restore_map_fog(save_data.get("fog"))
+        # A save made inside a building puts the player back in it (models/interior/); without it, outside
+        self.game_map.restore_interior(save_data.get("interior"))
         self.weather.load(save_data.get("weather"))
         # The crops follow the calendar, so they need nothing from the save (older saves' "fields" is ignored),
         # but for how far the harvest has got (a save without it has nothing cut)
@@ -391,7 +397,7 @@ class Game:
         self.water_bucket.reset()
         self.game_map.puddles.clear_poured()
         self.farm_map.reset(self.farm, self.state.date)
-        self.lost_sheep_map.sync(self.game_map.map_player.feet)
+        self.lost_sheep_map.sync(self.game_map.town_feet)
         self.tiredness.restart(self.state.date)
         self.address_note.reset()
         self.restore_owned_buildings()
@@ -782,13 +788,13 @@ class Game:
         state = self.state
         camera = self.game_map.camera
         view = None
-        if state.left_side_mode == "map" or state.right_side_mode == "map":
+        if (state.left_side_mode == "map" or state.right_side_mode == "map") and not self.game_map.inside:
             # The world shown, and a couple of tiles round it: Flip does not vanish in sight
             margin = 2 * self.game_map.tmx_map.tile_size
             view = pygame.Rect(round(camera.x) - margin, round(camera.y) - margin,
                                round(camera.screen_width / camera.zoom) + 2 * margin,
                                round(camera.screen_height / camera.zoom) + 2 * margin)
-        event = self.lost_sheep_map.update(state.date, self.game_map.map_player.feet, view)
+        event = self.lost_sheep_map.update(state.date, self.game_map.town_feet, view)
         if event == HOME_NOW:
             night = self.lost_sheep.at_night
             state.log_event("QUEST", "Brought Flip back to the fold" + (" by night" if night else ""))
@@ -803,7 +809,7 @@ class Game:
         if (state.dialogue or state.info_window or state.minigame or state.contract_acquisition
                 or self._pending_notices or getattr(state, "menu_fade_window", None)):
             return
-        scene = self.intro.scene_due(self.game_map.map_player.feet)
+        scene = self.intro.scene_due(self.game_map.town_feet)
         if scene is None:
             return
         self.game_map.map_player.set_movement(0.0, 0.0)
@@ -855,7 +861,7 @@ class Game:
                     # Bad weather and being worn out slow the walk, a sweet quickens it
                     # (models/weather.py, drowsiness.py, meal_effects.py)
                     self.game_map.map_player.speed_factor = (
-                        (1.0 - self.weather.walking_slowdown())
+                        (1.0 - (0.0 if self.game_map.inside else self.weather.walking_slowdown()))
                         * (1.0 - player_penalty(self.player))
                         * (1.0 + meal_effects.bonus(self.player, meal_effects.LIGHT_STEP, self.state.date))
                         * (1.0 - (LEASH_SLOWDOWN if self.lost_sheep.leading else 0.0)))
@@ -1047,44 +1053,51 @@ class Game:
                         # rest walk on (see figurine_click_menu)
                         release_ended_conversations(self.state, self.game_map)
                         self.game_map.update(delta_time, self.state.date)
-                        # The harbour cranes hoist their loads (models/crane_hoist.py)
-                        self.game_map.tmx_map.update_hoists(delta_time, self.game_map.world_view(), self.state.date,
-                                                            self.weather.wind, self.weather.storm, self.weather.rain)
-                        # The churchyard ghost, out on foggy nights (models/ghost.py)
-                        self.game_map.tmx_map.update_ghost(delta_time, self.state.date, self.weather.fog,
-                                                           self.game_map.map_player.feet)
-                        # His whoosh as he comes and goes, from where he is
-                        self._play_ghost_sounds()
-                        # Flip on the leash follows the player's trail (models/leash.py)
-                        map_player = self.game_map.map_player
-                        self.lost_sheep_map.step_leash(delta_time, map_player.feet,
-                                                       map_player.speed * map_player.speed_factor)
-                        self.game_map.rain.update(delta_time, self.weather.rain, self.weather.wind,
-                                                  self.game_map.camera, self.game_map.tmx_map,
-                                                  self.game_map.puddles, iter_figurines(self.game_map))
-                        self.game_map.snow.update(delta_time, self.weather.snow, self.weather.wind,
-                                                  self.game_map.camera, self.game_map.tmx_map)
-                        self.game_map.fog.update(delta_time, self.weather.fog, self.weather.wind, self.game_map.camera)
-                        self.game_map.puddles.update_walkers(delta_time, iter_figurines(self.game_map))
-                        tile_size = self.game_map.tmx_map.tile_size
-                        self.depot.stats.tiles_walked += self.game_map.map_player.frame_distance_px / tile_size
-                        if self.sheep_sounds:
-                            px = self.game_map.map_player.x + self.game_map.map_player.width / 2
-                            py = self.game_map.map_player.y + self.game_map.map_player.height / 2
-                            for sheep in self.game_map.tmx_map.sheep:
-                                if sheep.wants_sound:
-                                    sx = sheep.x + sheep.sprite_width / 2
-                                    sy = sheep.y + sheep.sprite_height / 2
-                                    dist = ((px - sx) ** 2 + (py - sy) ** 2) ** 0.5
-                                    if dist < SHEEP_SOUND_MAX_DISTANCE:
-                                        volume = SHEEP_VOLUME * (1.0 - dist / SHEEP_SOUND_MAX_DISTANCE)
-                                        sound = random.choice(self.sheep_sounds)
-                                        channel = pygame.mixer.find_channel()
-                                        if channel:
-                                            channel.set_volume(volume)
-                                            channel.play(sound)
-                        self._play_chicken_sounds()
-                        self._play_door_sounds()
+                        if self.game_map.inside:
+                            # Inside a building only the player walks; the town waits as when the map is hidden
+                            self.depot.stats.tiles_walked += (self.game_map.map_player.frame_distance_px
+                                                              / self.game_map.interior.tile_size)
+                        else:
+                            # The harbour cranes hoist their loads (models/crane_hoist.py)
+                            self.game_map.tmx_map.update_hoists(delta_time, self.game_map.world_view(), self.state.date,
+                                                                self.weather.wind, self.weather.storm, self.weather.rain)
+                            # The churchyard ghost, out on foggy nights (models/ghost.py)
+                            self.game_map.tmx_map.update_ghost(delta_time, self.state.date, self.weather.fog,
+                                                               self.game_map.map_player.feet)
+                            # His whoosh as he comes and goes, from where he is
+                            self._play_ghost_sounds()
+                            # Flip on the leash follows the player's trail (models/leash.py)
+                            map_player = self.game_map.map_player
+                            self.lost_sheep_map.step_leash(delta_time, map_player.feet,
+                                                           map_player.speed * map_player.speed_factor)
+                            self.game_map.rain.update(delta_time, self.weather.rain, self.weather.wind,
+                                                      self.game_map.camera, self.game_map.tmx_map,
+                                                      self.game_map.puddles, iter_figurines(self.game_map))
+                            self.game_map.snow.update(delta_time, self.weather.snow, self.weather.wind,
+                                                      self.game_map.camera, self.game_map.tmx_map)
+                            self.game_map.fog.update(delta_time, self.weather.fog, self.weather.wind, self.game_map.camera)
+                            self.game_map.puddles.update_walkers(delta_time, iter_figurines(self.game_map))
+                            tile_size = self.game_map.tmx_map.tile_size
+                            self.depot.stats.tiles_walked += self.game_map.map_player.frame_distance_px / tile_size
+                            if self.sheep_sounds:
+                                px = self.game_map.map_player.x + self.game_map.map_player.width / 2
+                                py = self.game_map.map_player.y + self.game_map.map_player.height / 2
+                                for sheep in self.game_map.tmx_map.sheep:
+                                    if sheep.wants_sound:
+                                        sx = sheep.x + sheep.sprite_width / 2
+                                        sy = sheep.y + sheep.sprite_height / 2
+                                        dist = ((px - sx) ** 2 + (py - sy) ** 2) ** 0.5
+                                        if dist < SHEEP_SOUND_MAX_DISTANCE:
+                                            volume = SHEEP_VOLUME * (1.0 - dist / SHEEP_SOUND_MAX_DISTANCE)
+                                            sound = random.choice(self.sheep_sounds)
+                                            channel = pygame.mixer.find_channel()
+                                            if channel:
+                                                channel.set_volume(volume)
+                                                channel.play(sound)
+                            self._play_chicken_sounds()
+                            self._play_door_sounds()
+                        # Into a building through its door, or out of the one the player is in (building_entry.py)
+                        self.doorways.update(self.state)
                     else:
                         self.game_map.map_player.stop_footstep_sound()
                     
@@ -1093,18 +1106,20 @@ class Game:
                 else:
                     self.game_map.map_player.stop_footstep_sound()
                 # A minigame pauses the game, but the world around it goes on sounding:
-                # the ambient loops keep playing while one is open
+                # the ambient loops keep playing while one is open. Inside a building the town's sounds
+                # wait (docs/interiors.md: muffled, later)
+                town_shown = is_map_visible and not self.game_map.inside
                 self.ambience.update(self.game_map.tmx_map, self.game_map.map_player, self.state.date,
-                                     is_map_visible and (self.state.time_level > 1 or self.state.minigame is not None),
+                                     town_shown and (self.state.time_level > 1 or self.state.minigame is not None),
                                      self.weather.rain)
-                self.lightning.update(delta_time, self.weather.storm, is_map_visible and self.state.time_level > 1)
+                self.lightning.update(delta_time, self.weather.storm, town_shown and self.state.time_level > 1)
                 if is_map_visible and self.state.time_level > 1:
                     self.drowsiness.update(delta_time, self.player.tiredness)
-                self.coughs.update(self.state.date, is_map_visible and self.state.time_level > 1,
+                self.coughs.update(self.state.date, town_shown and self.state.time_level > 1,
                                    self.game_map.tmx_map.npcs, self.game_map.map_player)
-                self.owls.update(self.state.date, is_map_visible and self.state.time_level > 1,
+                self.owls.update(self.state.date, town_shown and self.state.time_level > 1,
                                  self.game_map.map_player, self.weather.rain)
-                self.dogs.update(delta_time, self.state.date, is_map_visible and self.state.time_level > 1,
+                self.dogs.update(delta_time, self.state.date, town_shown and self.state.time_level > 1,
                                  self.game_map.map_player)
 
                 # Update church bell volume if it's playing
@@ -1166,7 +1181,10 @@ class Game:
                 self.state.map_view_rect = None             # set again by the map, if it is drawn
                 def render_module(mode, rect):
                     if mode == 'map':
-                        draw_map_view(self.screen, self.game_map, rect, self.state)
+                        if self.game_map.inside:
+                            draw_interior_view(self.screen, self.game_map, rect, self.state)
+                        else:
+                            draw_map_view(self.screen, self.game_map, rect, self.state)
                     elif mode == 'market':
                         self.state.image_boxes = draw_chart(self.screen, self.font, self.chart_border,
                                                           self.goods, self.images['goods_30'], self.state.date,
@@ -1367,15 +1385,18 @@ class Game:
             except Exception:
                 pass
         # Sync map player position into the player model before serialising
+        # Where the player is in the town; inside a building, the step of its door (and "interior" says where inside)
         mp = self.game_map.map_player
-        self.player.position = (int(mp.x), int(mp.y))
+        feet_x, feet_y = self.game_map.town_feet
+        self.player.position = (int(feet_x - mp.width / 2), int(feet_y - mp.height))
         save_game(slot, self.state, self.player, self.depot, self.goods,
                   save_name=save_name, sim=self.sim,
                   fog=self.game_map.map_fog, weather=self.weather,
                   merchant_rank=self.merchant_rank, intro=self.intro, council=self.council,
                   harvest=self.game_map.tmx_map.harvest, lost_sheep=self.lost_sheep, chickens=self.flock,
                   troughs=self.troughs, eggs=self.nest, farm=self.farm,
-                  felled_trees=self.felled_trees, ground_items=self.ground_items, background=background)
+                  felled_trees=self.felled_trees, ground_items=self.ground_items,
+                  interior=self.game_map.interior_to_save(), background=background)
 
     def reset_autosave_timer(self) -> None:
         """Start a full autosave interval from now (e.g. after loading a save)."""

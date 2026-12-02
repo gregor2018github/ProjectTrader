@@ -31,6 +31,7 @@ from .institutions.bank import Bank
 from .institutions.well import Well
 from .institutions.warehouse import Warehouse
 from .institutions.home import Home
+from .interior.interior_map import InteriorMap
 from .tree import Tree
 from .bridge import Bridge, DEFAULT_RAIL_TILES, off_deck_parts
 from .fishing_spot import FishingSpot
@@ -915,6 +916,8 @@ class TMXMap:
                         house.display_name = 'Gravestone'
                     house.fishing_spot = str(obj.properties.get('Fishing_spot', '')).strip()
                     house.afloat = bool(obj.properties.get('Afloat', False))
+                    # The building's inside, if it has one: assets/interiors/<name>/ (models/interior/)
+                    house.interior = str(obj.properties.get('Interior', '')).strip()
                     coop = Coop.from_house(house, obj.properties)
                     if coop is not None and self.chicken_coop is None:
                         self.chicken_coop = coop
@@ -1599,6 +1602,10 @@ class TMXMap:
 
 
 
+#: The zooms of an interior's view; it opens at the last (docs/interiors.md, the look test)
+INTERIOR_ZOOMS: Tuple[float, ...] = (1.5, 1.75, 2.0)
+
+
 class GameMap:
     """High-level map manager that coordinates all map-related objects."""
     
@@ -1629,6 +1636,16 @@ class GameMap:
         #: A world point the camera looks at instead of the player, while set
         #: (the build mode's own camera, ui/helper_modules/farm_build_mode.py)
         self.camera_focus: Optional[Tuple[float, float]] = None
+
+        #: The building the player is in (models/interior/), None while out in the town. While inside,
+        #: the player's x and y are the interior's own pixels; `town_feet` says where they are in the town.
+        self.interior: Optional[InteriorMap] = None
+        #: Where the player comes back out: their feet on the door's step and the way they then face
+        self.outside_spot: Optional[Tuple[float, float, str]] = None
+        #: The interior's own camera and zoom (ui/layout_modules/interior_view.py places it)
+        self.interior_camera: Camera = Camera(view_width, view_height)
+        self.interior_zoom_index: int = len(INTERIOR_ZOOMS) - 1
+        self.interior_camera.set_zoom(INTERIOR_ZOOMS[self.interior_zoom_index])
         
         # Load TMX map
         tmx_path = os.path.join('assets', 'tiles', 'Map1.tmx')
@@ -1673,6 +1690,78 @@ class GameMap:
         # An NPC shuts a gate behind him only when nobody stands in it
         self.tmx_map.gate_keeper.bodies = self.gateway_bodies
 
+    # ------------------------------------------------------------------ inside a building
+
+    @property
+    def inside(self) -> bool:
+        return self.interior is not None
+
+    @property
+    def active_map(self) -> Any:
+        """The map the player walks on now: the interior they are in, or the town."""
+        return self.interior if self.interior is not None else self.tmx_map
+
+    @property
+    def town_feet(self) -> Tuple[float, float]:
+        """Where the player is in the town: their feet, or while inside the door's step they left from."""
+        if self.outside_spot is not None:
+            return self.outside_spot[0], self.outside_spot[1]
+        return self.map_player.feet
+
+    def enter_interior(self, interior: 'InteriorMap', outside_feet: Tuple[float, float],
+                       facing_out: str) -> None:
+        """Put the player inside `interior`, at its entry; they will come back out at `outside_feet`."""
+        self.outside_spot = (float(outside_feet[0]), float(outside_feet[1]), facing_out)
+        self.interior = interior
+        self._place_player(interior.entry, interior.entry_facing)
+
+    def leave_interior(self) -> None:
+        """Put the player back out on the step of the door they went in by."""
+        if self.outside_spot is None:
+            self.interior = None
+            return
+        x, y, facing = self.outside_spot
+        self.interior = None
+        self.outside_spot = None
+        self._place_player((x, y), facing)
+        self.follow_camera()
+        self.reveal_around_player()
+
+    def _place_player(self, feet: Tuple[float, float], facing: str) -> None:
+        player = self.map_player
+        player.set_movement(0.0, 0.0)
+        player.stop_footstep_sound()
+        player.place_feet(*feet)
+        if facing in player.animator.frames:
+            player.animator.current_direction = facing
+        player.sprite = player.animator.get_current_frame()
+        player.source_sprite = player.animator.get_current_source_frame()
+        player.on_zoom_change()
+
+    def interior_to_save(self) -> Optional[Dict[str, Any]]:
+        """The save's "interior" block: where inside the player is, and where they come out. None outside."""
+        if self.interior is None or self.outside_spot is None:
+            return None
+        return {"name": self.interior.name, "feet": list(self.map_player.feet),
+                "outside": list(self.outside_spot)}
+
+    def restore_interior(self, saved: Optional[Dict[str, Any]]) -> None:
+        """Put the player back inside as a save had them; a save without it (or a lost interior) is outside."""
+        self.interior = None
+        self.outside_spot = None
+        if not saved:
+            return
+        from .interior.interior_map import exists, interior_named
+        name = saved.get("name", "")
+        if not exists(name):
+            return
+        interior = interior_named(name)
+        x, y, facing = saved["outside"]
+        self.enter_interior(interior, (x, y), facing)
+        feet = saved.get("feet")
+        if feet and interior.is_standable(*feet):
+            self.map_player.place_feet(*feet)
+
     def gateway_bodies(self) -> List[pygame.Rect]:
         """The feet boxes of the player and of everyone out on the map: who may stand in a gateway."""
         tile = self.tmx_map.tile_size
@@ -1706,6 +1795,13 @@ class GameMap:
             direction: Positive for zoom in, negative for zoom out.
             reveal_hidden: Allow zooming out to the hidden farthest-out levels (Ctrl held).
         """
+        if self.interior is not None:
+            # Inside, only the closer zooms (INTERIOR_ZOOMS)
+            step = 1 if direction > 0 else -1 if direction < 0 else 0
+            self.interior_zoom_index = max(0, min(len(INTERIOR_ZOOMS) - 1, self.interior_zoom_index + step))
+            self.interior_camera.set_zoom(INTERIOR_ZOOMS[self.interior_zoom_index])
+            self.map_player.on_zoom_change()
+            return
         if direction > 0:
             self.zoom_index = min(len(self.zoom_levels) - 1, self.zoom_index + 1)
         elif direction < 0:
@@ -1749,6 +1845,10 @@ class GameMap:
             dt: Delta time in seconds.
             current_time: Current in-game datetime for smoke scheduling.
         """
+        if self.interior is not None:
+            # Inside only the player moves; the town stands still as when the map is hidden
+            self.map_player.update(dt, self.interior)
+            return
         self.map_player.update(dt, self.tmx_map)
         self.reveal_around_player()
         collision_height = self.map_player.tile_size / 2 - 2
@@ -1821,6 +1921,8 @@ class GameMap:
 
     def market_area_at_player(self) -> Optional[str]:
         """Name of the market area (an area named "Market_Area...") the player is in, if any."""
+        if self.interior is not None:
+            return None
         feet = self._player_feet_rect()
         for name, rect in self.tmx_map.areas.items():
             if name.startswith(MARKET_AREA_PREFIX) and rect.colliderect(feet):

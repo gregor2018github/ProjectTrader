@@ -302,7 +302,7 @@ class TownPlan:
         # The player's own land is on the plan whether walked over or not: they hold its deed
         self._farm.draw(screen, farm, land.topleft, self.scale, ZOOM_LEVELS[self.level], tile)
         self._draw_minigame_marks(screen)
-        if game_state.is_map_visible:
+        if game_state.is_map_visible and not self.game_map.inside:
             self._draw_camera_view(screen)
 
         # The stump stands beside the woodcutter's hut: its name must not be written over the mark
@@ -310,8 +310,8 @@ class TownPlan:
         if stump_mark is not None:
             taken.append(stump_mark)
         self._draw_labels(screen, inner, taken)
-        player = self.game_map.map_player
-        ornaments.player_mark(screen, self.world_to_screen(player.x + player.width / 2, player.y + player.height),
+        # Where the player is in the town; inside a building, at its door (models/interior/)
+        ornaments.player_mark(screen, self.world_to_screen(*self.game_map.town_feet),
                               pygame.time.get_ticks() / 1000.0)
         screen.set_clip(old_clip)
 
@@ -485,8 +485,7 @@ class TownPlan:
             return
 
         spots = self._legend_spots(inner, compass_box, top_left_box)
-        player = self.game_map.map_player
-        mark = self.world_to_screen(player.x + player.width / 2, player.y + player.height)
+        mark = self.world_to_screen(*self.game_map.town_feet)
 
         def clear(spot: pygame.Rect, margin: int) -> bool:
             return not spot.inflate(2 * margin, 2 * margin).collidepoint(mark)

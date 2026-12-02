@@ -59,6 +59,8 @@ class House:
         #: A gravestone's inscription, the key of one of models/epitaphs.py's EPITAPHS (its `Epitaph`
         #: property in Tiled), else ""
         self.epitaph: str = ""
+        #: The name of its inside (assets/interiors/<name>/), set from Tiled's "Interior"; "" for none
+        self.interior: str = ""
         #: A boat's fishing spot, the name of a point on the "Fishing" layer (its `Fishing_spot` property in
         #: Tiled), else "": that spot is then fished from the boat (models/fishing_spot.py)
         self.fishing_spot: str = ""

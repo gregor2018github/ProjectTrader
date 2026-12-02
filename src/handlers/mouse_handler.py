@@ -119,7 +119,8 @@ def handle_mouse_click(pos: Tuple[int, int],
             return
 
     # Handle map object clicks (houses) if map is visible and not paused
-    if game_state.is_map_visible and game_state.time_level > 1:
+    # (inside a building the town's houses and figures are not there to click: models/interior/)
+    if game_state.is_map_visible and game_state.time_level > 1 and not game_state.game.game_map.inside:
         # Check if we clicked on a house that is hoverable (in range)
         # We need the map view rect for this. The map view takes up the remaining space
         # after sidebar (SIDEBAR_WIDTH) is removed from left.

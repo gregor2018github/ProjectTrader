@@ -1,6 +1,6 @@
 # Interiors: going into buildings
 
-Status: **Phase 0 (look test) done, look agreed** (2026-12-02); Phase 1 next. Nothing in the game yet. The first interior is the Farmhouse (`House_22`, Tiled object 760,
+Status: **Phase 1 (the engine) built** (2026-12-02), with placeholder shapes for the art; Phase 2 next. The first interior is the Farmhouse (`House_22`, Tiled object 760,
 its door the `Doors` point 761), the home the player can buy.
 
 ## 1. The look we are aiming for
@@ -348,3 +348,42 @@ pictures.
 - the herbs, the sickle, the sacks and the hay heap's shape
 - the pots on the shelf
 - one frame of fire (it flickers in the game)
+
+## 8. Phase 1: what was built
+
+- **The room's file** is `assets/interiors/farmhouse/farmhouse.tmx`. It has object layers only so far
+  (`Room`, `Furniture`, `Windows`, `Exits`, `Entry`; §3.1): the floor's and the walls' tiles come with
+  Phase 2. The Farmhouse on `Map1.tmx` names it with `Interior` = `farmhouse`.
+- **`InteriorMap`** (`src/models/interior/interior_map.py`, no drawing) answers what `MapPlayer` asks
+  of a map: feet stay on the floor or in the door's gap, and solid furniture blocks.
+  `exit_at` says when the feet have gone `EXIT_DEPTH` past the front wall.
+- **The doorway rules** are in `src/models/interior/doorways.py`:
+  - `walks_into`: feet within `REACH_PX` of the door's entry, walking towards the house.
+  - `why_not_enter`: a home opens only to its owner, and Flip on the leash stays out.
+- **`GameMap`:**
+  - It holds `interior` and the town spot to come back out to (`outside_spot`).
+  - `active_map` is the map the player walks on now, and `town_feet` is where the player is in the
+    town. The intro, the lost sheep and the Town Plan's mark read `town_feet`.
+  - The interior has its own camera and zooms (`INTERIOR_ZOOMS`, 1.5 to 2).
+  - While inside, `GameMap.update` moves only the player: the town waits, as when the map is hidden.
+- **Going in and out** (`src/ui/helper_modules/building_entry.py`):
+  - `Doorways.update` runs each frame the map runs. It takes the player in when they walk into such a
+    door, and out when they walk through the gap in the front wall.
+  - The house menu's "Enter" goes in at once.
+  - A locked door says so once while pushed.
+  - The screen fades in from black and a door sounds.
+  - Tools are put away at the door. The build mode cannot be opened inside, and the tools and the
+    town's click menus take no clicks there.
+- **The view** (`src/ui/layout_modules/interior_view.py`):
+  - The room is centred in the view, or followed when it is bigger than the view.
+  - Floor, back wall, windows and beam tops, and the pieces as boxes of their height, sorted with the
+    player.
+  - The light is the daylight dimmed (`indoor_light`), with a warm glow round the hearth.
+  - The drowsy view and the effect circles are drawn as on the map.
+- **Sound inside:** the town's ambience, owls, dogs, coughs and lightning wait (not yet muffled:
+  Phase 3). The weather does not slow the walk indoors.
+- **The save:** the `"interior"` block (name, feet inside, the doorstep outside). `position` is then the
+  doorstep, so a save is never stranded inside a house that is gone.
+- **Tests:** `tests/models/test_interior_map.py`, `tests/models/test_doorways.py` and
+  `tests/ui/test_building_entry.py`.
+
