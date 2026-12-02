@@ -380,7 +380,7 @@ class NPC(Human):
         self._update_fade(dt)
 
     def inspect_lines(self, observer=None) -> List[str]:
-        """Debug lines for the "Inspect" window, plus the patrol path."""
+        """Debug lines for the "Debug" window, plus the patrol path."""
         lines = super().inspect_lines(observer) + [
             "**Behaviour**",
             f"Social class: {self.SOCIAL_CLASS}",

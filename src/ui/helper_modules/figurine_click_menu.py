@@ -202,9 +202,9 @@ def show_figurine_menu(
     if isinstance(figurine, Chicken):
         options.append(OBSERVE_OPTION)
         options += farm_menus.chicken_options(game_state, figurine)
-    # Inspect is a debugging aid, only offered with the debug overlay on
+    # Debug is a debugging aid, only offered with the debug overlay on
     if settings_store.get("show_map_debug"):
-        options.append("Inspect")
+        options.append("Debug")
 
     if not options:
         return False
@@ -236,7 +236,7 @@ def show_figurine_menu(
             from .player_inventory import open_player_inventory
             open_player_inventory(game_state)
             return
-        if option_text == "Inspect":
+        if option_text == "Debug":
             from .info_window import InfoWindow
             lines = figurine.inspect_lines(observer=game_state.game.game_map.map_player)
             game_state.info_window = InfoWindow(game_state.screen, "\n".join(lines),

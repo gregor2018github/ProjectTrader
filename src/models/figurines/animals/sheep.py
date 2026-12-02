@@ -269,7 +269,7 @@ class Sheep(Animal):
             self.stop_timer = random.uniform(STOP_MIN_DURATION / 2, STOP_MIN_DURATION)
 
     def inspect_lines(self, observer=None) -> List[str]:
-        """Debug lines for the "Inspect" window, plus the grazing behaviour."""
+        """Debug lines for the "Debug" window, plus the grazing behaviour."""
         if self.leashed:
             state = "on the leash"
         elif self.walk_target is not None:

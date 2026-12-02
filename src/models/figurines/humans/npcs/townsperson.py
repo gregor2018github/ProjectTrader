@@ -455,7 +455,7 @@ class Townsperson(NPC):
     # ------------------------------------------------------------------
 
     def inspect_lines(self, observer=None) -> List[str]:
-        """Debug lines for the "Inspect" window, plus the outing."""
+        """Debug lines for the "Debug" window, plus the outing."""
         lines = super().inspect_lines(observer)
         lines.append(f"Doing: {self.state}")
         if self.job is not None:

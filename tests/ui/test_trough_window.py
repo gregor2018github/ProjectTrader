@@ -23,7 +23,7 @@ def _pygame(monkeypatch):
     pygame.init()
     pygame.display.set_mode((1, 1))
     monkeypatch.setattr(ct, "FEED_WHEAT_FULL", 2)
-    monkeypatch.setattr(house_click_menu.settings_store, "get", lambda *a, **k: False)   # no Inspect
+    monkeypatch.setattr(house_click_menu.settings_store, "get", lambda *a, **k: False)   # no Debug
 
 
 class FakeDepot:

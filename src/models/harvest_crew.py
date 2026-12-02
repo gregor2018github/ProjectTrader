@@ -53,7 +53,7 @@ DOORWAY_FADE_SECONDS = 0.9
 #: its workers stop counting as on the map, and their fields are cut by the clock instead
 UNSEEN_MINUTES = 5.0
 
-# Where he is in his day; the person's state shows the same words in "Inspect"
+# Where he is in his day; the person's state shows the same words in "Debug"
 WAITING = "Waiting to go to the harvest"
 PLANNING = "Setting out"
 STEPPING_OUT = "Stepping out to the harvest"

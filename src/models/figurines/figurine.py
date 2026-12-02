@@ -118,7 +118,7 @@ class Figurine(ABC):
     # ------------------------------------------------------------------
 
     def inspect_lines(self, observer: Optional['Figurine'] = None) -> List[str]:
-        """Debug lines for the "Inspect" window. ``**...**`` lines are section headers.
+        """Debug lines for the "Debug" window. ``**...**`` lines are section headers.
 
         Subclasses append their own behaviour section.
 

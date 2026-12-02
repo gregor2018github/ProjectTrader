@@ -424,9 +424,9 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
         show_farm_menu(game_state, house, click_pos)
         return
 
-    # Create an info window styled as a menu. Inspect is a debugging aid,
+    # Create an info window styled as a menu. Debug is a debugging aid,
     # only offered with the debug overlay on
-    options = ["Inspect"] if settings_store.get("show_map_debug") else []
+    options = ["Debug"] if settings_store.get("show_map_debug") else []
 
     # Only show Knock option if building name starts with "House"
     if house.name and house.name.startswith("House"):
@@ -617,7 +617,7 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
             open_loan_management_dialog(game_state)
             return
 
-        if option_text == "Inspect":
+        if option_text == "Debug":
             msg = f"Object Name: {house.name}\nClass: {house.house_class}\nCoordinates: X={round(house.x, 1)}, Y={round(house.y, 1)}\nSprite: {house.file_name}"
             if getattr(house, "has_max_inhabitants_property", False):
                 msg += f"\nInhabitants: {house.inhabitants}/{house.max_inhabitants}"

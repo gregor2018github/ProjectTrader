@@ -498,7 +498,7 @@ class Homebody(NPC):
     # ------------------------------------------------------------------
 
     def inspect_lines(self, observer=None) -> List[str]:
-        """Debug lines for the "Inspect" window, plus his day."""
+        """Debug lines for the "Debug" window, plus his day."""
         lines = super().inspect_lines(observer)
         lines.append(f"Day: {self.state}")
         lines.append(f"Home: {self.home_name} (door {self.door.id if self.door else 'none'})")

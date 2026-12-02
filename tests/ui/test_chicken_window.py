@@ -23,7 +23,7 @@ NOW = datetime.datetime(1500, 3, 1, 10, 0)
 @pytest.fixture
 def state(monkeypatch):
     pygame.init()
-    monkeypatch.setattr(figurine_click_menu.settings_store, "get", lambda *a, **k: False)   # no Inspect
+    monkeypatch.setattr(figurine_click_menu.settings_store, "get", lambda *a, **k: False)   # no Debug
     player = SimpleNamespace(x=420, y=420, width=32, height=32)
     camera = SimpleNamespace(zoom=1.0, apply=lambda x, y: (x, y))
     state = SimpleNamespace(

@@ -148,7 +148,7 @@ class MapPlayer(Human):
         self.footstep_sounds = sounds
 
     def inspect_lines(self, observer=None) -> List[str]:
-        """Debug lines for the "Inspect" window, plus movement input."""
+        """Debug lines for the "Debug" window, plus movement input."""
         return super().inspect_lines(observer) + [
             "**Movement**",
             f"Speed: {self.speed * self.speed_factor:.0f} px/s (x{self.speed_factor:.2f})",

@@ -202,7 +202,7 @@ class Trader(NPC):
             self.stall_exit_distance = self.stall_path.closest_distance(homeway.points[0])
 
     def inspect_lines(self, observer=None) -> List[str]:
-        """Debug lines for the "Inspect" window, plus his day and when he moves on."""
+        """Debug lines for the "Debug" window, plus his day and when he moves on."""
         lines = super().inspect_lines(observer)
         lines.append(f"Day: {self.state}")
         lines.append(f"Market: {self.market.name if self.market else 'none'}")
