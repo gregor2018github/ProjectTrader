@@ -1,0 +1,350 @@
+# Interiors: going into buildings
+
+Status: **Phase 0 (look test) done, look agreed** (2026-12-02); Phase 1 next. Nothing in the game yet. The first interior is the Farmhouse (`House_22`, Tiled object 760,
+its door the `Doors` point 761), the home the player can buy.
+
+## 1. The look we are aiming for
+
+From the two reference screenshots:
+
+- **A cut-away room seen from the same three-quarter angle as the map.** Floors are seen from straight
+  above. The back (north) wall is seen from the front as a tall band, about 2 to 3 tiles high, with
+  timber posts, plaster, shelves and windows on it. The side and front walls are only their tops: a
+  dark beam about a third of a tile thick. The front wall has a gap where the door is, and the way
+  out runs down through it.
+- **Black all around.** No outside is drawn. The room sits in darkness, centred in the view when it is
+  smaller than the view, and the camera follows the player when it is bigger.
+- **Pixel art at the map's density.** Furniture faces the viewer like the map's houses do, and is
+  y-sorted with the figures, so you can walk behind a table.
+- **Warm light.** Light pools from the hearth and candles, and daylight comes in through the windows.
+  The darkness at the edges is heavier at night.
+- Rooms are allowed to be **bigger inside than outside** (as you said). The Farmhouse is about 7 × 4
+  tiles on the map. Inside it is 13 × 7 floor tiles (agreed in the look test; 16 × 8 felt too big).
+
+## 2. What the Farmhouse should be inside
+
+The deed (`home_deeds.json`) already tells us what is inside, and the interior should keep its promises:
+
+- **A medieval longhouse**, one long room with a wattle partition:
+  - **The hall (west, about two thirds):** beaten earth floor with rushes, an **open hearth in the
+    middle** under a smoke-hole (the deed says "no chimney", so the rafters are black), a trestle table
+    with a bench and stools, a straw bed or a box bed in the corner, a chest, and a shelf of pots on the
+    back wall.
+  - **The byre (east, about a third):** the old stalls behind a low hurdle, an empty manger, old straw,
+    a dungy floor, and hooks for tools.
+- **Two windows on the back wall:** one shuttered (it lets in a light patch when it is open by day) and
+  one a hole stuffed with straw (a thin, dusty shaft of light).
+- **Small life:** a mouse that runs along the wall now and then, sparrows heard in the thatch, and the
+  smell (as text only).
+- ⚠ **The map sprite has a stone chimney** (`House_25.png`), but the deed says there is none. Either we
+  repaint the sprite without the chimney, or we change the deed. I'd change the sprite, because the open
+  hearth makes the better room. **Decision for you.**
+
+## 3. How it works in the game
+
+### 3.1 An interior is a separate small map
+
+An interior is **not** part of `Map1.tmx`. Each one is its own small Tiled map,
+`assets/interiors/<name>/<name>.tmx`, loaded by a new, lean class `InteriorMap`
+(`src/models/interior/interior_map.py`).
+
+`TMXMap` is 1,800 lines of the town's own concerns (water, fields, traders, roofs, and so on), and
+none of that belongs inside. So `InteriorMap` does not inherit from it. It only offers what the player
+and the view need:
+
+| `MapPlayer` / the view uses | `InteriorMap` gives |
+|---|---|
+| `width`, `height`, `tile_size` | the room's size, in 32 px tiles as outside |
+| `check_object_collision(rect)` | the furniture's and the walls' collision boxes |
+| `world_to_grid`, `is_walkable` | the floor cells, with walls and void not walkable |
+| `is_standable(x, y)` | the same rule, for the door's spots and for NPCs later |
+| render queue entries | furniture and the player, y-sorted like on the map |
+
+We write this down as a small `Protocol` (`WalkableMap`) so that `MapPlayer.update` and `can_move_to`
+take either map. They already use only these few methods.
+
+**The layers of an interior's TMX:**
+
+- **Tile layers:** `Floor`, then `Walls` (the back wall's face, the wall tops and the corners), then
+  `Wall_Deco` (beams, plaster cracks, things hanging on the wall).
+- **`Furniture` object layer:** points like the map's houses (`File_name`, `Scale`, collision box by the
+  same properties as a building, and an optional `Use` such as `bed`, `hearth`, `chest`, `table` or
+  `window`). We can reuse `House`'s parsing of these properties so the numbers mean the same inside and
+  out.
+- **`Exits` object layer:** a point at the door gap with `Outside_door` (the id of the map's door point,
+  761 for the Farmhouse). Walking out through it puts you on that door's *step* outside.
+- **`Entry` object layer:** the point you appear at when you come in.
+- **`Lights` object layer:** the hearth, candles and lanterns as `Light`s. Windows are rectangles of
+  type `Window`, and they let in the daylight.
+- The building on the map names its interior with a new Tiled property, `Interior` = `farmhouse`.
+  That is the only change needed on the map.
+
+### 3.2 Going in and out
+
+- **In:**
+  - Walking into the door does it: the player's feet reach the door's *entry* while they are moving
+    towards it (`Door.facing_in`).
+  - The house menu also gets **"Enter"**, which walks the player there.
+  - A short fade to black and back (`Game.fade_in_from`, which the rest already uses) plays as you go
+    in, with a door sound (the door sounds of `_play_door_sounds`).
+  - Who may go in: an owned home (`Home.is_owned`), and later the shop and the taverns. A locked one
+    says "The door is locked." as a `show_hint`.
+- **Out:** you walk down through the gap in the front wall onto the `Exits` point. You fade out and
+  stand on the outside door's step, facing out.
+- **`GameState.inside`** names the interior you are in (`None` when you are outside).
+  `GameMap.active_map` returns the `InteriorMap` or the `TMXMap`, and everything that walks or draws the
+  player asks it which one.
+
+### 3.3 The rest of the game while you are inside
+
+The town is treated as if the map were hidden. We already handle that well: the harvest, the chickens,
+Edric, the troughs, the herder and the weather all catch up on "unseen" time. So:
+
+- **The clock and the simulation run on as always.** The speed is clamped like the map's (1 or 3).
+- **`TMXMap`'s per-frame updates stop.** The townsfolk are off-screen anyway. When you come out,
+  everything has caught up through the jump-of-the-clock paths that already exist. We need to check
+  each of these paths with a test that goes in for some game hours and comes out.
+- **The outdoor ambience is muffled, not silenced.** It plays at about 25 % with the high end taken
+  off. In practice that means quieter, and using the "distant" variants where they exist. Rain on the
+  thatch gets a loop of its own by `Weather.rain`, and the thunder still comes through. Indoor loops of
+  their own: the hearth crackling, by distance to it, and mice and sparrows as one-off sounds like the
+  owls.
+- **Things that do not apply inside are off:** the weather effects on the walk, the rain drops,
+  the fog, the puddles, the snow and the drowsiness's dark edge. Tiredness keeps counting, and the
+  drowsy view still works inside.
+- **The Town Plan** shows your mark at the house's door while you are in.
+- **The save** gets an `"interior"` block: which interior you are in and your feet's position there
+  (`SAVE_VERSION` stays the same, because a save without the block is outside). Loading puts you back
+  inside. Nothing else in a room is saved until furniture can be moved (§6).
+
+### 3.4 Drawing (`src/ui/layout_modules/interior_view.py`)
+
+`draw_map_view` hands over to `draw_interior_view` when `GameState.inside` is set, so the left and
+right modules, the transition, the hints and the effect circles work unchanged.
+
+- **The camera:** the map's `Camera` and zoom levels. An interior allows only the closer zooms (1.25 to
+  1.75). It clamps to the room, or centres the room when the room is smaller than the view.
+- **The order:**
+  1. black
+  2. floor
+  3. walls
+  4. wall decorations
+  5. render queue (furniture and the player, y-sorted on their feet)
+  6. wall tops of the front wall (always over the player, as in the screenshots)
+  7. lighting
+  8. the player's silhouette when hidden
+- **The lighting:** the same darkness-overlay-with-holes idea as `_apply_lighting`.
+  - **The base darkness** is darker than outside by day, and at night almost black.
+  - **The windows** let in a patch of daylight on the floor below them, sized and tinted by
+    `ambient_light(sun_hour)` and the clouds, sloping with the hour.
+  - **The hearth** flickers (it is warm, big and always lit while it burns). Candles are lit after dusk
+    (after `sun_hour`).
+  - It is made per room and zoom as a cached base, with only the flicker added each frame, so it costs
+    little.
+- **Warm-up:** an interior's tiles and sprites are scaled for all its zooms when you step in, during
+  the fade (about 100 ms is fine there). `MapWarmup` does not need to know about interiors.
+
+### 3.5 Using things inside
+
+There is one click-menu pattern, like the house menus. A furniture piece with a `Use` gets a menu
+when clicked within reach:
+
+| `Use` | Menu |
+|---|---|
+| `bed` | **Rest**: the `RestWindow`, exactly as the home's "Rest" on the map now. The bed becomes where it lives, and the outside menu keeps it too for now. |
+| `hearth` | **Light / put out the fire** (later: cooking, warmth against tiredness in winter). For now only the light and the sound. |
+| `chest` | **Home storage**: slots of its own, an `InventoryWindow` like a warehouse's (`Depot`, its key the house's Tiled id, so `storage_order` and the filters work unchanged). A few slots of 50, free with the house. This is the house's first real use beyond resting. |
+| `window` | **Open / close the shutters** (the shuttered window only). This changes the daylight patch. |
+| `door` | **Leave**. |
+
+Hovering shows the piece's name, as hovering a house does.
+
+## 4. The assets
+
+### 4.1 What kinds there are
+
+New folder `assets/interiors/`:
+
+```
+assets/interiors/
+  tiles/        floors.png, walls.png (+ .tsx) – tilesets for Tiled and the game
+  furniture/    bed_box_1.png, table_trestle_1.png, hearth_open_1.png, chest_1.png ...
+  deco/         pots, bowls, candles, tools, rugs, straw, sacks ...
+  farmhouse/    farmhouse.tmx (the room)
+  catalog.json  every piece: kind, name, footprint in tiles, collision, Use, light
+```
+
+**Kinds:**
+
+- **Floors:** beaten earth, earth with rushes, flagstones, wooden boards, straw/dung (byre). Each is a
+  tile set of a few variants that tiles seamlessly, plus edge tiles where two floors meet.
+- **Back wall faces:** wattle-and-daub between timber posts (the farmhouse), plaster with half-timber,
+  stone, planks. These are blocks of 1 tile wide × the wall's height (2.5 tiles), as variants: plain,
+  post, window, shuttered window, straw-stuffed hole, doorway (to a second room).
+- **Wall tops and corners:** the dark beam tops of the side and front walls, the inner and outer
+  corners, the ends at the door gap, and a partition (wattle hurdle) in its own piece.
+- **Furniture:** bed, box bed, straw pallet, chest, trestle table, bench, stool, cupboard, shelf, open
+  hearth, oven, barrel, manger, hay rack, loom (later), and so on.
+- **Decorations:** pots, bowls, jugs, candles, hanging herbs, tools on hooks, sacks, a rug, rushes,
+  cobwebs, and the mouse.
+
+### 4.2 How each kind gets made
+
+Two ways already work in this project, and each suits a different kind:
+
+- **Painted by code** (the `paint-pixel-sprite` skill, like the fences, troughs and gates) for
+  everything regular: **floors, wall faces, wall tops, corners, partitions, simple boxes** (chest,
+  shelf, bench, stool, manger). The image model is bad at seamless tiles and at exact sizes, and code
+  is exact and makes the same result every time. `build_tools/Interior_Painter/` gets:
+  - `floor_painter.py` (earth, rushes, flags, boards: a variant per seed, seamless across tiles)
+  - `wall_painter.py` (a wall style's whole piece set from a few colours and a raster)
+  - one painter for each simple piece of furniture
+- **The image model** (the Sprite Manager's sketch flow, like the buildings) for **organic,
+  detailed pieces**: the hearth with its fire, the box bed with blankets, a cupboard with ironwork, a
+  table set with food, sacks. Each is drawn after a reference piece at the same scale, and is cut out
+  and fitted to its tile footprint on accepting.
+
+**Density** (decided in the look test). Pieces are painted at **32 px a tile**, one art pixel to a world
+pixel, like the code-painted fences, troughs and gates already on the map. Inside, the zoom is 2
+(2 screen pixels to an art pixel, about as chunky as the reference pictures). 64 px a tile, as the
+houses have, was dropped: twice the painting for detail nobody sees at that zoom.
+
+**The order of work.** First paint the floor, wall and simple furniture style by code. Then use those
+as the reference for the image-model pieces, so they keep to the palette.
+
+### 4.3 A new "Interiors" area in the Sprite Manager
+
+This is the tenth area card on the start page. The start page currently takes keys 1 to 9, so it
+needs `0` or a scrolling card row. It has these files:
+
+- `interiors.py` (the catalog: finding pieces, kinds, progress)
+- `view_interiors.py` (the overview)
+- `view_interior_piece.py` (one piece)
+- `view_room_preview.py`
+- reusing `sprite_library.Domain` for the image-model kinds, as the plants and buildings do
+
+What it shows:
+
+- **The overview:** a tab per kind (floors, walls, wall tops, furniture, decorations), and every piece
+  on a card at its true relative size. Each card shows its footprint grid and whether a room uses it.
+  Missing pieces show as dashed placeholders with their name, so the list doubles as a to-do list.
+- **Floors and walls are shown tiled:** a floor as a 4 × 4 patch with the variants mixed, so seams
+  show at once. A wall style as a short wall with a corner, a window and a door gap.
+- **A room preview:** pick a floor, a wall style and a few pieces, and see them put together as the
+  game draws it, by day and at night. This is the cheapest way to judge whether the pieces fit
+  together before anything goes into Tiled.
+- **The actions per piece:**
+  - "Paint" re-runs its painter.
+  - "Make its picture" is the sketch flow with a chosen reference.
+  - Accept or reject answers, as now.
+  - Set the footprint, collision and `Use` (written to `catalog.json`).
+- The start page's card shows the share of the planned pieces made, a bar per kind, and the newest.
+
+### 4.4 Laying a room out
+
+Use **Tiled** for now. You know it already, pytmx reads it, and the Placing Helper's ideas can follow
+later.
+
+- `build_tools/Interior_Builder/new_room.py NAME W H` makes the TMX with the tilesets and empty layers.
+- `build_tools/Interior_Builder/build_walls.py NAME` lays the `Walls` layer from the room's outline. The
+  outline is a polygon or rectangles on a `Rooms` object layer, with a `Door` gap and partitions as
+  polylines. The script auto-tiles the faces, tops and corners, the way `lay_road.py` lays roads, so
+  you never place corner tiles by hand. You only draw the shape, pick the floor and place the furniture.
+- The furniture is placed as image objects in Tiled from a generated `furniture.tsx` image collection,
+  so you see them as you place them.
+
+## 5. The phases
+
+**Phase 0: look test (a day or so).** Before any engine work, paint the earth floor, a wattle wall
+style and three simple pieces by code. Then composite one still picture of the Farmhouse's hall, with
+the player in it, at the game's zoom, by day and by night. You judge it against the screenshots. The
+density, wall height and palette are fixed here, and everything after builds on them.
+
+**Phase 1: the engine with placeholder art.**
+- `InteriorMap`, the `WalkableMap` protocol, `GameState.inside`, going in and out with the fade,
+  `draw_interior_view` with flat-colour placeholders, the camera, the save block, and the Town Plan
+  mark.
+- Turning off the map's per-frame updates inside, and checking the catch-up when you come out.
+- Tests:
+  - `tests/models/test_interior_map.py`: loading, collision, the exits.
+  - `tests/models/test_interior_visit.py`: going in and out, hours spent inside then everything outside
+    caught up, the save round trip, a save without the block.
+  - `tests/ui/test_interior_view.py`.
+
+**Phase 2: the asset pipeline.**
+- The painters for floors, walls and simple furniture.
+- `assets/interiors/` and `catalog.json`.
+- The Sprite Manager's Interiors area: the overview, the tiled previews, the room preview, and the
+  sketch flow for the image-model pieces.
+- `new_room.py` and `build_walls.py`.
+
+**Phase 3: the Farmhouse.**
+- The room laid out as in §2.
+- The image-model pieces: the hearth, the bed, the cupboard.
+- The lighting: the base, the window patches by hour and weather, the hearth's flicker, candles at night.
+- The sounds: the hearth, the muffled outside, rain on the thatch, mice and sparrows.
+- The map sprite made to agree with the deed (the chimney).
+
+**Phase 4: using the house.**
+- The bed's Rest, the chest's home storage, the shutters, the hearth.
+- The controls overview (`ControlsOverview`) and a how-to sheet the first time you go in.
+- CLAUDE.md and this doc brought up to date.
+
+**Later (not part of this plan):**
+- Uncle Gared's shop (its rest moving inside).
+- The taverns with NPCs at the tables, as in the second screenshot (sitting poses needed). The rooms
+  you book at the inns, as rooms upstairs.
+- Furnishing your own home: buying furniture from the carpenter and placing it with the build mode's
+  ideas, saved per interior. That is the point where the room's furniture moves from the TMX into the
+  save.
+
+## 6. Decisions (taken 2026-12-02, the recommendations)
+
+1. **Chimney:** the Farmhouse sprite gets repainted without its chimney (smoke from the thatch), and
+   the room gets an open hearth, as the deed says.
+2. **Going in:** by walking into the door, and by "Enter" in the house menu.
+3. **Laying out rooms:** in Tiled, with `build_walls.py` laying the walls from the room's outline.
+4. **The chest:** gives home storage in Phase 4, 4 slots of 50.
+5. **Furniture:** fixed for now, laid out in Tiled. Buying and placing your own furniture comes later.
+
+## 7. Phase 0: the look test
+
+`build_tools/Interior_Painter/look_test.py` paints the Farmhouse's hall and byre by code and renders
+them by day and night, at zooms 2 and 1.75, into `build_tools/output/interiors/look_test/`.
+
+The room is 13 × 7 floor tiles (first 16 × 8, which was too big): the hall in the west and the byre in the east behind a wattle hurdle.
+The player in it is the real `MapPlayer` frame, scaled as the game scales him. The pieces are in
+`farmhouse_pieces.py` and the shared helpers in `paint_kit.py`. Painting again gives the same
+pictures.
+
+**What it showed, for the engine and the pipeline:**
+
+- **Floor tiles must not be flipped.** The variants share a base pattern repeating every tile (that is
+  how any two meet), and a flip mirrors it, so the edges stop meeting.
+  - The repeats are hidden by many variants (12 a kind), by rushes lying in drifts (a kind of its own,
+    chosen by a slow noise over the room) and by a slow light-and-dark over the whole floor
+    (`_room_shading`).
+  - The room shading belongs in the game too: it is made once per room, like the wet ground's layer.
+- **Daylight through an opening is a cone.** It starts at the opening's width, spreads and fades with
+  its length. A flat polygon, even blurred, reads as a pale band. It is worked out at a quarter size and
+  smoothed up.
+- **Thin strands need little shadow.** A strand shadowed along its whole length reads as a doubled
+  "=". Straws and rushes may bend only a little, or they look like letters.
+- **The colours:**
+  - The daub inside is warmer and browner than the limewash outside.
+  - The soot lies in clouds (noise), not as a band, and is heaviest over the hearth.
+  - Night is a base of (34, 34, 52), with the hearth's warm light reaching about 5 tiles.
+- **What gives light is drawn after the lighting:** the flames, the sky in the window and the candle
+  by night. An added glow round the fire follows them.
+- **A long piece standing north–south** (the hurdle) is cut into strips, each sorted on the floor
+  under it, and the strips cast no shadow of their own.
+- **What lies flat on the floor casts no shadow.** The hearth ring, rugs and the sheepskin get none,
+  because a drop shadow under a flat piece breaks the perspective. A piece says so in its catalog entry,
+  for example `"flat": true`.
+- **At zoom 2 the room (872 px) fits a half-width map view (895 px).** So in a room of this size the
+  camera does not need to move. A bigger room scrolls with the player.
+
+**Still placeholders** (Phase 2 and 3 make them properly):
+- the herbs, the sickle, the sacks and the hay heap's shape
+- the pots on the shelf
+- one frame of fire (it flickers in the game)
