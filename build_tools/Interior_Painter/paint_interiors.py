@@ -185,6 +185,8 @@ def paint_furniture(writer: Writer) -> dict:
             glow, at = extra['glow']
             writer.picture(FURNITURE_DIR / f'{piece.key}_glow.png', glow)
             entry['glow'] = {'file': f'furniture/{piece.key}_glow.png', 'at': list(at)}
+        if piece.says:
+            entry['says'] = piece.says
         if 'candle' in extra:
             entry['candle'] = list(extra['candle'])
         if 'candles' in extra:

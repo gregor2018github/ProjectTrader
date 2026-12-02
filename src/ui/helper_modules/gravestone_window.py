@@ -8,7 +8,9 @@ cross in its gable, a tall narrow tablet with a flat top, a Gothic one with
 a pointed arch over the grave's mound, a grave cross with the name across its
 arms and the rest down its shaft, a Celtic cross with its ring, a boss and
 knotwork, and a chest tomb, its name on the lid's edge and the rest in the
-middle of three sunk panels. The text is sized to fit (`_fit`, `_body`). The
+middle of three sunk panels. A ledger stone in the church's floor (`open_ledger`)
+is a long slab seen from above with a marginal band, worn down its middle, a
+cross under the inscription or a brass figure inlaid (`ledger`, `ledger_brass`). The text is sized to fit (`_fit`, `_body`). The
 stone's colour is the sprite's own (`sprite_stone_colour`), its brightness
 evened out so the letters read. It is weathered (speckles, a bevel lit from the
 upper left, lichen kept off the letters, moss where it meets the ground, all
@@ -76,6 +78,20 @@ def open_gravestone(game_state: 'GameState', house: 'House') -> bool:
         return False
     game_state.info_window = GravestoneWindow(game_state.screen, game_state, house, found)
     game_state.active_house_menu = house
+    return True
+
+
+def open_ledger(game_state: 'GameState', piece) -> bool:
+    """Read a ledger stone in a church's floor (an interior's piece with an `Epitaph`): the `ledger` design,
+    the brass one for the stone with a brass figure inlaid. False if it names no known inscription."""
+    found = epitaph(getattr(piece, 'epitaph', ''))
+    if found is None:
+        game_state.show_hint("The letters are worn smooth by feet; nothing can be read.")
+        return False
+    brass = 'brass' in os.path.basename(getattr(piece, 'image', '') or '')
+    game_state.info_window = GravestoneWindow(game_state.screen, game_state, None, found,
+                                              design='ledger_brass' if brass else 'ledger', colour=LEDGER_STONE,
+                                              hint="Click to step off the stone.")
     return True
 
 
@@ -228,6 +244,7 @@ class Stone:
         self.texts: List[Tuple[pygame.font.Font, str, pygame.Rect]] = []
         self.overlays: List[Callable[[pygame.Surface], None]] = []
         self.moss = True
+        self.lichen = True
         self.mask: Optional[pygame.mask.Mask] = None
 
     @staticmethod
@@ -316,7 +333,7 @@ class Stone:
             pygame.draw.rect(face, pal.outline, rect, 3)
         # Lichen, clear of the letters
         clear = [rect.inflate(28, 20) for _, _, rect in self.texts]
-        for _ in range(max(4, area // 40000)):
+        for _ in range(max(4, area // 40000) if self.lichen else 0):
             for _ in range(60):
                 x, y = rng.randrange(self.size[0]), rng.randrange(self.size[1])
                 if mask.get_at((x, y)) and not any(r.collidepoint(x, y) for r in clear):
@@ -557,6 +574,82 @@ def _tomb(ins: Epitaph, pal: Palette) -> Stone:
     return s
 
 
+LEDGER_STONE: Colour = (104, 108, 118)    # a ledger's dark Purbeck marble, lifted so its cut letters read
+BRASS = ((214, 172, 82), (172, 128, 52), (238, 206, 120))
+LEDGER_MARGIN = ("HIC IACET", "ORATE PRO ANIMA EIUS")
+
+
+def _ledger(ins: Epitaph, pal: Palette, brass: bool = False) -> Stone:
+    """A ledger stone set in a church's floor, seen from above: a long slab with a marginal band cut round
+    it (HIC IACET at its head, ORATE PRO ANIMA EIUS at its foot), the inscription between, a floriated cross
+    under it, or with `brass` a brass figure at prayer inlaid; worn pale down its middle where feet pass,
+    and no moss or lichen indoors."""
+    w, band = 470, 34
+    width = w - 2 * (band + 30)
+    lines = _heading(ins, width, 36, 23) + [_gap(14)] + _body(ins, width, 23, 19)
+    figure_h = 170 if brass else 96
+    content = _height(lines) + 24 + figure_h
+    h = max(int(w * 1.45), 14 + band + 40 + content + 40 + band + 14)
+    s = Stone(w, h, ins.key, pal)
+    s.moss = s.lichen = False
+    s.rect((0, 0, w, h))
+    s.cut_rect((14, 14, w - 28, h - 28), 2)
+    s.cut_rect((14 + band, 14 + band, w - 28 - 2 * band, h - 28 - 2 * band), 2)
+    head, foot = LEDGER_MARGIN
+    s.text(_font(20), head, w / 2, 16 + (band - 22) / 2)
+    s.text(_font(18), foot, w / 2, h - 14 - band + (band - 20) / 2)
+    inner_top, inner_h = 14 + band, h - 2 * (14 + band)
+    text_top = inner_top + (inner_h - content) / 2           # the inscription and the figure in the middle
+    bottom = s.lines(lines, w / 2, text_top)
+    figure_top = bottom + 24
+    if brass:
+        cx = w / 2
+
+        def inlay(face: pygame.Surface) -> None:
+            """A merchant in his gown at prayer, cut from brass and set into the stone, rubbed bright where
+            feet have gone over him."""
+            ox, oy = PAD, PAD
+            dark, mid, light = BRASS[1], BRASS[0], BRASS[2]
+            head = (round(cx + ox), round(figure_top + 22 + oy))
+            body = [(cx - 18, figure_top + 42), (cx + 18, figure_top + 42), (cx + 34, figure_top + figure_h - 18),
+                    (cx + 38, figure_top + figure_h), (cx - 38, figure_top + figure_h), (cx - 34, figure_top + figure_h - 18)]
+            pts = [(x + ox, y + oy) for x, y in body]
+            pygame.draw.polygon(face, mid, pts)
+            pygame.draw.circle(face, mid, head, 19)
+            for i in range(1, 7):                         # the gown's folds, cut into the brass
+                x = cx - 30 + i * 8.5
+                pygame.draw.line(face, dark, (x + ox, figure_top + 70 + oy),
+                                 (x + ox + (i - 3.5) * 4, figure_top + figure_h - 6 + oy), 2)
+            pygame.draw.line(face, dark, (cx - 18 + ox, figure_top + 58 + oy), (cx + 18 + ox, figure_top + 58 + oy), 2)
+            pygame.draw.polygon(face, light, [(cx - 7 + ox, figure_top + 46 + oy), (cx + 7 + ox, figure_top + 46 + oy),
+                                              (cx + ox, figure_top + 64 + oy)])     # hands at prayer
+            pygame.draw.circle(face, light, (head[0] - 5, head[1] - 5), 7)          # the brow, rubbed bright
+            pygame.draw.polygon(face, dark, pts, 3)
+            pygame.draw.circle(face, dark, head, 19, 3)
+            for side in (-1, 1):                          # a scroll from his hands: his prayer
+                pygame.draw.line(face, mid, (cx + ox + side * 10, figure_top + 50 + oy),
+                                 (cx + ox + side * 52, figure_top + 30 + oy), 6)
+                pygame.draw.line(face, dark, (cx + ox + side * 10, figure_top + 50 + oy),
+                                 (cx + ox + side * 52, figure_top + 30 + oy), 1)
+        s.overlays.append(inlay)
+    else:
+        cx = w / 2
+        s.cut_cross(cx, figure_top, 60)
+        for step in range(3):                             # the cross on its three steps
+            s.cut_rect((cx - 14 - step * 10, figure_top + 62 + step * 9, 28 + step * 20, 7))
+
+    def worn(face: pygame.Surface) -> None:
+        """Worn pale down the middle, where the feet have gone up and down the aisle."""
+        glow = pygame.Surface(face.get_size(), pygame.SRCALPHA)
+        for i in range(8, 0, -1):
+            rect = pygame.Rect(0, 0, w * i / 14, h * (0.5 + i / 20))
+            rect.center = (face.get_width() // 2, face.get_height() // 2)
+            pygame.draw.ellipse(glow, (255, 255, 255, 7), rect)
+        face.blit(glow, (0, 0))
+    s.overlays.insert(0, worn)
+    return s
+
+
 BUILDERS: Dict[str, Callable[[Epitaph, Palette], Stone]] = {
     'rounded': _rounded,
     'dome': lambda ins, pal: _rounded(ins, pal, dome=True),
@@ -568,6 +661,8 @@ BUILDERS: Dict[str, Callable[[Epitaph, Palette], Stone]] = {
     'cross': _cross,
     'celtic': lambda ins, pal: _cross(ins, pal, celtic=True),
     'tomb': _tomb,
+    'ledger': _ledger,
+    'ledger_brass': lambda ins, pal: _ledger(ins, pal, brass=True),
 }
 
 
@@ -583,18 +678,19 @@ class GravestoneWindow:
     """The stone with its inscription, in the middle of the screen."""
 
     def __init__(self, screen: pygame.Surface, game_state: 'GameState', house: Optional['House'],
-                 inscription: Epitaph, design: Optional[str] = None) -> None:
+                 inscription: Epitaph, design: Optional[str] = None, colour: Optional[Colour] = None,
+                 hint: str = "Click to step back from the grave.") -> None:
         self.screen = screen
         self.game_state = game_state
         self.house = house                 # closes it when the player walks off (map_view)
         self.epitaph = inscription
         self.design = design or design_of(house)
-        colour = sprite_stone_colour(getattr(house, 'image', None)) or DEFAULT_STONE
+        colour = colour or sprite_stone_colour(getattr(house, 'image', None)) or DEFAULT_STONE
         self.built = BUILDERS.get(self.design, BUILDERS[DEFAULT_DESIGN])(inscription, Palette.of(colour))
         self.stone = self.built.render()
         if self.design == 'slab':
             self.stone = pygame.transform.rotozoom(self.stone, SLAB_LEAN, 1)
-        self.hint = self._make_hint("Click to step back from the grave.")
+        self.hint = self._make_hint(hint)
         total_w = SCREEN_WIDTH + SIDEBAR_WIDTH
         height = self.stone.get_height() + 12 + self.hint.get_height()
         self.panel = self.stone.get_rect(centerx=total_w // 2, top=max(10, (SCREEN_HEIGHT - height) // 2))

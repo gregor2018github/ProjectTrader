@@ -13,7 +13,9 @@ from .ui.layout_modules.chart_view import draw_chart
 from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
 from .ui.layout_modules.interior_view import draw_interior_view
 from .ui.helper_modules.building_entry import Doorways
-from .models.interior.interior_sounds import INDOOR_MUFFLE, RAIN_ON_ROOF, HouseSounds, Snoring, hearth_volume
+from .models.interior.interior_sounds import (
+    INDOOR_MUFFLE, RAIN_ON_ROOF, HouseSounds, Snoring, bell_volume, hearth_volume,
+)
 from .models.interior.room_state import RoomStates
 from .ui.helper_modules.building_hammer import BuildingHammer
 from .ui.helper_modules.felling_axe import FellingAxe
@@ -84,6 +86,10 @@ HOME_TOWN_SCENARIO = "home_town"   # assets/data/scenarios/<name>.json: the work
 GAME_FADE_IN_SECONDS = 0.9   # the loading screen fading away over the first frames
 MIXER_FREE_CHANNELS = 16     # channels for one-off sounds (voices, doors, coins), besides the reserved ones
 
+
+#: How long the bell rings when the player pulls its rope, and how long it takes to die away (ms)
+BELL_PULL_S = 9.0
+BELL_PULL_FADE_MS = 2500
 
 class Game:
     """The central class that manages the main game loop, initialization, and resource loading.
@@ -288,6 +294,7 @@ class Game:
         self.church_bell_channel: Optional[pygame.mixer.Channel] = None
         self.church_bell_sound: Optional[pygame.mixer.Sound] = None
         self.church_bell_audible: bool = False  # True once the bell has been heard
+        self.church_bell_pulled_until: int = 0  # ticks when the player's pull of the rope dies away (0: none)
         self.sheep_sounds: list = [s for k, s in self.sounds.items() if k.lower().startswith('sheep_')]
         self.chicken_sounds: dict = {
             kind: [s for k, s in self.sounds.items() if k.lower().startswith(f'chicken_{kind}')]
@@ -751,6 +758,16 @@ class Game:
             if channel is not None:
                 channel.set_volume(left, right)
 
+    def ring_church_bell(self) -> None:
+        """The player pulls the church's bell rope (helper_modules/interior_menus.py): the bell rings out over the
+        town for BELL_PULL_S and dies away, heard as the hour's bell is."""
+        self.church_bell_channel = self.play_sound("church_bell_12_rings")
+        self.church_bell_sound = self.sounds.get("church_bell_12_rings")
+        self.church_bell_audible = True
+        self.church_bell_pulled_until = pygame.time.get_ticks() + round(BELL_PULL_S * 1000)
+        if self.church_bell_channel:
+            self.church_bell_channel.set_volume(0.0)      # the per-frame update sets its loudness
+
     def play_sound(self, sound_name: str, volume: float = 1.0) -> Optional[pygame.mixer.Channel]:
         """Play a sound effect by name.
         
@@ -912,6 +929,7 @@ class Game:
                             self.church_bell_channel = self.play_sound("church_bell_12_rings")
                             self.church_bell_sound = self.sounds.get("church_bell_12_rings")
                             self.church_bell_audible = False
+                            self.church_bell_pulled_until = 0
                             # Start silent; the per-frame volume update sets the correct level.
                             # Without this, pygame resets the channel to 1.0 on play().
                             if self.church_bell_channel:
@@ -1124,9 +1142,11 @@ class Game:
                 town_shown = is_map_visible and not inside
                 heard = is_map_visible and (self.state.time_level > 1 or self.state.minigame is not None)
                 if inside:
+                    room = self.game_map.interior
                     self.ambience.update(self.game_map.tmx_map, self.game_map.map_player, self.state.date, heard,
-                                         self.weather.rain, at=self.game_map.town_feet, muffle=INDOOR_MUFFLE,
-                                         rain_muffle=RAIN_ON_ROOF,
+                                         self.weather.rain, at=self.game_map.town_feet,
+                                         muffle=room.muffle if room.muffle is not None else INDOOR_MUFFLE,
+                                         rain_muffle=room.rain_muffle if room.rain_muffle is not None else RAIN_ON_ROOF,
                                          hearth=(hearth_volume(self.game_map.interior, self.game_map.map_player.feet)
                                                  if self.rooms.fire_lit(self.game_map.interior.name) else 0.0))
                 else:
@@ -1135,7 +1155,8 @@ class Game:
                 # The thunder is heard indoors too; its flash only lights the town (map_view.py)
                 self.lightning.update(delta_time, self.weather.storm, is_map_visible and self.state.time_level > 1)
                 # The sparrows in the thatch and the mice in the walls
-                self.house_sounds.update(self.state.date, inside and is_map_visible and self.state.time_level > 1)
+                self.house_sounds.update(self.state.date, inside and is_map_visible and self.state.time_level > 1,
+                                         self.game_map.interior.critters if inside else ())
                 self.snoring.update(self.state.date, inside and is_map_visible and self.state.time_level > 1,
                                     self.game_map.interior, self.game_map.map_player.feet)
                 if is_map_visible and self.state.time_level > 1:
@@ -1160,26 +1181,23 @@ class Game:
                             from .models.institutions.church import Church
                             church = next((h for h in self.game_map.tmx_map.houses if isinstance(h, Church)), None)
                             if church:
-                                # Calculate distance
-                                player_center_x = self.game_map.map_player.x + self.game_map.map_player.width / 2
-                                player_center_y = self.game_map.map_player.y + self.game_map.map_player.height / 2
+                                # How far the player is from its walls, by where they are in the town (inside a
+                                # building, its door), muffled indoors and loudest inside the church itself
+                                feet_x, feet_y = self.game_map.town_feet
                                 col_rect = church.collision_rect
-                                closest_x = max(col_rect.left, min(player_center_x, col_rect.right))
-                                closest_y = max(col_rect.top, min(player_center_y, col_rect.bottom))
-                                dx = player_center_x - closest_x
-                                dy = player_center_y - closest_y
-                                distance = (dx * dx + dy * dy) ** 0.5
-
-                                # Max distance to hear the bell
-                                max_distance = 1500.0
-                                if distance < max_distance:
-                                    # Scale linearly from CHURCH_BELL_VOLUME (close) to 0.0 (far)
-                                    volume = CHURCH_BELL_VOLUME * (1.0 - distance / max_distance)
-                                    self.church_bell_channel.set_volume(volume)
-                                    if volume > 0:
-                                        self.church_bell_audible = True
-                                else:
-                                    self.church_bell_channel.set_volume(0.0)
+                                dx = feet_x - max(col_rect.left, min(feet_x, col_rect.right))
+                                dy = feet_y - max(col_rect.top, min(feet_y, col_rect.bottom))
+                                interior = self.game_map.interior
+                                volume = bell_volume(CHURCH_BELL_VOLUME, (dx * dx + dy * dy) ** 0.5, 1500.0,
+                                                     inside=interior is not None,
+                                                     in_church=interior is not None
+                                                     and interior.building == getattr(church, "interior", None))
+                                self.church_bell_channel.set_volume(volume)
+                                if volume > 0:
+                                    self.church_bell_audible = True
+                                if self.church_bell_pulled_until and pygame.time.get_ticks() > self.church_bell_pulled_until:
+                                    self.church_bell_pulled_until = 0     # the player let go of the rope
+                                    self.church_bell_channel.fadeout(BELL_PULL_FADE_MS)
                             else:
                                 self.church_bell_channel.set_volume(0.0)
                         else:

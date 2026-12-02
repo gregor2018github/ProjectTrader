@@ -38,6 +38,7 @@ NAME = 'church'
 OUTSIDE_DOOR = 418            # the church's door point on Map1.tmx's Doors layer
 FLOOR_W, FLOOR_D = 13, 17
 INDOOR_SHARE = 0.5            # stone and small windows: darker than a house by day (interior_light.py)
+MUFFLE, RAIN_MUFFLE = 0.12, 0.3  # the town through stone, the rain on the roof high above (interior_sounds.py)
 DOOR = (5, 3)                 # the door's gap in the front wall: its first column and its width, in tiles
 
 #: The side windows: (wall, row, px down that row to its middle, glass width, its glass)
@@ -97,7 +98,9 @@ def church() -> Room:
     r.add('Room', 'Predella', fx(4), fy(0), 5 * T, 2 * T + cp.RISER, 'Step', Platform=True)
     r.add('Room', 'Sanctuary step', fx(0), fy(3), FLOOR_W * T, cp.RISER, 'Step')
     r.add('Room', 'Chancel step', fx(0), fy(7), FLOOR_W * T, cp.RISER + 1, 'Step')
-    r.root.find('properties').append(_property('Indoor_share', INDOOR_SHARE))
+    for name, value in (('Indoor_share', INDOOR_SHARE), ('Muffle', MUFFLE), ('Rain_muffle', RAIN_MUFFLE),
+                        ('Critters', 'pigeons, mice')):
+        r.root.find('properties').append(_property(name, value))
 
     def stand(key, x, foot):
         """The piece `key` with its picture's middle at x and its bottom at `foot`."""

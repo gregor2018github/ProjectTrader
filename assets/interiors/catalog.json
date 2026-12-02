@@ -183,6 +183,7 @@
     92,
     30
    ],
+   "says": "The high altar, its frontal in the colour of the season. Only the priest goes up to it.",
    "size": [
     94,
     60
@@ -217,6 +218,7 @@
     66,
     8
    ],
+   "says": "The parish bier, waiting by the wall for whoever needs it next.",
    "size": [
     68,
     18
@@ -251,6 +253,7 @@
     42,
     18
    ],
+   "says": "The font, where every child of the town is christened. Its cover is chained against thieves of holy water.",
    "size": [
     44,
     98
@@ -268,6 +271,7 @@
     16,
     6
    ],
+   "says": "A ladder up into the tower, its rungs white with pigeon droppings. Best not.",
    "size": [
     18,
     96
@@ -285,6 +289,7 @@
     26,
     8
    ],
+   "says": "A brass eagle bears the great Bible on its wings, open at the day's reading.",
    "size": [
     28,
     56
@@ -353,6 +358,7 @@
     120,
     12
    ],
+   "says": "Oak pews with carved poppyheads. The front rows are the guilds', the back ones anyone's.",
    "size": [
     122,
     44
@@ -370,6 +376,7 @@
     120,
     12
    ],
+   "says": "Someone has cut his initials and his merchant's mark into the back of this pew.",
    "size": [
     122,
     44
@@ -387,6 +394,7 @@
     120,
     12
    ],
+   "says": "A pew mended with a board of newer oak. Someone kicked it in during a long sermon.",
    "size": [
     122,
     44
@@ -404,6 +412,7 @@
     28,
     14
    ],
+   "says": "The tower arch. Somewhere above, in the dark, hang the bells.",
    "size": [
     30,
     122
@@ -468,6 +477,7 @@
     52,
     12
    ],
+   "says": "The pulpit. Sermons from it are long, and longer in Lent.",
    "size": [
     54,
     68
@@ -485,6 +495,7 @@
     128,
     6
    ],
+   "says": "Saints painted on the screen's panels, their faces rubbed pale by kisses.",
    "size": [
     130,
     52
@@ -502,6 +513,7 @@
     128,
     6
    ],
+   "says": "Saints painted on the screen's panels, their faces rubbed pale by kisses.",
    "size": [
     130,
     52
@@ -511,6 +523,9 @@
    "use": ""
   },
   "church_st_nicholas": {
+   "alts": {
+    "veiled": "furniture/church_st_nicholas_veiled.png"
+   },
    "file": "furniture/church_st_nicholas.png",
    "flat": false,
    "foot": [
@@ -519,6 +534,7 @@
     30,
     10
    ],
+   "says": "St Nicholas, patron of sailors and merchants, with his three gold balls and a little ship.",
    "size": [
     32,
     78
@@ -536,6 +552,7 @@
     44,
     88
    ],
+   "says": "The choir stalls, their seats worn smooth. A carved face grins up from under one of them.",
    "size": [
     46,
     126
@@ -553,6 +570,7 @@
     44,
     88
    ],
+   "says": "The choir stalls, their seats worn smooth. A carved face grins up from under one of them.",
    "size": [
     46,
     126
@@ -570,6 +588,7 @@
     84,
     6
    ],
+   "says": "The ringers' corner, shut off by an oak screen. It smells of rope and pigeons.",
    "size": [
     86,
     36

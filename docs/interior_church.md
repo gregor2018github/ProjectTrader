@@ -1,7 +1,7 @@
 # The church inside: one nave up to the altar
 
-Status: **C2, the nave, built** (2026-12-02): the church can be walked into from the town. C3, using it,
-is next. The decisions of section 11 were taken as recommended. The look test (C0,
+Status: **C3, using it, built** (2026-12-02): the church can be walked into from the town and its
+alms chest, dole table, candles, ledger stones and bell used. C4, the priest, is next. The decisions of section 11 were taken as recommended. The look test (C0,
 `build_tools/Interior_Painter/church_look_test.py`) is kept for comparing looks.
 
 The church is `Church` on `Map1.tmx` (Tiled object 194, sprite `House_9.png` at `Scale` 0.5, by the
@@ -412,6 +412,47 @@ constant and player-lit lights, dust, flat pieces, and the stone wall style.
 - **Tests:** `tests/models/test_church_interior.py` (the layout, the glass and lamp, the ledger stones,
   the map's link, everything used reachable on foot, room between the pews),
   `tests/ui/test_church_view.py` (the overlay, the altar candles by night, going in at any hour).
+
+## C3: what was built
+
+- **What is used.** In `ui/helper_modules/interior_menus.py`, a piece's catalog `use`:
+  - `alms`: "Donate Money", the church's donation menu (`Church.open_donation_menu`).
+  - `dole`: "Donate Goods", its feast menu.
+  - `votive`: "Light a Candle (1 coin)" (`light_candle`): a church donation with its reputation. The
+    candle burns `VOTIVE_HOURS` (12) of game time on the first spike free.
+  - `read`: "Read" (`open_ledger`): the gravestone window's new `ledger` design, or `ledger_brass` for
+    the moneylender's stone. It is a long slab seen from above: HIC IACET and ORATE PRO ANIMA EIUS in its
+    marginal band, the inscription in the middle, a cross on steps or the brass figure at prayer, worn
+    down its middle, no moss or lichen. The hover names whose stone it is.
+  - `bell`: "Ring the Bell" (`ring_bell`): once a game day, by day only (sun hour 6 to 20); at night "The
+    rope is tied up for the night." `Game.ring_church_bell` rings the bell for `BELL_PULL_S`, then it dies
+    away.
+  - A piece with `says` in the catalog (the font, the pulpit, the stalls, the pews, St Nicholas, the
+    ladder and others) says its words when clicked, from anywhere in the church.
+- **The votive candles** (`models/interior/votives.py`). The player's are kept in `RoomStates` (saved,
+  each as the moment it goes out), and so is the day the bell was last rung. The townsfolk light 0 to 3 a
+  day, drawn from the date alone (`town_candles`). The view draws each candle burning down, its flame
+  and a little flickering light, by day and by night (`interior_view.votive_candles`). The pricket stand
+  was repainted: a tray with a drip pan on a twisted post, a tripod foot and a penny box.
+- **The church's year** (`models/interior/church_year.py`). The altar's frontal is:
+  - white in Spring and on the winter's first two days;
+  - green in Summer and Autumn;
+  - the Lenten array in Lent;
+  - white again on Easter Sunday.
+
+  In Lent St Nicholas is veiled (a `veiled` alt), and so are Our Lady and the reredos (`build_room.py`
+  writes `back_wall_lent.png`). A piece's `alts` are picked by `alt_for`.
+- **The sound.** A room's map properties `Muffle` and `Rain_muffle` (the church: 0.12 and 0.3) set how
+  much of the town and the rain is heard inside. `Critters` "pigeons, mice" gives the church pigeons in
+  its tower: their coos and wing claps are synthesised by `build_tools/Sound_Synth/church_pigeons.py`
+  into `pigeon_coo_*` and `pigeon_flap_*`, in a stone tower's echo. The bell is heard by the player's
+  place in the town (a fix: it was worked out from the room's own pixels inside). It is at
+  `BELL_INDOORS` through any building's walls and loudest, `BELL_IN_CHURCH`, inside the church
+  (`interior_sounds.bell_volume`).
+- **Not done:** a room tone for the church (no recording yet) and the creak of a pew.
+- **Tests:** `tests/models/test_church_year.py` (the frontal, the veils, the candles burning down, the
+  town's, the save), `tests/ui/test_church_menus.py` (every use, the ledger window, the bell's rules),
+  `tests/models/test_church_sounds.py` (the muffles, the pigeons, the bell's loudness).
 
 ## 11. Decisions (taken as recommended)
 

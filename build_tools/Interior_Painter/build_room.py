@@ -39,7 +39,8 @@ named as church_pieces.FEATURES (`east_window` and `reredos` rectangles, the oth
 sanctuary lamp's flame with `Lamp` true); its walls' tops are thick stone cut from above (`Wall_thickness`
 px, church_pieces.SIDE if not given), the side walls with an embrasure for each window on `Windows` that
 has a `Wall` (`left` or `right`) and its `Glass` colours; the panes of every window go into
-`<room>/glass.png`, as big as the map, which the game draws after the light. A `Partition` running
+`<room>/glass.png`, as big as the map, which the game draws after the light, and with Our Lady or the
+reredos on the wall a second face with them veiled for Lent (`<room>/back_wall_lent.png`). A `Partition` running
 across is a low stone wall. Over the floor's tiles it lays (`<room>/edging.png`, `stone_floor_overlay`)
 the aisle's whole run of slabs over the `church_aisle` tiles, an oak kerb round each patch of boards (the
 pews' platforms) and the steps: `Step` rectangles on `Room`, a riser as tall as the rectangle, or with
@@ -338,6 +339,8 @@ def _build_stone(room: Room, kinds: dict, writer: Writer) -> Writer:
             print(f'{room.name}: Wall_Deco {name!r} is not one of the stone wall features, {cp.FEATURES}')
     face, glass, _ = cp.back_wall(floor.w, wall_h, features)
     writer.picture(out / 'back_wall.png', face)
+    if any(name in ('lady', 'reredos') for name, *_ in features):        # in Lent, with its statue and reredos veiled
+        writer.picture(out / 'back_wall_lent.png', cp.back_wall(floor.w, wall_h, features, veiled=True)[0])
     room_glass = pygame.Surface((room.width * T, room.height * T), pygame.SRCALPHA)
     room_glass.blit(glass, (floor.left, wall_top))
 

@@ -11,6 +11,11 @@
     an inn's counter   Daily Menu (tavern_menu_window.py) and Book a Room (room_booking_window.py), and its
     or innkeeper       innkeeper the same
     an inn's slate     Daily Menu
+    a church's         alms chest: Donate Money (church.py's donation menu), dole table: Donate Goods (its feast
+                       menu), pricket stand: Light a Candle (VOTIVE_COST, a church donation; models/interior/
+                       votives.py), ledger stone: Read (gravestone_window.py's `ledger` design), bell rope: Ring
+                       the Bell (once a day, by day: `Game.ring_church_bell`)
+    anything else      with words of its own (a piece's `says`, the font, the pulpit ...): a click says them
 
 `usable_at` finds the thing under a point of the room, `within_reach` whether the player is near enough
 (USE_REACH px from where it is reached: the floor in front of it, or under a window), and `show_menu` opens
@@ -18,12 +23,14 @@ its menu, a house menu (house_click_menu.HouseMenu) with its name over it. The v
 pointer is over (`hovered`).
 """
 
+import datetime
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
 import pygame
 
 from ...config.constants import TILE_SIZE
+from ...models.interior.votives import VOTIVE_COST
 
 if TYPE_CHECKING:
     from ...game_state import GameState
@@ -38,13 +45,26 @@ SHUT, OPEN = "Close the Shutters", "Open the Shutters"
 LEAVE = "Leave"
 UPSTAIRS, DOWNSTAIRS = "Go Upstairs", "Go Downstairs"
 DAILY_MENU, BOOK_ROOM = "Daily Menu", "Book a Room"
+DONATE_MONEY, DONATE_GOODS = "Donate Money", "Donate Goods"
+LIGHT_CANDLE = "Light a Candle"
+READ = "Read"
+RING_BELL = "Ring the Bell"
 FAR = "Step closer."
+#: The pieces used by a click, by their `use`, and what they are called where the piece has no name
+MENU_USES = ("bed", "chest", "hearth", "counter", "alms", "dole", "votive", "read", "bell")
+CANDLE_LIT = "You light a candle before St Nicholas and set it on a spike."
+NO_SPIKE = "Every spike already holds a candle. Come back when one has burnt down."
+NO_COIN = "You have no coin for a candle."
+BELL_AT_NIGHT = "The rope is tied up for the night."
+BELL_RUNG = "Your arms still ache from the last time. Once a day is enough."
+BELL_HOURS = (6.0, 20.0)       # by the sun hour, the rope may be pulled
 
 
 @dataclass
 class Usable:
     """Something in the room that does something: its name, what a click on it hits, where it is reached from."""
-    kind: str                  # bed, chest, hearth, window, door, stairs, counter, menu
+    kind: str                  # bed, chest, hearth, window, door, stairs, counter, menu, alms, dole, votive, read,
+                               # bell, look
     name: str
     hit: pygame.Rect
     reach: pygame.Rect
@@ -58,11 +78,20 @@ class Usable:
 def usables(interior) -> List[Usable]:
     found = []
     for piece in interior.pieces:
-        if piece.use not in ("bed", "chest", "hearth", "counter"):
+        if piece.use in MENU_USES:
+            kind = piece.use
+        elif piece.says:
+            kind = "look"
+        else:
             continue
         # Its footprint and what of it stands up above that (`height`: for a picture, the part over its foot)
         hit = pygame.Rect(piece.rect.x, piece.rect.y - piece.height, piece.rect.w, piece.rect.h + piece.height)
-        found.append(Usable(piece.use, piece.name or piece.use.title(), hit, piece.rect, piece))
+        name = piece.name or piece.use.title()
+        if kind == "read":                         # a ledger stone: whose it is
+            from ...models.epitaphs import epitaph
+            buried = epitaph(piece.epitaph)
+            name = buried.name if buried is not None else name
+        found.append(Usable(kind, name, hit, piece.rect, piece))
     for window in interior.windows:
         if window.shutters:
             reach = pygame.Rect(window.rect.x, interior.floor.top, window.rect.w, WINDOW_REACH_DEPTH)
@@ -169,6 +198,22 @@ def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Call
             from .room_booking_window import open_room_booking
             open_room_booking(game_state, house)
         return [(DAILY_MENU, menu)] + ([(BOOK_ROOM, book)] if usable.kind == "counter" else [])
+    if usable.kind in ("alms", "dole"):
+        church = house_of(game_state)
+        if church is None or not hasattr(church, "open_donation_menu"):
+            return []
+        if usable.kind == "alms":
+            return [(DONATE_MONEY, lambda: church.open_donation_menu(game_state, None))]
+        return [(DONATE_GOODS, lambda: church.open_feast_menu(game_state))]
+    if usable.kind == "votive":
+        return [(f"{LIGHT_CANDLE} ({VOTIVE_COST} coin)", lambda: light_candle(game_state, usable.target))]
+    if usable.kind == "read":
+        def read():
+            from .gravestone_window import open_ledger
+            open_ledger(game_state, usable.target)
+        return [(READ, read)]
+    if usable.kind == "bell":
+        return [(RING_BELL, lambda: ring_bell(game_state))]
     if usable.kind == "stairs":
         def go():
             from .building_entry import climb
@@ -177,9 +222,55 @@ def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Call
     return []
 
 
+def light_candle(game_state: 'GameState', stand) -> bool:
+    """Light a votive candle on the room's pricket stand `stand` for VOTIVE_COST, booked as a church donation
+    (its reputation too); it burns VOTIVE_HOURS. Whether one was lit; if not, the player is told why."""
+    from ...models.interior.votives import VOTIVE_HOURS, candles_now, free_places
+    game = game_state.game
+    room = game.game_map.interior.name
+    places = len(stand.votives)
+    now = game_state.date
+    free = free_places(candles_now(game.rooms.votives(room, now), now, places, seed=room), places)
+    if not free:
+        game_state.show_hint(NO_SPIKE)
+        return False
+    if not game.depot.book_donation(VOTIVE_COST, category="Church Donations"):
+        game_state.show_hint(NO_COIN)
+        return False
+    from ..transaction_feedback import on_money_donated
+    on_money_donated(game_state, VOTIVE_COST)
+    gain = game.merchant_rank.record_gift(VOTIVE_COST)
+    game.rooms.light_votive(room, free[0], now + datetime.timedelta(hours=VOTIVE_HOURS))
+    game_state.log_event("DONATION", f"Lit a candle in the church for {VOTIVE_COST}g (reputation +{gain:.2f})")
+    game_state.show_hint(CANDLE_LIT)
+    return True
+
+
+def ring_bell(game_state: 'GameState') -> bool:
+    """Pull the bell rope: the church's bell over the town, once a game day, by day only. Whether it rang."""
+    from ...models.daylight import sun_hour
+    game = game_state.game
+    room = game.game_map.interior.name
+    now = game_state.date
+    if not BELL_HOURS[0] <= sun_hour(now) < BELL_HOURS[1]:
+        game_state.show_hint(BELL_AT_NIGHT)
+        return False
+    if game.rooms.bell_rung_on(room) == now.date():
+        game_state.show_hint(BELL_RUNG)
+        return False
+    game.rooms.ring_bell(room, now.date())
+    game.ring_church_bell()
+    game_state.log_event("CHURCH", "Rang the church bell")
+    return True
+
+
 def show_menu(game_state: 'GameState', usable: Usable, click_pos: Tuple[int, int]) -> bool:
-    """Open the thing's menu if the player can reach it, else say to step closer. Whether it took the click."""
+    """Open the thing's menu if the player can reach it, else say to step closer. Whether it took the click.
+    A thing only looked at says its words wherever the player stands."""
     from .house_click_menu import HouseMenu
+    if usable.kind == "look":
+        game_state.show_hint(usable.target.says)
+        return True
     player = game_state.game.game_map.map_player
     if not within_reach(player, usable):
         game_state.show_hint(FAR)

@@ -8,6 +8,9 @@
   <property name="Floor_kind" value="church_flags" />
   <property name="Wall_thickness" value="28" type="int" />
   <property name="Indoor_share" value="0.5" type="float" />
+  <property name="Muffle" value="0.12" type="float" />
+  <property name="Rain_muffle" value="0.3" type="float" />
+  <property name="Critters" value="pigeons, mice" />
  </properties>
  <tileset firstgid="1" source="../floors.tsx" />
  <tileset firstgid="1001" source="../furniture.tsx" />

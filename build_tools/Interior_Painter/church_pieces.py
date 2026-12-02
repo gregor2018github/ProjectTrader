@@ -460,7 +460,7 @@ LOOK_TEST_FEATURES = (
 FEATURES = ('christopher', 'consecration', 'lady', 'east_window', 'reredos', 'sedilia', 'piscina', 'aumbry', 'lamp')
 
 
-def back_wall(width=13 * T, height=WALL_H, features=LOOK_TEST_FEATURES):
+def back_wall(width=13 * T, height=WALL_H, features=LOOK_TEST_FEATURES, veiled=False):
     """The east wall's face, `height` high: limewash with red ochre lines painted as masonry, a painted
     hanging along its foot over a stone plinth, and its `features` (name, x, y, w, h) in its pixels:
     `christopher` (the faded painting's top-left), `consecration` (a cross's middle), `lady` (her niche's
@@ -504,7 +504,8 @@ def back_wall(width=13 * T, height=WALL_H, features=LOOK_TEST_FEATURES):
         elif name == 'consecration':
             _consecration(c, x, y)
         elif name == 'lady':
-            _lady_niche(c, r, x)
+            niche = _lady_niche(c, r, x)
+            parts.setdefault('statues', []).append(niche.inflate(-8, -4).move(0, 4))
         elif name == 'east_window':
             parts['windows'].append(_east_window(c, g, r, x + w // 2, y, y + h, w // 2))
         elif name == 'reredos':
@@ -517,11 +518,68 @@ def back_wall(width=13 * T, height=WALL_H, features=LOOK_TEST_FEATURES):
             _aumbry(c, r, x)
         elif name == 'lamp':
             parts['lamps'].append(_lamp_bracket(c, x - 6, y - 29))
+    if veiled:                                            # Lent: the statue and the reredos under linen
+        for rect in parts.get('statues', []) + parts['reredos']:
+            _veil_rect(c, rect)
     if parts['windows']:
         parts['window'] = parts['windows'][0]
     if parts['lamps']:
         parts['lamp'] = parts['lamps'][0]
     return c.surface, g.surface, parts
+
+
+VEIL = (204, 194, 168)            # the Lenten array: unbleached linen
+VEIL_CROSS = (150, 40, 34)
+
+
+def _veil_rect(c, rect):
+    """A Lenten veil of unbleached linen hung over `rect`: falling in folds from a cord along its top,
+    hemmed, a red cross in its middle."""
+    x0, y0, w, h = rect
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            fold = (x - x0) % 5
+            k = (1.08, 1.0, 0.94, 0.88, 0.96)[fold] * (0.97 + 0.04 * ((y - y0) % 7 == 0))
+            if y == y0:
+                k = 0.7                                      # the cord
+            elif y >= y0 + h - 2:
+                k = 0.82                                     # the hem
+            c.put(x, y, shade(VEIL, k))
+    cx, cy = x0 + w // 2, y0 + h // 2
+    arm = max(2, min(w, h) // 5)
+    for d in range(-arm, arm + 1):
+        for t in (0, 1):
+            c.put(cx + d, cy + t, VEIL_CROSS)
+            c.put(cx + t, cy + d, VEIL_CROSS)
+
+
+def veiled_statue(raw, pedestal_y, widest=10):
+    """A statue (its picture before the outline) veiled for Lent: everything over its pedestal's top
+    (`pedestal_y`) draped in linen, narrow at the head and falling wider to `widest` px either side of
+    its middle, a red cross on it; outlined."""
+    w, h = raw.get_size()
+    c = Canvas(w, h)
+    c.surface.blit(raw, (0, 0))
+    top = next(y for y in range(h) if any(raw.get_at((x, y)).a for x in range(w)))
+    cx = w // 2
+    for y in range(0, pedestal_y):
+        for x in range(w):
+            c.put(x, y, (0, 0, 0), 0)
+        if y < top:
+            continue
+        t = min(1.0, (y - top) / max(1, (pedestal_y - top) * 0.45))
+        half = round(2 + (widest - 2) * t)
+        for x in range(cx - half, cx + half + 1):
+            fold = (x - cx + half) % 4
+            k = (1.1, 1.0, 0.92, 0.86)[fold] if x < cx + half else 0.76
+            if y == pedestal_y - 1:
+                k *= 0.85                                  # its hem on the pedestal
+            c.put(x, y, shade(VEIL, k))
+    mid = top + (pedestal_y - top) * 2 // 5
+    for d in range(-3, 4):
+        c.put(cx + d, mid, VEIL_CROSS)
+        c.put(cx, mid + d, VEIL_CROSS)
+    return outlined(c.surface)
 
 
 def _consecration(c, cx, cy):
@@ -1321,9 +1379,18 @@ def font():
     return outlined(c.surface)
 
 
-def st_nicholas():
+NICHOLAS_PEDESTAL = 48          # the row of St Nicholas's picture (before its outline) his pedestal starts at
+
+
+def st_nicholas(veiled=False):
     """St Nicholas, patron of merchants and sailors, a painted statue on a stone pedestal: mitre, red
-    cope with gold orphreys, crozier, a hand raised to bless, three gold balls at his feet and a ship."""
+    cope with gold orphreys, crozier, a hand raised to bless, three gold balls at his feet and a ship.
+    `veiled`: under linen for Lent."""
+    raw = _st_nicholas_raw()
+    return veiled_statue(raw, NICHOLAS_PEDESTAL) if veiled else outlined(raw)
+
+
+def _st_nicholas_raw():
     c = Canvas(30, 76)
     cx = 15
     for y in range(48, 76):                                       # the pedestal
@@ -1360,7 +1427,7 @@ def st_nicholas():
         c.put(cx + 7, y, (90, 60, 40))
         if y < 46:
             c.put(cx + 8, y, (236, 232, 216))
-    return outlined(c.surface)
+    return c.surface
 
 
 VOTIVE_PLACES = 7              # candles on the pricket stand
@@ -1389,26 +1456,42 @@ def votive_candle(height, lit):
 
 
 def pricket(states):
-    """The iron pricket stand for votive candles, one place for each of `states` ('lit', 'stub' or
-    'empty'). Returns (surface, flame spots) in the surface's pixels."""
+    """The iron pricket stand for votive candles, one spike for each of `states` ('lit', 'stub' or
+    'empty'): a long tray with a rim and a drip pan under it on a twisted post, a tripod foot, and a little
+    box for the candles' pennies hung on the post. Returns (surface, flame spots) in the surface's pixels
+    (outline included; the game draws the candles itself, at `pricket_places`)."""
     n = len(states)
     W = 6 + n * 5
-    c = Canvas(W, 44)
-    for x in range(W):                                            # the tray and its drip pan
-        c.put(x, 16, shade(IRON, 1.4))
-        c.put(x, 17, IRON)
-        c.put(x, 18, shade(IRON, 0.7))
-    for y in range(18, 44):                                       # the legs, splayed
-        t = (y - 18) / 26
-        for base in (W // 2 - 1, W // 2 + 1):
-            x = round(base + (-1 if base < W // 2 else 1) * t * (W // 2 - 3))
-            c.put(x, y, IRON)
-    for x in range(W // 2 - 6, W // 2 + 7):
-        c.put(x, 32, IRON)
+    H = 44
+    c = Canvas(W, H)
+    cx = W // 2
+    for x in range(W):                                            # the tray, its rim and the drip pan
+        c.put(x, 16, shade(IRON, 1.9))
+        c.put(x, 17, shade(IRON, 1.3))
+        c.put(x, 18, IRON)
+    for x in range(2, W - 2):
+        c.put(x, 19, shade(IRON, 0.8))
+        c.put(x, 20, shade((214, 206, 186), 0.75) if x % 3 else shade(IRON, 0.7))   # old wax in the pan
+    for x in (0, W - 1):
+        c.put(x, 15, shade(IRON, 1.5))                            # the rim's ends turned up
+    for y in range(21, H - 4):                                    # the twisted post
+        c.put(cx - 1, y, shade(IRON, 1.5 if (y // 2) % 2 else 1.0))
+        c.put(cx, y, shade(IRON, 1.0 if (y // 2) % 2 else 1.5))
+    for i in range(7):                                            # the tripod foot
+        for dx in (-1, 1):
+            c.put(cx + dx * (1 + i), H - 5 + i // 2, IRON)
+            c.put(cx + dx * (1 + i), H - 4 + i // 2, shade(IRON, 0.7))
+        c.put(cx, H - 5 + i // 3, IRON)
+    for y in range(27, 33):                                       # the penny box on the post
+        for x in range(cx + 1, cx + 7):
+            col = shade(OAK, 1.1 if y == 27 else (0.75 if x == cx + 6 else 0.95))
+            if y == 28 and cx + 2 <= x <= cx + 5:
+                col = (30, 24, 20)                                # its slot
+            c.put(x, y, col)
     flames = []
     for i, state in enumerate(states):
         x = 4 + i * 5
-        c.put(x, 15, IRON)
+        c.put(x, 15, shade(IRON, 1.4))
         c.put(x, 14, IRON)
         if state == 'empty':
             continue

@@ -49,13 +49,19 @@ Its layers (build_tools/Interior_Painter/ makes its pictures, docs/interiors.md 
 A building of several floors is several interiors, each its own TMX, linked by their stairs; only the
 ground floor has `Exits` to the town. The map's own properties: `Display_name`, `Building` (the ground
 floor's interior name, which the town's building names in its `Interior`; a floor without it is its
-own building), `Wall_height`, the back wall's face in px (above the floor's top edge), and `Indoor_share`,
-how much of the daylight comes in, if not as much as in any house (models/interior/interior_light.py). Beside the TMX lie the room's pictures: `back_wall.png` (drawn with its bottom on
+own building), `Wall_height`, the back wall's face in px (above the floor's top edge), `Indoor_share`,
+how much of the daylight comes in, if not as much as in any house (models/interior/interior_light.py),
+`Muffle` and `Rain_muffle`, how loud the town and the rain on the roof are heard inside, if not as in any
+house, and `Critters`, the small creatures heard now and then ("sparrows, mice", or the church's
+"pigeons, mice"; models/interior/interior_sounds.py). Beside the TMX lie the room's pictures: `back_wall.png` (drawn with its bottom on
 the floor's top edge), `wall_tops.png` (as big as the map, drawn over everyone), the partitions' and
 each exit's `threshold_<id>.png`, and, if it has stained glass, `glass.png` (as big as the map: only the
 panes, drawn after the light as bright as the day). A piece of furniture whose catalog entry has `lamp`
 burns there all the time; one whose Tiled object has an `Epitaph` names the inscription it bears
-(models/epitaphs.py), as a ledger stone set in the floor.
+(models/epitaphs.py), as a ledger stone set in the floor. A piece's `alts` are its other pictures (the
+altar's frontal in each colour of the church's year, a statue veiled in Lent: models/interior/church_year.py,
+and `back_wall_lent.png` the back wall's), its `votives` the places of a pricket stand's candles
+(models/interior/votives.py) and its `says` the words a click on it gives.
 """
 
 import json
@@ -99,6 +105,12 @@ class Piece:
     lamp: Optional[Tuple[float, float]] = None
     #: The inscription it bears (a key of models/epitaphs.EPITAPHS), as a ledger stone's
     epitaph: str = ""
+    #: Its other pictures by name (paths), as the altar's frontals and a statue veiled for Lent (church_year.py)
+    alts: Dict[str, str] = field(default_factory=dict)
+    #: Where the candles of a pricket stand stand, in the room (models/interior/votives.py)
+    votives: List[Tuple[float, float]] = field(default_factory=list)
+    #: What a click on it says, for a piece that is only looked at
+    says: str = ""
 
     @property
     def sort_y(self) -> int:
@@ -221,6 +233,14 @@ class InteriorMap:
     glass: Optional[str] = None
     #: How much of the daylight comes in (the map's `Indoor_share`); None: as any house (interior_light.py)
     indoor_share: Optional[float] = None
+    #: The back wall in Lent, its statues veiled (`back_wall_lent.png`), if it has one (church_year.py)
+    back_wall_lent: Optional[str] = None
+    #: How loud the town and the rain on the roof are heard inside (the map's `Muffle`, `Rain_muffle`);
+    #: None: as in any house (interior_sounds.py)
+    muffle: Optional[float] = None
+    rain_muffle: Optional[float] = None
+    #: The small creatures heard in it now and then (the map's `Critters`: "sparrows, mice" if not given)
+    critters: Tuple[str, ...] = ("sparrows", "mice")
 
     # --- what MapPlayer.can_move_to asks of a map ---
 
@@ -330,6 +350,10 @@ def _furniture_piece(obj, catalog: Dict) -> Optional[Piece]:
     if entry.get("candle"):
         piece.candle = (x + entry["candle"][0], y + entry["candle"][1])
     piece.candles = [(x + cx, y + cy) for cx, cy in entry.get("candles", ())]
+    piece.votives = [(x + cx, y + cy) for cx, cy in entry.get("votives", ())]
+    piece.alts = {name: os.path.normpath(os.path.join(INTERIORS_PATH, file))
+                  for name, file in (entry.get("alts") or {}).items()}
+    piece.says = str(entry.get("says", ""))
     if entry.get("lamp"):
         piece.lamp = (x + entry["lamp"][0], y + entry["lamp"][1])
     piece.epitaph = str((obj.properties or {}).get("Epitaph", ""))
@@ -438,7 +462,14 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                        wall_tops=_picture(folder, "wall_tops.png"), edging=_picture(folder, "edging.png"),
                        wall_uses=wall_uses, wall_candles=wall_candles, figures=figures,
                        side_windows=side_windows, wall_lamps=wall_lamps, wall_glows=wall_glows, glass=_picture(folder, "glass.png"),
-                       indoor_share=float(props["Indoor_share"]) if "Indoor_share" in props else None)
+                       indoor_share=_float(props, "Indoor_share"), back_wall_lent=_picture(folder, "back_wall_lent.png"),
+                       muffle=_float(props, "Muffle"), rain_muffle=_float(props, "Rain_muffle"),
+                       critters=tuple(c.strip().lower() for c in str(props.get("Critters", "sparrows, mice")).split(",")
+                                      if c.strip()))
+
+
+def _float(props: Dict, name: str) -> Optional[float]:
+    return float(props[name]) if name in props else None
 
 
 _cache: Dict[str, InteriorMap] = {}

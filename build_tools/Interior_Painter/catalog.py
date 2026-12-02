@@ -18,7 +18,8 @@ the floor (a hearth ring, a fleece) and casts no shadow. `glow` is a second pict
 lighting, as the fire over the hearth; `candle` a spot giving light by night (`candles`, several); `lamp` a
 spot burning all the time; `votives` the places of a pricket stand's candles, which the player lights (the
 church); `alts` other pictures of the piece by name, as the altar's frontal in each colour of the church's
-year (written as `<key>_<name>.png`).
+year and a statue veiled for Lent (written as `<key>_<name>.png`); `says` the words a click on a piece only
+looked at gives.
 
 `paint_interiors.py` paints everything there is a painter for into assets/interiors/ and writes
 catalog.json there for the game (src/models/interior/interior_map.py reads it).
@@ -52,6 +53,8 @@ class PieceDef:
     #: For a piece the image model draws: its size in the room (px, the outline included) and what it is
     size: Optional[Tuple[int, int]] = None
     description: str = ''
+    #: What the player is told on clicking a piece that is only looked at (the church's font, its pulpit ...)
+    says: str = ''
     #: A floor whose tiles are cut from one repeating sheet: its variant is the tile's place, `(col % w) + (row
     #: % h) * w` for this (w, h), not a free pick (the flagstones, griffin_pieces.flag_sheet)
     by_place: Optional[Tuple[int, int]] = None
@@ -87,6 +90,10 @@ def _church_altar():
     surface, candles = cp.altar('green')
     alts = {name: cp.altar(name)[0] for name in cp.FRONTALS if name != 'green'}
     return surface, {'candles': candles, 'alts': alts}
+
+
+def _church_nicholas():
+    return cp.st_nicholas(), {'alts': {'veiled': cp.st_nicholas(veiled=True)}}
 
 
 def _church_pricket():
@@ -231,33 +238,45 @@ FURNITURE = (
 )
 
 CHURCH = (
-    PieceDef('church_altar', 'furniture', 'High altar', painter=_church_altar, depth=30, use='altar'),
+    PieceDef('church_altar', 'furniture', 'High altar', painter=_church_altar, depth=30, use='altar',
+             says="The high altar, its frontal in the colour of the season. Only the priest goes up to it."),
     PieceDef('church_stall_north', 'furniture', 'Choir stalls', painter=_only(lambda: cp.choir_stall(88, 'right')),
-             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88)),
+             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88), says='The choir stalls, their seats worn smooth. A carved face grins up from under one of them.'),
     PieceDef('church_stall_south', 'furniture', 'Choir stalls', painter=_only(lambda: cp.choir_stall(88, 'left')),
-             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88)),
-    PieceDef('church_lectern', 'furniture', 'Eagle lectern', painter=_only(cp.lectern), depth=8),
+             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88), says='The choir stalls, their seats worn smooth. A carved face grins up from under one of them.'),
+    PieceDef('church_lectern', 'furniture', 'Eagle lectern', painter=_only(cp.lectern), depth=8,
+             says="A brass eagle bears the great Bible on its wings, open at the day's reading."),
     PieceDef('church_screen_north', 'furniture', 'Rood screen',
-             painter=_only(lambda: cp.rood_screen(4 * 32, 'right')), depth=6),
+             painter=_only(lambda: cp.rood_screen(4 * 32, 'right')), depth=6,
+             says="Saints painted on the screen's panels, their faces rubbed pale by kisses."),
     PieceDef('church_screen_south', 'furniture', 'Rood screen',
-             painter=_only(lambda: cp.rood_screen(4 * 32, 'left')), depth=6),
-    PieceDef('church_pulpit', 'furniture', 'Pulpit', painter=_only(cp.pulpit), depth=12),
-    PieceDef('church_pew', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8)), depth=12),
+             painter=_only(lambda: cp.rood_screen(4 * 32, 'left')), depth=6,
+             says="Saints painted on the screen's panels, their faces rubbed pale by kisses."),
+    PieceDef('church_pulpit', 'furniture', 'Pulpit', painter=_only(cp.pulpit), depth=12,
+             says='The pulpit. Sermons from it are long, and longer in Lent.'),
+    PieceDef('church_pew', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8)), depth=12,
+             says="Oak pews with carved poppyheads. The front rows are the guilds', the back ones anyone's."),
     PieceDef('church_pew_initials', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8, 'initials')),
-             depth=12),
+             depth=12, says="Someone has cut his initials and his merchant's mark into the back of this pew."),
     PieceDef('church_pew_mended', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8, 'mended')),
-             depth=12),
-    PieceDef('church_font', 'furniture', 'Font', painter=_only(cp.font), depth=18),
-    PieceDef('church_st_nicholas', 'furniture', 'St Nicholas', painter=_only(cp.st_nicholas), depth=10),
+             depth=12, says='A pew mended with a board of newer oak. Someone kicked it in during a long sermon.'),
+    PieceDef('church_font', 'furniture', 'Font', painter=_only(cp.font), depth=18,
+             says='The font, where every child of the town is christened. Its cover is chained against thieves of holy water.'),
+    PieceDef('church_st_nicholas', 'furniture', 'St Nicholas', painter=_church_nicholas, depth=10,
+             says='St Nicholas, patron of sailors and merchants, with his three gold balls and a little ship.'),
     PieceDef('church_pricket', 'furniture', 'Pricket stand', painter=_church_pricket, depth=6, use='votive'),
     PieceDef('church_alms_chest', 'furniture', 'Alms chest', painter=_only(cp.alms_chest), depth=12, use='alms'),
     PieceDef('church_dole_table', 'furniture', 'Dole table', painter=_only(cp.dole_table), depth=10, use='dole'),
-    PieceDef('church_pier', 'furniture', 'Pier', painter=_only(cp.pier), depth=14),
-    PieceDef('church_tower_screen', 'furniture', 'Tower screen', painter=_only(lambda: cp.tower_screen(84)), depth=6),
+    PieceDef('church_pier', 'furniture', 'Pier', painter=_only(cp.pier), depth=14,
+             says='The tower arch. Somewhere above, in the dark, hang the bells.'),
+    PieceDef('church_tower_screen', 'furniture', 'Tower screen', painter=_only(lambda: cp.tower_screen(84)), depth=6,
+             says="The ringers' corner, shut off by an oak screen. It smells of rope and pigeons."),
     PieceDef('church_bell_rope', 'furniture', 'Bell rope', painter=_only(cp.bell_rope), solid=False, depth=4,
              use='bell'),
-    PieceDef('church_ladder', 'furniture', 'Ladder', painter=_only(cp.ladder), depth=6),
-    PieceDef('church_bier', 'furniture', 'Bier', painter=_only(cp.bier), depth=8),
+    PieceDef('church_ladder', 'furniture', 'Ladder', painter=_only(cp.ladder), depth=6,
+             says='A ladder up into the tower, its rungs white with pigeon droppings. Best not.'),
+    PieceDef('church_bier', 'furniture', 'Bier', painter=_only(cp.bier), depth=8,
+             says='The parish bier, waiting by the wall for whoever needs it next.'),
     PieceDef('church_ledger_brass', 'furniture', 'Ledger stone', painter=_only(lambda: cp.ledger('brass')),
              flat=True, solid=False, foot=(0, 0, 30, 58), use='read'),
     PieceDef('church_ledger_shield', 'furniture', 'Ledger stone', painter=_only(lambda: cp.ledger('shield')),

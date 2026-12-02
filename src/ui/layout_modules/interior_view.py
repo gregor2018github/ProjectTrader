@@ -16,7 +16,10 @@ in through the windows and the door as soft cones on the floor, dulled by the cl
 flickers and carries further by night, and a candle burns from dusk. A room with stained glass
 (models/interior/stained_glass.py, drawn by stained_glass_view.py) has the sun's coloured patches in its
 light, its glass drawn after the light as bright as the day, the shafts and dust in the air after that,
-and lamps that never go out (a church's sanctuary lamp).
+and lamps that never go out (a church's sanctuary lamp). A church's pieces show the church's year (the
+altar's frontal in the season's colour, the statues and the back wall veiled in Lent,
+models/interior/church_year.py), and its pricket stand the votive candles burning on it, the player's and
+the townsfolk's, each burning down and giving a little flickering light (models/interior/votives.py).
 """
 
 import math
@@ -33,7 +36,9 @@ from ...models.interior.interior_light import (
     CANDLE, INDOOR_SHARE, KITCHEN, candles_lit, door_light, flicker, hearth_light, indoor_light, kitchen_lit,
     window_light,
 )
+from ...models.interior.church_year import alt_for, veiled
 from ...models.interior.stained_glass import LAMP, lamp_strength, side_glow
+from ...models.interior.votives import candles_now
 from .stained_glass_view import add_patches, draw_glass, draw_shafts
 from .drowsy_view import draw_drowsy_view
 from .effect_circles import draw_effect_circles
@@ -83,6 +88,10 @@ FLAME_STRETCH = 0.14                     # how much taller or shorter they lick 
 FIGURE_HEIGHT = 56                       # px of the room a figure stands, as tall as the player's sprite
 DOOR = (112, 76, 46)                     # a door inside without its pictures yet, drawn as a leaf
 DOOR_HEIGHT = 34                         # px of the room a shut door's leaf stands up
+#: A votive candle on a pricket stand: how tall when new (px of the room), its wax, and the light it gives
+VOTIVE_TALL = 9
+VOTIVE_WAX = ((236, 230, 208), (204, 196, 176))
+VOTIVE_LIGHT = (44, (118, 82, 42))
 
 def place_camera(camera: 'Camera', interior: 'InteriorMap', feet: Tuple[float, float]) -> None:
     """Centre the room in the view where it fits; otherwise follow the feet, kept to the room."""
@@ -147,6 +156,12 @@ class RoomArt:
         #: where lamps burn all the time, and the room's glass (drawn after the light), if it has any
         self.lamps: List[Tuple[float, float]] = []
         self.glass: Optional[Sprite] = None
+        #: a piece's other pictures by name, by the id of its own sprite (models/interior/church_year.py)
+        self.alts: Dict[int, Dict[str, Sprite]] = {}
+        #: the back wall in Lent, if the room has one
+        self.back_wall_lent: Optional[Sprite] = None
+        #: each pricket stand's sort y and the places of its candles, in the room
+        self.votive_stands: List[Tuple[float, List[Tuple[float, float]]]] = []
         self._load()
         self._make_cones()
 
@@ -186,6 +201,9 @@ class RoomArt:
         wall = picture(interior.back_wall)
         if wall is not None:
             self.back_wall = Sprite(wall, (interior.floor.left, interior.floor.top - interior.wall_height))
+        lent = picture(interior.back_wall_lent)
+        if lent is not None:
+            self.back_wall_lent = Sprite(lent, (interior.floor.left, interior.floor.top - interior.wall_height))
         tops = picture(interior.wall_tops)
         if tops is not None:
             self.wall_tops = Sprite(tops, (0, 0))
@@ -209,7 +227,14 @@ class RoomArt:
             elif piece.flat:
                 self.flat.append(Sprite(image, (x, y)))
             else:
-                self.standing.append((piece.sort_y, Sprite(image, (x, y))))
+                sprite = Sprite(image, (x, y))
+                self.standing.append((piece.sort_y, sprite))
+                alts = {name: Sprite(alt, (x, y)) for name, path in piece.alts.items()
+                        for alt in (picture(path),) if alt is not None}
+                if alts:
+                    self.alts[id(sprite)] = alts
+            if piece.votives:
+                self.votive_stands.append((piece.sort_y, list(piece.votives)))
             glow = picture(piece.glow)
             if glow is not None:
                 self.glows.append(Sprite(glow, piece.glow_pos))
@@ -405,9 +430,11 @@ def draw_interior_view(screen: pygame.Surface, game_map: 'GameMap', view_rect: p
     rooms = getattr(game_state.game, "rooms", None)
     shut = frozenset(rooms.shut_windows(interior.name)) if rooms is not None else frozenset()
     fire_lit = rooms.fire_lit(interior.name) if rooms is not None else True
+    own = rooms.votives(interior.name, game_state.date) if rooms is not None else {}
+    votives = candles_now(own, game_state.date, votive_places(art), seed=interior.name)
     _draw_room(screen, content, interior, art, to_screen, scale, game_state.date, player.feet[1], draw_player,
                clouds=getattr(weather, "clouds", 0.0), storm=getattr(weather, "storm", 0.0),
-               seconds=pygame.time.get_ticks() / 1000.0, shut=shut, fire_lit=fire_lit)
+               seconds=pygame.time.get_ticks() / 1000.0, shut=shut, fire_lit=fire_lit, votives=votives)
     # The name of what the pointer is over, if it can be used (helper_modules/interior_menus.py)
     if game_state.info_window is None and getattr(game_state, "time_level", 3) > 1:
         _draw_hovered(screen, game_map, view_rect, game_state, rect)
@@ -422,15 +449,61 @@ def draw_interior_view(screen: pygame.Surface, game_map: 'GameMap', view_rect: p
     screen.set_clip(old_clip)
 
 
+class _Votive:
+    """A votive candle standing on a pricket stand's place, `height` px of the room tall."""
+
+    def __init__(self, place: Tuple[float, float], height: int):
+        self.place = place
+        self.height = height
+
+    def draw(self, screen: pygame.Surface, to_screen, scale: float) -> None:
+        x, y = self.place
+        pixel = max(1, round(scale))
+        for column, colour in enumerate(VOTIVE_WAX):
+            sx, sy = to_screen(x + column, y - self.height)
+            screen.fill(colour, pygame.Rect(sx, sy, pixel, max(1, round(self.height * scale))))
+        sx, sy = to_screen(x, y)
+        screen.fill(VOTIVE_WAX[0], pygame.Rect(sx - pixel, sy - pixel, pixel * 3, pixel))   # the drip on the tray
+
+    @property
+    def flame(self) -> Tuple[float, float]:
+        """Where its flame's foot is, in the room."""
+        return self.place[0] + 1, self.place[1] - self.height
+
+
+def votive_candles(interior: 'InteriorMap', art: RoomArt, lit: Dict[int, float]) -> List[Tuple[float, '_Votive']]:
+    """The candles burning on the room's pricket stands, each with the sort y it stands at: `lit` gives how much
+    of the candle on each place is left, the places numbered through all the room's stands in order."""
+    found = []
+    index = 0
+    for sort_y, places in art.votive_stands:
+        for place in places:
+            if index in lit:
+                found.append((sort_y + 0.5, _Votive(place, max(2, round(VOTIVE_TALL * lit[index])))))
+            index += 1
+    return found
+
+
+def votive_places(art: RoomArt) -> int:
+    return sum(len(places) for _, places in art.votive_stands)
+
+
 def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'InteriorMap', art: RoomArt,
                to_screen, scale: float, moment, player_y: Optional[float] = None, draw_player=None,
                clouds: float = 0.0, storm: float = 0.0, seconds: float = 0.0,
-               shut: frozenset = frozenset(), fire_lit: bool = True) -> None:
+               shut: frozenset = frozenset(), fire_lit: bool = True,
+               votives: Optional[Dict[int, float]] = None) -> None:
     """The room as it is at `moment` under `clouds` and `storm`, onto `content`: everything but the drowsy
     view and the circles. The player, if `draw_player` is given (it draws him and returns his picture and
     where it went), stands at `player_y` among the furniture;
     `seconds` moves the fire's flicker. The windows whose ids are in `shut` have their shutters shut; the
-    fire burns if `fire_lit` (models/interior/room_state.py)."""
+    fire burns if `fire_lit` (models/interior/room_state.py). `votives` are the candles burning on its
+    pricket stands (`votive_candles`; the townsfolk's alone if not given). A piece with other pictures
+    shows the one the church's year calls for (models/interior/church_year.py), and in Lent the back wall
+    is the one with its statues veiled."""
+    if votives is None:
+        votives = candles_now({}, moment, votive_places(art), seed=interior.name)
+    candles = votive_candles(interior, art, votives)
 
     def rect(r: pygame.Rect) -> pygame.Rect:
         x0, y0 = to_screen(r.left, r.top)
@@ -448,7 +521,7 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         put(sprite)
     _draw_sky(screen, interior, rect, moment, clouds, storm, shut)
     if art.back_wall is not None:
-        put(art.back_wall)
+        put(art.back_wall_lent if art.back_wall_lent is not None and veiled(moment) else art.back_wall)
     else:
         _draw_back_wall(screen, interior, rect)
     for window_id in shut:
@@ -462,6 +535,7 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         door_shut = door.id in interior.shut_doors or door.id not in interior.open_doors
         sprite = shut_sprite if door_shut else open_sprite
         queue.append((door.rect.bottom, sprite if sprite is not None else (door, door_shut)))
+    queue += candles
     if draw_player is not None:
         queue.append((player_y, None))
     drawn_player = None
@@ -469,7 +543,11 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         if thing is None:
             drawn_player = draw_player()
         elif isinstance(thing, Sprite):
-            put(thing)
+            alts = art.alts.get(id(thing))
+            name = alt_for(alts, moment) if alts else None
+            put(alts[name] if name else thing)
+        elif isinstance(thing, _Votive):
+            thing.draw(screen, to_screen, scale)
         elif isinstance(thing, tuple):
             _draw_door(screen, *thing, rect)
         else:
@@ -479,7 +557,8 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         put(art.wall_tops)
     else:
         _draw_wall_tops(screen, interior, rect)
-    _apply_light(screen, content, interior, art, to_screen, scale, moment, clouds, storm, seconds, shut, fire_lit)
+    _apply_light(screen, content, interior, art, to_screen, scale, moment, clouds, storm, seconds, shut, fire_lit,
+                 [candle.flame for _, candle in candles])
     # The glass, the light's shafts and the lamps give light: after it, the player's lit pixels put back over them
     if art.glass is not None or interior.side_windows or art.lamps:
         over = _lit_copy(screen, *drawn_player) if drawn_player is not None else None
@@ -514,6 +593,12 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
             _draw_candle_flame(screen, to_screen(x - 1, y - 4), scale)
             radius, colour = CANDLE_GLOW
             _add_glow(screen, to_screen(x, y), round(radius * scale), colour)
+    for _, candle in candles:                       # the votives burn by day and night alike
+        x, y = candle.flame
+        _draw_candle_flame(screen, to_screen(x - 1, y - 4), scale)
+        radius, colour = CANDLE_GLOW
+        _add_glow(screen, to_screen(x, y - 2), round(radius * scale * 0.8),
+                  tuple(round(c * flicker(seconds * 1.3, x)) for c in colour))
 
 
 def _lit_copy(screen: pygame.Surface, sprite: pygame.Surface, at: Tuple[int, int]):
@@ -529,7 +614,7 @@ def _lit_copy(screen: pygame.Surface, sprite: pygame.Surface, at: Tuple[int, int
 
 
 def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0, shut=frozenset(),
-                 fire_lit: bool = True) -> pygame.Surface:
+                 fire_lit: bool = True, votives: Optional[Dict[int, float]] = None) -> pygame.Surface:
     """The whole room at `moment`, `scale` times its own size, with nobody in it (the Sprite Manager's
     room preview, build_tools/Sprite_Manager/view_interiors.py; the how-to sheet's pictures)."""
     w, h = interior.pixel_size
@@ -540,7 +625,7 @@ def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0, shut=froze
         return round(x * scale), round(y * scale)
 
     _draw_room(picture, picture.get_rect(), interior, art_for(interior), to_screen, scale, moment,
-               shut=frozenset(shut), fire_lit=fire_lit)
+               shut=frozenset(shut), fire_lit=fire_lit, votives=votives)
     return picture
 
 
@@ -720,7 +805,7 @@ def _draw_candle_flame(screen: pygame.Surface, at: Tuple[int, int], scale: float
 
 
 def _apply_light(screen, content, interior, art, to_screen, scale, moment, clouds=0.0, storm=0.0,
-                 seconds=0.0, shut=frozenset(), fire_lit=True) -> None:
+                 seconds=0.0, shut=frozenset(), fire_lit=True, votive_flames=()) -> None:
     """Multiply the room by its light: the indoor light, the daylight's cones, the fire's and candles' glow."""
     light = pygame.Surface(content.size)
     share = interior.indoor_share if interior.indoor_share is not None else INDOOR_SHARE
@@ -774,5 +859,13 @@ def _apply_light(screen, content, interior, art, to_screen, scale, moment, cloud
             cx, cy = to_screen(x, y)
             radius_px = round(radius * scale)
             light.blit(_glow(radius_px, colour), (cx - origin[0] - radius_px, cy - origin[1] - radius_px),
+                       special_flags=pygame.BLEND_RGB_ADD)
+    if votive_flames:                               # the votive candles together, flickering a little
+        radius, colour = VOTIVE_LIGHT
+        radius_px = round(radius * scale)
+        for x, y in votive_flames:
+            lit = _quantised(tuple(c * flicker(seconds * 1.3, x) for c in colour))
+            cx, cy = to_screen(x, y)
+            light.blit(_glow(radius_px, lit), (cx - origin[0] - radius_px, cy - origin[1] - radius_px),
                        special_flags=pygame.BLEND_RGB_ADD)
     screen.blit(light, origin, special_flags=pygame.BLEND_RGB_MULT)

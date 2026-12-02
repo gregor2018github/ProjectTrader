@@ -8,13 +8,19 @@ player stands (`hearth_volume`, HEARTH_VOLUME_BY_DISTANCE in tiles).
 And the house's own small life (`HouseSounds`, owned by Game): now and then, once in CRITTER_EVERY_HOURS of
 game time spent inside, the sparrows in the thatch chirp (by day, `sparrow_thatch_*`) or the mice in the
 walls squeak or scurry (`mouse_*`, more by night, MICE_BY_NIGHT), never the same sound twice running, near
-or far by chance, a little to one side. The sounds are synthesised by
-build_tools/Sound_Synth/house_critters.py.
+or far by chance, a little to one side; in a church the pigeons in the tower coo and clatter their wings
+instead of the sparrows (`pigeon_*`). The sounds are synthesised by build_tools/Sound_Synth/house_critters.py
+and church_pigeons.py.
 
 Behind an inn's door marked `Snores` (InnerDoor.snores) a sleeper snores by night (`Snoring`, owned by Game):
 once in SNORE_EVERY_MINUTES of game time spent on that floor between SNORE_FROM and SNORE_TO by the sun
 hour, a `snore_*` (synthesised by build_tools/Sound_Synth/snoring.py), as loud as the player is near the
 nearest such door (SNORE_VOLUME_BY_DISTANCE) and from its side.
+
+The church bell (`bell_volume`) is heard by the player's place in the town, through the walls of any
+building they are in, and loudest under the tower in the church itself. A room's own `Muffle`,
+`Rain_muffle` and `Critters` (models/interior/interior_map.py) change how it sounds: the church is heard
+through stone, its roof is high, and pigeons coo in its tower instead of the thatch's sparrows.
 """
 
 import datetime
@@ -47,6 +53,10 @@ SNORE_FROM, SNORE_TO = 21.5, 5.5
 #: A snore's loudness by the player's distance from the door, in tiles
 SNORE_VOLUME_BY_DISTANCE = ((0.0, 0.55), (2.0, 0.4), (5.0, 0.16), (9.0, 0.04), (12.0, 0.0))
 SNORE_PAN = 0.5
+#: The church bell heard from inside: in the church itself the tower is overhead, louder than anywhere out
+#: of doors; through another building's walls at this share of what it would be outside
+BELL_IN_CHURCH = 0.55
+BELL_INDOORS = 0.5
 
 
 def hearth_volume(interior, feet: Tuple[float, float]) -> float:
@@ -59,12 +69,23 @@ def hearth_volume(interior, feet: Tuple[float, float]) -> float:
     return by_steps(HEARTH_VOLUME_BY_DISTANCE, tiles)
 
 
-def critter_kind(moment: datetime.datetime, rng: random.Random) -> str:
-    """'sparrow' or 'mouse', by the hour: sparrows only while they are about, mice likelier by night."""
+#: A room's critters (the map's `Critters`, in the plural) and the sounds' kind (`<kind>_*`, by day or by night)
+DAY_CRITTERS = {"sparrows": "sparrow", "pigeons": "pigeon"}
+NIGHT_CRITTERS = {"mice": "mouse"}
+
+
+def critter_kind(moment: datetime.datetime, rng: random.Random,
+                 critters: Tuple[str, ...] = ("sparrows", "mice")) -> Optional[str]:
+    """Which of the room's `critters` is heard: a day bird ('sparrow' in the thatch, 'pigeon' in a tower) only
+    while they are about, 'mouse' likelier by night; None if the room has none to be heard now."""
     day = by_steps(SPARROWS_BY_HOUR, sun_hour(moment))
-    sparrow_weight = day
-    mouse_weight = 1.0 + (MICE_BY_NIGHT - 1.0) * (1.0 - day)
-    return "sparrow" if rng.random() * (sparrow_weight + mouse_weight) < sparrow_weight else "mouse"
+    bird = next((DAY_CRITTERS[c] for c in critters if c in DAY_CRITTERS), None)
+    mouse = next((NIGHT_CRITTERS[c] for c in critters if c in NIGHT_CRITTERS), None)
+    bird_weight = day if bird else 0.0
+    mouse_weight = (1.0 + (MICE_BY_NIGHT - 1.0) * (1.0 - day)) if mouse else 0.0
+    if bird_weight + mouse_weight <= 0:
+        return None
+    return bird if rng.random() * (bird_weight + mouse_weight) < bird_weight else mouse
 
 
 class HouseSounds:
@@ -79,14 +100,17 @@ class HouseSounds:
         self.rng = rng or random.Random()
         self.kinds = {
             "sparrow": [s for name, s in sorted(sounds.items()) if name.startswith("sparrow_thatch")],
+            "pigeon": [s for name, s in sorted(sounds.items()) if name.startswith("pigeon_")],
             "mouse": [s for name, s in sorted(sounds.items()) if name.startswith("mouse_")],
         }
         self.last: Optional[pygame.mixer.Sound] = None
         self.wait = self.rng.uniform(*CRITTER_EVERY_HOURS)
         self.clock = MapClock()
 
-    def update(self, now: datetime.datetime, inside: bool) -> Optional[str]:
-        """Count the game time spent inside (shown and not paused) and make a sound when due; its kind, or None."""
+    def update(self, now: datetime.datetime, inside: bool,
+               critters: Tuple[str, ...] = ("sparrows", "mice")) -> Optional[str]:
+        """Count the game time spent inside (shown and not paused) and make a sound of the room's `critters`
+        when due; its kind, or None."""
         hours = self.clock.hours(now, inside)
         if hours <= 0:
             return None
@@ -94,8 +118,9 @@ class HouseSounds:
         if self.wait > 0:
             return None
         self.wait = self.rng.uniform(*CRITTER_EVERY_HOURS)
-        kind = critter_kind(now, self.rng)
-        self.play(kind)
+        kind = critter_kind(now, self.rng, critters)
+        if kind is not None:
+            self.play(kind)
         return kind
 
     def play(self, kind: str) -> None:
@@ -171,3 +196,14 @@ class Snoring:
         if channel:
             channel.set_volume(volume * min(1.0, 1.0 - pan), volume * min(1.0, 1.0 + pan))
             channel.play(sound)
+
+
+def bell_volume(loudest: float, distance: float, reach: float, inside: bool = False,
+                in_church: bool = False) -> float:
+    """How loud the church bell is: `loudest` at the church's walls falling away to nothing at `reach` px
+    off (`distance`, from where the player is in the town), at BELL_INDOORS of that indoors, and
+    BELL_IN_CHURCH under the tower inside the church."""
+    if in_church:
+        return BELL_IN_CHURCH
+    volume = loudest * (1.0 - distance / reach) if distance < reach else 0.0
+    return volume * BELL_INDOORS if inside else volume
