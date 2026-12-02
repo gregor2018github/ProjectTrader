@@ -132,6 +132,8 @@ class Chicken(Animal):
         self._waypoints: List[Tuple[float, float]] = []
         self._routed_for: Optional[Tuple[float, float]] = None
         self.fleeing = False
+        #: Where the player stood at the last update: only a player moving near scares it
+        self._player_was: Optional[Tuple[float, float]] = None
         self.frame_index = 0
         self.frame_timer = 0.0
         #: "cluck" or "alarm" when it has just made a sound (game.py plays it), else None
@@ -459,9 +461,12 @@ class Chicken(Animal):
                 self.heart_age = None
         if now is not None:
             self._keep_hours(now)
+        player_was, self._player_was = self._player_was, player_feet
         if self.state == "inside":
             return
-        if (player_feet is not None and not self.fleeing and self.calm_s <= 0 and self.state not in CLIMBING
+        # A player standing still scares nobody, even one the chicken wanders up to
+        player_moved = player_feet is not None and player_was is not None and player_feet != player_was
+        if (player_moved and not self.fleeing and self.calm_s <= 0 and self.state not in CLIMBING
                 and math.dist(self.feet, player_feet) < FLEE_TILES * self.tile_size):
             self._flee_from(player_feet)
         if self.state in WALKING:

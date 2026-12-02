@@ -153,6 +153,7 @@ def test_it_runs_from_the_player_and_stays_in_its_pen_doing_so():
     chicken = _chicken()
     chicken.place_feet(PEN.centerx, PEN.centery)
     player = (PEN.centerx + TILE * 0.5, PEN.centery)
+    chicken.update(1 / 60, (player[0] + 2, player[1]))     # the player steps up to it
     chicken.update(1 / 60, player)
     assert chicken.fleeing and chicken.wants_sound == "alarm"
     for _ in range(60):
@@ -160,6 +161,15 @@ def test_it_runs_from_the_player_and_stays_in_its_pen_doing_so():
     assert math.dist(chicken.feet, player) > FLEE_TILES * TILE
     assert chicken.feet[0] < player[0]              # away from the player, to the west
     assert PEN.collidepoint(chicken.feet)
+
+
+def test_a_player_standing_still_does_not_scare_it():
+    chicken = _chicken()
+    chicken.place_feet(PEN.centerx, PEN.centery)
+    player = (PEN.centerx + TILE * 0.5, PEN.centery)
+    for _ in range(60):
+        chicken.update(1 / 60, player)
+    assert not chicken.fleeing
 
 
 def test_it_faces_the_way_it_walks():
