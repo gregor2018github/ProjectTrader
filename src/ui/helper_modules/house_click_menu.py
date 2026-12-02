@@ -31,6 +31,8 @@ HOVER_OFFSET_Y = 0  # Pixel offset upwards
 HOVER_TINT = (245, 245, 220, 160)  # Beige with transparency
 #: The wells' menu option filling the player's bucket (water_bucket.py)
 FILL_BUCKET_OPTION = "Fill Your Bucket"
+#: A house for sale to live in (models/institutions/home.py)
+BUY_HOME_OPTION = "Buy This House"
 # Something waiting to be done there (the chopping stump while today's wood is not chopped):
 # a soft golden halo, breathing slowly; the hover's beige takes over under the mouse
 AVAILABLE_TINT = (255, 214, 110, 150)         # see-through, like the hover's beige
@@ -411,6 +413,7 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
     from ...models.institutions.bank import Bank
     from ...models.institutions.well import Well
     from ...models.institutions.warehouse import Warehouse
+    from ...models.institutions.home import Home
     
     # With the shepherdess's sheep on the leash, the buildings wait (models/lost_sheep.py)
     if blocks_buildings(game_state):
@@ -428,8 +431,9 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
     # only offered with the debug overlay on
     options = ["Debug"] if settings_store.get("show_map_debug") else []
 
-    # Only show Knock option if building name starts with "House"
-    if house.name and house.name.startswith("House"):
+    # Only show Knock option if building name starts with "House"; a house for the player
+    # to buy stands empty, and once bought it is theirs
+    if house.name and house.name.startswith("House") and not isinstance(house, Home):
         options.insert(0, "Knock")
     
     # The merchants' guild keeps the ranks: the same overview as the rank in the top bar
@@ -510,6 +514,10 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
     if isinstance(house, Warehouse) and not house.is_owned:
         options.insert(0, "Buy Building")
 
+    # A house to live in (models/institutions/home.py); once owned, "Rest" above
+    if isinstance(house, Home) and not house.is_owned:
+        options.insert(0, BUY_HOME_OPTION)
+
     if isinstance(house, Warehouse) and house.is_owned:
         options.insert(0, "Manage Inventory")
 
@@ -567,6 +575,11 @@ def show_house_menu(game_state: 'GameState', house: 'House', click_pos: Tuple[in
         if option_text == "Rest":
             from .rest_window import open_rest_window
             open_rest_window(game_state)
+            return
+
+        if option_text == BUY_HOME_OPTION and isinstance(house, Home) and not house.is_owned:
+            from .buy_building_dialog import open_buy_building_dialog
+            open_buy_building_dialog(game_state, house)
             return
 
         if option_text == "Buy Building" and isinstance(house, Warehouse) and not house.is_owned:

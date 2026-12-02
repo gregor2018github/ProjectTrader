@@ -15,6 +15,8 @@ BIRD_GOOD = "Chicken"  # what a slot holding a live chicken of the farm says it 
 #: Depot.properties' key for the farm land bought from the town, a record per plot (see LAND)
 LAND = "land"
 LAND_PLOT_NAME = "Farm Plot"
+#: Depot.properties' key for the houses bought to live in, a record each (see HOMES)
+HOMES = "houses"
 
 Storage = Tuple[Any, List[Dict[str, Any]], int, Optional[List[str]]]  # key, slots, slot size, goods it accepts
 
@@ -61,7 +63,7 @@ class Depot:
             "churches": [],
             "castles": [],
             "town_halls": [],
-            "houses": []
+            HOMES: []
         }
         self.expenditures: float = 0                    # current expenditures
         self.income: float = 0                          # current income
@@ -921,6 +923,46 @@ class Depot:
             "PROPERTY",
             f"Purchased {warehouse.display_name or warehouse.name} for {warehouse.buy_price:,}g (+{warehouse.buy_slots} slots of {warehouse.buy_slot_size})"
         )
+        return True
+
+    # HOMES
+    # A house bought to live in (models/institutions/home.py) is a property
+    # record in properties[HOMES], valued at what it cost that day (its price
+    # follows the economy, models/home_price.py), so it counts in the property
+    # value, net wealth, the building count and the merchant rank like a
+    # warehouse; it holds no goods.
+
+    def home_entries(self) -> List[Dict[str, Any]]:
+        """The owned homes' records, in the order they were bought."""
+        return [e for e in self.properties.get(HOMES, []) if isinstance(e, dict)]
+
+    def owns_home(self, tmx_id: int) -> bool:
+        return any(e.get("tmx_id") == tmx_id for e in self.home_entries())
+
+    def buy_home(self, home: Any, price: float, game_state: Any) -> bool:
+        """Buy a house to live in at today's `price`, booked as a property expense.
+
+        Returns:
+            bool: True if bought; False, and nothing paid, without the money or if it is owned already.
+        """
+        if self.owns_home(home.tmx_id):
+            return False
+        if self.money < price:
+            game_state.show_hint("Not enough money to buy this house.")
+            return False
+        self.money -= price
+        self.expenditures += price
+        self.property_expenditures += price
+        home.is_owned = True
+        name = home.display_name or home.name
+        self.properties.setdefault(HOMES, []).append({
+            "tmx_id": home.tmx_id,
+            "name": name,
+            "buy_price": float(price),
+        })
+        self.stats.properties_bought += 1
+        on_money_spent(game_state, price)
+        game_state.log_event("PROPERTY", f"Bought the {name} as a home for {price:,.0f}g")
         return True
 
     # STORAGE SLOTS

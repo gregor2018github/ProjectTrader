@@ -15,6 +15,7 @@ import pygame
 from ....models.house import House
 from ....models.institutions.bank import Bank
 from ....models.institutions.church import Church
+from ....models.institutions.home import Home
 from ....models.institutions.market import Market
 from ....models.institutions.mill import Mill
 from ....models.institutions.town import Town
@@ -39,6 +40,8 @@ class PlanBuilding:
     def describe(self) -> str:
         """A second line for the tooltip, or an empty string."""
         house = self.house
+        if isinstance(house, Home):
+            return "Your home" if house.is_owned else "A house for sale"
         if self.kind == "dwelling" and house.max_inhabitants:
             return f"Room for {house.max_inhabitants} souls"
         if self.kind == "warehouse":

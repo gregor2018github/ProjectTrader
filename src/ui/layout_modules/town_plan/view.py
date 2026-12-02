@@ -418,7 +418,7 @@ class TownPlan:
                 glyphs.wash_rect(screen, PAPER, 150, r)
                 pygame.draw.line(screen, INK_FADED, r.topleft, r.bottomright)
                 pygame.draw.line(screen, INK_FADED, r.bottomleft, r.topright)
-            elif ((building.kind == "warehouse" and getattr(building.house, "is_owned", False))
+            elif ((building.kind in ("warehouse", "dwelling") and getattr(building.house, "is_owned", False))
                   or self._is_shop_storage(building, game_state)):
                 pygame.draw.rect(screen, GOLD_INK, r.inflate(6, 6), 2)
         if hovered is not None:

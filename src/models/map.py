@@ -30,6 +30,7 @@ from .institutions.mill import Mill
 from .institutions.bank import Bank
 from .institutions.well import Well
 from .institutions.warehouse import Warehouse
+from .institutions.home import Home
 from .tree import Tree
 from .bridge import Bridge, DEFAULT_RAIL_TILES, off_deck_parts
 from .fishing_spot import FishingSpot
@@ -275,8 +276,11 @@ class TMXMap:
         self._load_doors()
         self._load_homebodies()
         self._settle_shepherdess()
-        # A homebody's door is his: nobody else is sent out of it or into it
+        # A homebody's door is his: nobody else is sent out of it or into it; nor out of or into
+        # a house for the player to buy (institutions/home.py), which stands empty
         taken = {homebody.door.id for homebody in self.homebodies}
+        taken |= {door.id for house in self.houses if isinstance(house, Home)
+                  for door in getattr(house, "doors", ())}
         self.street_life: StreetLife = StreetLife([door for door in self.doors if door.id not in taken],
                                                   townsfolk, self.nav)
         # They are ordinary NPCs for drawing, clicking and updating; only the
@@ -829,6 +833,30 @@ class TMXMap:
                             name=obj.name,
                             house_class=obj_class,
                             scale=scale
+                        )
+                    elif obj.properties.get('Buy_type') == 'Home':
+                        # A house the player may buy to live in (institutions/home.py)
+                        house = Home(
+                            x=obj.x,
+                            y=obj.y,
+                            file_name=file_name,
+                            tiles_to_right=tiles_to_right,
+                            tiles_up=tiles_up,
+                            collision_to_right=collision_to_right,
+                            collision_up=collision_up,
+                            tile_size=self.tile_size,
+                            col_margin_right_pixel=col_margin_right,
+                            col_margin_left_pixel=col_margin_left,
+                            col_margin_up_pixel=col_margin_up,
+                            col_margin_down_pixel=col_margin_down,
+                            max_inhabitants=max_inhabitants,
+                            has_max_inhabitants_property=has_max_inhabitants_property,
+                            name=obj.name,
+                            house_class=obj_class,
+                            buy_price=int(obj.properties.get('Buy_price', 0)),
+                            buy_unlock=str(obj.properties.get('Buy_unlock', 'buy_buildings')),
+                            tmx_id=int(obj.id),
+                            scale=scale,
                         )
                     elif obj.properties.get('Buy_type') is not None:
                         house = Warehouse(

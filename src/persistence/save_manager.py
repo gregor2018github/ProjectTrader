@@ -31,7 +31,7 @@ from ..models import inn_rooms
 from ..models.player_names import name_of_save
 from ..models.figurines.humans.hair import DEFAULT_HAIR, hair_key
 from ..models.statistics import Statistics
-from ..models.depot import LAND
+from ..models.depot import HOMES, LAND
 
 from ..config.constants import MARKET_FEE_RATE, PRICE_TICK_MINUTES, DEFAULT_QUICKTRADE_SLOTS, TOP_BAR_DEFAULT_PINS, SAVES_PATH, SAVE_SECRET_KEY, STARTING_STORAGE_SLOTS, PACK_SLOTS
 
@@ -615,6 +615,7 @@ def apply_save_data(data: Dict[str, Any], game_state: Any, player: Any, depot: A
     depot.properties = {k: list(v) for k, v in d["properties"].items()}
     # A save from before land was property has no land records (Game.sync_land_property fills them in)
     depot.properties.setdefault(LAND, [])
+    depot.properties.setdefault(HOMES, [])
     depot.expenditures = d["expenditures"]
     depot.income = d["income"]
     depot.transaction_expenditures = d["transaction_expenditures"]

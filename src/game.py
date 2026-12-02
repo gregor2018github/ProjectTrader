@@ -440,8 +440,8 @@ class Game:
         self.screen.blit(self._fade_cover, (0, 0))
 
     def restore_owned_buildings(self) -> None:
-        """After loading a save, mark the Warehouse objects on the map as owned or
-        not by the tmx_ids stored in depot.properties["warehouses"] (both ways: a
+        """After loading a save, mark the Warehouse objects (and the homes, Home) on the map as owned or
+        not by the tmx_ids stored in depot.properties["warehouses"] (["houses"]) (both ways: a
         save loaded while playing may own fewer than the session did), and settle
         the goods into their storage slots."""
         from .models.institutions.warehouse import Warehouse
@@ -450,11 +450,15 @@ class Game:
             for entry in self.depot.properties.get("warehouses", [])
             if isinstance(entry, dict) and "tmx_id" in entry
         }
+        from .models.institutions.home import Home
         layouts = {}
         for house in self.game_map.tmx_map.houses:
             if isinstance(house, Warehouse):
                 layouts[house.tmx_id] = (house.buy_slots, house.buy_slot_size)
                 house.is_owned = house.tmx_id in owned_ids
+            elif isinstance(house, Home):
+                # A house bought to live in (Depot.buy_home)
+                house.is_owned = self.depot.owns_home(house.tmx_id)
         self.depot.settle_storage(layouts)
 
     def _update_player_market_area(self) -> None:

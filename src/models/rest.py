@@ -8,7 +8,8 @@ worse. Resting brings it down by `REST_RECOVERY_PER_HOUR` an hour, so a night's
 `FULL_REST_HOURS` (8) clears it whatever it was.
 
 The first place to rest is Uncle Gared's shop (`intro.SHOP_HOUSE`), once he has
-been found (the intro is done); the others are rooms booked at the inns, rested in
+been found (the intro is done); then any house the player has bought to live in
+(`institutions/home.py`, `Depot.buy_home`); the others are rooms booked at the inns, rested in
 only until the booking is up (models/inn_rooms.py, the `until` of the limits here). The house
 menu offers "Rest", which opens the
 clock (`ui/helper_modules/rest_window.py`) to choose how long, in steps of
@@ -46,7 +47,11 @@ _SUNRISE_SEARCH_MINUTES = 5
 
 
 def can_rest_at(house: Any, intro: Optional[Any]) -> bool:
-    """Whether the player may rest in this building: the uncle's shop, once he has been found."""
+    """Whether the player may rest in this building: the uncle's shop, once he has been found,
+    or a house the player has bought to live in (institutions/home.py)."""
+    from .institutions.home import Home
+    if isinstance(house, Home):
+        return house.is_owned
     return is_found_shop(house, intro)
 
 
