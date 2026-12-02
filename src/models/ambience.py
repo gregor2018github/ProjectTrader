@@ -281,6 +281,17 @@ class AmbientLoop:
         self.channel.stop()
 
 
+class Muffled:
+    """A loop heard through walls: every volume it is given taken down to `muffle` of it."""
+
+    def __init__(self, loop: AmbientLoop, muffle: float) -> None:
+        self.loop = loop
+        self.muffle = muffle
+
+    def update(self, volume: float, audible: bool) -> None:
+        self.loop.update(volume * self.muffle, audible)
+
+
 class Ambience:
     """The map's ambient loops; channels from *first_channel* on, which Game.init_pygame() reserves.
 
@@ -288,7 +299,7 @@ class Ambience:
     cover and the distances to the water are worked out.
     """
 
-    CHANNELS = 5 + len(MARKET_LOOPS) + 1 + len(RAIN_LAYERS)
+    CHANNELS = 5 + len(MARKET_LOOPS) + 1 + len(RAIN_LAYERS) + 1      # the last: the hearth, indoors
 
     def __init__(self, sounds: dict, first_channel: int, tmx_map) -> None:
         self.mill = AmbientLoop(sounds.get('amb_mill_interior_loop'), first_channel)
@@ -303,6 +314,9 @@ class Ambience:
         channel += 1
         self.rain = [(AmbientLoop(sounds.get(name), channel + i), steps)
                      for i, (name, steps) in enumerate(RAIN_LAYERS)]
+        channel += len(RAIN_LAYERS)
+        #: The fire in the hearth of the room the player is in (models/interior/)
+        self.hearth = AmbientLoop(sounds.get('amb_fire_hearth_loop'), channel)
         ts = tmx_map.tile_size
         booths = [house for house in tmx_map.houses if isinstance(house, Market)]
         #: (booths, loop) for every market, the loops taken in turn from the biggest market on
@@ -325,16 +339,37 @@ class Ambience:
         waves = open_sea(sea, tmx_map.tmx_data.width, tmx_map.tmx_data.height)
         self.to_sea = Distance(waves, SEA_VOLUME_BY_DISTANCE[-1][0], *size)
 
-    def update(self, tmx_map, player, date: datetime.datetime, audible: bool, rain: float = 0.0) -> None:
-        """Set every loop's volume for where the player stands, the time of day and how hard it rains."""
-        px = player.x + player.width / 2
-        py = player.y + player.height / 2
+    def update(self, tmx_map, player, date: datetime.datetime, audible: bool, rain: float = 0.0,
+               at: Optional[Tuple[float, float]] = None, muffle: float = 1.0, rain_muffle: Optional[float] = None,
+               hearth: float = 0.0) -> None:
+        """Set every loop's volume for where the player stands, the time of day and how hard it rains.
+
+        Inside a building (models/interior/) `at` is where they are in the town (their door's step),
+        every loop is heard `muffle` as loud and the rain on the roof `rain_muffle` as loud, and the
+        fire in the hearth at `hearth`."""
+        if at is not None:
+            px, py = at
+        else:
+            px = player.x + player.width / 2
+            py = player.y + player.height / 2
+        rain_muffle = muffle if rain_muffle is None else rain_muffle
+        self.hearth.update(hearth, audible)
+        self._outdoors(tmx_map, date, audible, rain, px, py, muffle)
+        for layer, steps in self.rain:
+            layer.update(RAIN_VOLUME * by_steps(steps, rain) * rain_muffle, audible)
+
+    def _outdoors(self, tmx_map, date, audible, rain, px, py, muffle):
+        """Every loop of the town, the countryside and the water, `muffle` as loud as out of doors."""
+        mill_loop, birds_loop, crickets_loop = (Muffled(self.mill, muffle), Muffled(self.forest_birds, muffle),
+                                                Muffled(self.crickets, muffle))
+        river_loop, sea_loop, streets_loop = (Muffled(self.river, muffle), Muffled(self.sea, muffle),
+                                              Muffled(self.streets, muffle))
 
         mill = 0.0
         if tmx_map.mills:
             tiles = min(distance_to_rect(px, py, m.collision_rect) for m in tmx_map.mills) / tmx_map.tile_size
             mill = by_steps(MILL_VOLUME_BY_DISTANCE, tiles)
-        self.mill.update(mill, audible)
+        mill_loop.update(mill, audible)
 
         hour = sun_hour(date)   # the birds and crickets go by daylight, longer in Summer
         birds = 0.0
@@ -342,17 +377,17 @@ class Ambience:
         if daylight > 0:
             wooded = min(1.0, self.trees.at(px, py) / FOREST_FULL_COVER)
             birds = FOREST_BIRDS_VOLUME * wooded * daylight * (1.0 - RAIN_HUSHES_BIRDS * rain)
-        self.forest_birds.update(birds, audible)
+        birds_loop.update(birds, audible)
 
         crickets = 0.0
         night = by_steps(CRICKETS_BY_HOUR, hour)
         if night > 0:
             nature = 1.0 - min(1.0, self.town.at(px, py) / TOWN_FULL_COVER)
             crickets = CRICKETS_VOLUME * nature * night * (1.0 - RAIN_HUSHES_CRICKETS * rain)
-        self.crickets.update(crickets, audible)
+        crickets_loop.update(crickets, audible)
 
-        self.river.update(by_steps(RIVER_VOLUME_BY_DISTANCE, self.to_river.at(px, py)), audible)
-        self.sea.update(by_steps(SEA_VOLUME_BY_DISTANCE, self.to_sea.at(px, py)), audible)
+        river_loop.update(by_steps(RIVER_VOLUME_BY_DISTANCE, self.to_river.at(px, py)), audible)
+        sea_loop.update(by_steps(SEA_VOLUME_BY_DISTANCE, self.to_sea.at(px, py)), audible)
 
         # Each market by its loudest booth: its distance's volume times how busy it is (swelling after it
         # opens, dying away after it shuts). Markets sharing a recording are heard by the nearer
@@ -365,14 +400,12 @@ class Ambience:
                     tiles = distance_to_rect(px, py, booth.collision_rect) / tmx_map.tile_size
                     crowds[id(loop)] = max(crowds[id(loop)], busy * by_steps(MARKET_VOLUME_BY_DISTANCE, tiles))
         for loop in self.markets:
-            loop.update(crowds[id(loop)], audible)
+            loop.update(crowds[id(loop)] * muffle, audible)
 
         crowd = max(crowds.values(), default=0.0) / MARKET_VOLUME_BY_DISTANCE[0][1]
         streets = by_steps(STREETS_BY_HOUSES, self.houses.at(px, py)) * (1.0 - min(1.0, crowd))
-        self.streets.update(streets, audible)
+        streets_loop.update(streets, audible)
 
-        for layer, steps in self.rain:
-            layer.update(RAIN_VOLUME * by_steps(steps, rain), audible)
 
     def _update_bustle(self, date: datetime.datetime) -> None:
         """Move every booth's bustle towards 1 while it is open and 0 while shut, by game time (MARKET_SWELL_HOURS).
@@ -396,5 +429,5 @@ class Ambience:
 
     def stop(self) -> None:
         for loop in (self.mill, self.forest_birds, self.crickets, self.river, self.sea, *self.markets, self.streets,
-                     *(layer for layer, _steps in self.rain)):
+                     *(layer for layer, _steps in self.rain), self.hearth):
             loop.stop()

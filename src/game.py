@@ -13,6 +13,7 @@ from .ui.layout_modules.chart_view import draw_chart
 from .ui.layout_modules.map_view import draw_map_view, draw_map_debug_ui
 from .ui.layout_modules.interior_view import draw_interior_view
 from .ui.helper_modules.building_entry import Doorways
+from .models.interior.interior_sounds import INDOOR_MUFFLE, RAIN_ON_ROOF, HouseSounds, hearth_volume
 from .ui.helper_modules.building_hammer import BuildingHammer
 from .ui.helper_modules.felling_axe import FellingAxe
 from .ui.helper_modules.water_bucket import WaterBucket
@@ -291,6 +292,8 @@ class Game:
         self.door_sounds: list = [s for k, s in self.sounds.items() if k.lower().startswith('door_')]
         # The map's ambient loops (mill, birds in the woods), on channels 1 and on, see init_pygame()
         self.ambience: Ambience = Ambience(self.sounds, AMBIENCE_FIRST_CHANNEL, self.game_map.tmx_map)
+        # The small sounds of a house the player is in (models/interior/interior_sounds.py)
+        self.house_sounds: HouseSounds = HouseSounds(self.sounds)
         # A thunderstorm's flashes and thunder (models/lightning.py), drawn by map_view
         self.lightning: Lightning = Lightning(self.sounds)
         # Now and then someone out in town near the player coughs (models/coughs.py)
@@ -1106,13 +1109,24 @@ class Game:
                 else:
                     self.game_map.map_player.stop_footstep_sound()
                 # A minigame pauses the game, but the world around it goes on sounding:
-                # the ambient loops keep playing while one is open. Inside a building the town's sounds
-                # wait (docs/interiors.md: muffled, later)
-                town_shown = is_map_visible and not self.game_map.inside
-                self.ambience.update(self.game_map.tmx_map, self.game_map.map_player, self.state.date,
-                                     town_shown and (self.state.time_level > 1 or self.state.minigame is not None),
-                                     self.weather.rain)
-                self.lightning.update(delta_time, self.weather.storm, town_shown and self.state.time_level > 1)
+                # the ambient loops keep playing while one is open. Inside a building the town is heard
+                # through the walls from its door, the rain on the roof and the fire in the hearth
+                # (models/interior/interior_sounds.py)
+                inside = self.game_map.inside
+                town_shown = is_map_visible and not inside
+                heard = is_map_visible and (self.state.time_level > 1 or self.state.minigame is not None)
+                if inside:
+                    self.ambience.update(self.game_map.tmx_map, self.game_map.map_player, self.state.date, heard,
+                                         self.weather.rain, at=self.game_map.town_feet, muffle=INDOOR_MUFFLE,
+                                         rain_muffle=RAIN_ON_ROOF,
+                                         hearth=hearth_volume(self.game_map.interior, self.game_map.map_player.feet))
+                else:
+                    self.ambience.update(self.game_map.tmx_map, self.game_map.map_player, self.state.date, heard,
+                                         self.weather.rain)
+                # The thunder is heard indoors too; its flash only lights the town (map_view.py)
+                self.lightning.update(delta_time, self.weather.storm, is_map_visible and self.state.time_level > 1)
+                # The sparrows in the thatch and the mice in the walls
+                self.house_sounds.update(self.state.date, inside and is_map_visible and self.state.time_level > 1)
                 if is_map_visible and self.state.time_level > 1:
                     self.drowsiness.update(delta_time, self.player.tiredness)
                 self.coughs.update(self.state.date, town_shown and self.state.time_level > 1,

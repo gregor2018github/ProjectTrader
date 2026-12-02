@@ -1,6 +1,6 @@
 # Interiors: going into buildings
 
-Status: **Phases 1 and 2 built** (2026-12-02): the engine and the asset pipeline; the Farmhouse is drawn from its painted pieces. Phase 3 (light, sound, the image-model pieces) next. The first interior is the Farmhouse (`House_22`, Tiled object 760,
+Status: **Phases 1 to 3 built** (2026-12-02): the engine, the asset pipeline, and the Farmhouse lit, heard and agreeing with its deed. Phase 4 (using the house: the bed, the chest, the shutters) next. The first interior is the Farmhouse (`House_22`, Tiled object 760,
 its door the `Doors` point 761), the home the player can buy.
 
 ## 1. The look we are aiming for
@@ -450,4 +450,52 @@ pieces, the cupboard and the loom.
   furniture with its picture and footprint, the room's pictures built, the catalog naming only
   pictures that are there.
 - `tests/ui/test_building_entry.py`: the room drawn from its pictures.
+
+## 10. Phase 3: what was built
+
+**The light** (`src/models/interior/interior_light.py`, no pygame; drawn by `interior_view._apply_light`):
+- The room is the daylight dimmed (`indoor_light`).
+- Daylight falls in as soft cones on the floor below each window the sky shows through, and up from
+  the open door. Each cone is made once per room (`RoomArt.cones`) and coloured every frame by how light
+  the day is (`daylight_share`: the keyframes at the sun hour without the season's tint) under the clouds
+  and storm (`window_light`, `door_light`).
+- The straw hole lets in `STRAW_SHARE` of it, and at night the windows let in a faint moonlight.
+- The sky in a window is dulled by the clouds.
+- The fire's light flickers (`flicker`, never two moments alike) and carries further by night
+  (`hearth_light`).
+- A warm glow lies over the flames, and the candle on the table burns from dusk to dawn (`candles_lit`,
+  `Piece.candle`).
+- A frame of the Farmhouse takes 2 to 3 ms.
+
+**The sound** (`src/models/interior/interior_sounds.py`):
+- The town goes on outside, heard from the house's door (`Ambience.update`'s `at`): every loop at
+  `INDOOR_MUFFLE` (a quarter), the rain on the thatch at `RAIN_ON_ROOF`.
+- The thunder is heard indoors too; only its flash stays outside.
+- The hearth crackles by the player's distance from it (`hearth_volume`, the recording
+  `amb_fire_hearth_loop`, on one more reserved channel of the ambience).
+- Now and then (`HouseSounds`, once in 0.5 to 1.5 game hours inside), the sparrows in the thatch chirp
+  by day, or the mice squeak or scurry, likelier by night. Those sounds are synthesised by
+  `build_tools/Sound_Synth/house_critters.py`.
+
+**The image model's furniture** (the Sprite Manager's Interiors area; `interior_sheets.py`,
+`view_interior_answers.py`):
+- A model piece has a description and a size in the room (`PieceDef.size`, `description`; so far the
+  cupboard, the loom and the box bed).
+- A click chooses it. "Send in browser" sends the painted pieces blown up 4 times, with a prompt asking
+  for the piece alone on magenta at the same pixel size.
+- An answer is cut out (the background is what the border's colour reaches), shrunk premultiplied to
+  the piece's size so no magenta clings to its edge, and stood at the bottom of its canvas. A fake answer
+  made from the chest comes back pixel for pixel.
+- Accepting writes `assets/interiors/furniture/<key>.png`, and `paint_interiors.py` takes such a picture
+  as it is into the catalog and the Tiled collection.
+- Not tried yet with Gemini itself.
+
+**The Farmhouse agrees with its deed:**
+- Its map sprite has lost its stone chimney and got a smoke-hole in the thatch
+  (`build_tools/Interior_Painter/farmhouse_no_chimney.py`, from `originals/House_25.png`; also Tiled's
+  preview).
+- Its smoke (`Smoke_House_22`) now rises from that hole.
+- The sprite in the `Houses.png` collection Tiled shows is still the old one with the chimney.
+
+**Tests:** `tests/models/test_interior_light.py` and `tests/models/test_interior_sounds.py`.
 

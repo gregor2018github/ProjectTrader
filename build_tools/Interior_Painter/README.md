@@ -15,6 +15,8 @@ also builds each room's pictures from its Tiled map.
   tops, the partitions and the sills).
 - `new_room.py`: starts a new room.
 - `look_test.py`: the Phase 0 look test, the Farmhouse composed as one still picture.
+- `farmhouse_no_chimney.py`: takes the stone chimney off the Farmhouse's map sprite and cuts a
+  smoke-hole into its thatch, as its deed has it. It works from `originals/House_25.png`.
 
 ```
 python build_tools/Interior_Painter/paint_interiors.py --write              # after changing a painter
@@ -34,5 +36,9 @@ pattern that only meets unflipped.
 1. Write its painter in `farmhouse_pieces.py`.
 2. List it in `catalog.FURNITURE`, with its footprint depth (or a whole `foot`).
 3. Run `paint_interiors.py --write`.
+
+**A piece the image model draws** is listed with `made_by=MODEL`, its `size` in the room and its
+`description`. It is drawn in the Sprite Manager's Interiors area, and once accepted, `paint_interiors.py`
+takes its picture as it is.
 
 **A new floor kind** goes at the end of `catalog.FLOORS`, so the rows already in use keep their places.

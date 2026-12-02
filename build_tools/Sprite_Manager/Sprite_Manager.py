@@ -292,7 +292,11 @@ the wall styles, what hangs on a back wall, the furniture at their true sizes wi
 (F), the partitions, and the rooms as the game draws them (a click shows one large, N day or night).
 A piece listed but not made yet is a dashed card saying whether code or the image model is to make it.
 "Paint pieces" (P) paints every piece again into assets/interiors/ (paint_interiors.py), "Build room"
-(B) a room's pictures after it was changed in Tiled (build_room.py).
+(B) a room's pictures after it was changed in Tiled (build_room.py). A piece the image model draws
+(the cupboard, the loom, the box bed) is chosen with a click and sent with "Send in browser" (Ctrl+W):
+the painted pieces blown up 4 times and a prompt asking for it alone on magenta (interior_sheets.py);
+its answers (A) are cut out and shrunk to its size in the room, and accepted into assets/interiors/
+(view_interior_answers.py).
 
 Farm: "Farm" on the start page (-) shows the farm's things painted by code, not by the image model
 (farm_items.py, view_farm_items.py), in tabs (1 to 5, Left and Right): the troughs at every fill
@@ -387,6 +391,8 @@ The code, for whoever works on it next:
     view_spirits.py    the spirits area: the pre-drawing, the floating preview, the sheet and the answers
     interiors.py       the interiors' pieces and rooms, read from build_tools/Interior_Painter and assets/interiors
     view_interiors.py  the interiors area: the pieces by kind, made or still to make, and the rooms as the game draws them
+    interior_sheets.py a piece of furniture drawn by the image model: its sheet, prompt and cutting an answer out
+    view_interior_answers.py  its answers, shrunk to the piece's size beside painted ones, to accept
     farm_items.py      the farm's things painted by code: each picture, its file and whether its painter paints it so now
     view_farm_items.py the farm area: troughs, well and barrel, fence and gates, tools, eggs and chickens, by kind
 """
@@ -785,6 +791,17 @@ class SpriteManager:
             entry = next((e for e in self.store.entries if e.image == entry.image), None)
         self.worker = None
         self.show(DishAnswersView(self, food_view, sheet, entry))
+
+    def open_furniture_answers(self, interiors_view, sheet, entry=None):
+        """The answers for a piece of interior furniture drawn by the image model; `entry` shown first
+        (this store's copy of it, as for a dish)."""
+        from view_interior_answers import InteriorAnswersView
+        self.npc = sheet.subject
+        self.store = ReviewStore(sheet.subject.out_dir)
+        if entry is not None:
+            entry = next((e for e in self.store.entries if e.image == entry.image), None)
+        self.worker = None
+        self.show(InteriorAnswersView(self, interiors_view, sheet, entry))
 
     def close_dish(self, food_view):
         """Back to the food, read again; the status line keeps what was last said."""

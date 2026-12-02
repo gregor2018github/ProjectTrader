@@ -43,6 +43,9 @@ class PieceDef:
     depth: int = 0                    # a furniture's footprint: its bottom `depth` rows, one in at the sides
     foot: Optional[Tuple[int, int, int, int]] = None   # or given whole
     note: str = ''
+    #: For a piece the image model draws: its size in the room (px, the outline included) and what it is
+    size: Optional[Tuple[int, int]] = None
+    description: str = ''
 
     @property
     def planned(self) -> bool:
@@ -97,10 +100,19 @@ FURNITURE = (
     PieceDef('sack', 'furniture', 'Sack of grain', painter=_only(lambda: fp.sack(0)), depth=10),
     PieceDef('sack_leaning', 'furniture', 'Sack of grain, leaning', painter=_only(lambda: fp.sack(1)), depth=10),
     PieceDef('hay_heap', 'furniture', 'Heap of hay', painter=_only(fp.hay_heap), depth=26),
-    PieceDef('cupboard', 'furniture', 'Cupboard with ironwork', made_by=MODEL, use='storage',
-             note='Phase 3: the image model, after the chest'),
-    PieceDef('loom', 'furniture', 'Loom', made_by=MODEL, note='for a weaver'),
-    PieceDef('box_bed', 'furniture', 'Box bed', made_by=MODEL, use='bed', note='a better home'),
+    PieceDef('cupboard', 'furniture', 'Cupboard with ironwork', made_by=MODEL, use='storage', depth=14,
+             size=(42, 62), note='the image model, after the chest',
+             description='a tall, narrow cupboard of rough oak planks standing on short feet, with two doors '
+                         'side by side held by black iron strap hinges, an iron lock plate and ring, and a '
+                         'plain moulded top'),
+    PieceDef('loom', 'furniture', 'Loom', made_by=MODEL, depth=20, size=(66, 64), note='for a weaver',
+             description='an upright warp-weighted loom: two wooden uprights leaning slightly back, a beam '
+                         'across the top with undyed woollen warp threads hanging down to clay loom weights, '
+                         'a strip of woven cloth rolled at the top'),
+    PieceDef('box_bed', 'furniture', 'Box bed', made_by=MODEL, use='bed', depth=80, size=(58, 98),
+             note='a better home',
+             description='a box bed of dark wooden planks with a high headboard, its open front showing a '
+                         'straw mattress, a linen bolster and a red-brown woollen blanket'),
     PieceDef('rug_wool', 'furniture', 'Woollen rug', flat=True, solid=False, note='painted like the fleece'),
 )
 
@@ -119,6 +131,11 @@ def by_key(key: str) -> PieceDef:
 
 def of_kind(kind: str):
     return tuple(piece for piece in ALL if piece.kind == kind)
+
+
+def model_pieces():
+    """The furniture the image model draws (catalog's MODEL pieces)."""
+    return tuple(piece for piece in FURNITURE if piece.made_by == MODEL)
 
 
 def footprint(piece: PieceDef, size: Tuple[int, int]) -> Tuple[int, int, int, int]:

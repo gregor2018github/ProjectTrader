@@ -159,13 +159,21 @@ def paint_furniture(writer: Writer) -> dict:
     entries = {}
     pictures = {}
     for piece in catalog.FURNITURE:
-        if piece.planned:
+        if piece.made_by == catalog.MODEL:
+            # Drawn by the image model and accepted in the Sprite Manager: taken as it is, never painted over
+            path = FURNITURE_DIR / f'{piece.key}.png'
+            if not path.is_file():
+                continue
+            surface, extra = pygame.image.load(str(path)).convert_alpha(), {}
+        elif piece.planned:
             continue
-        surface, extra = piece.painter()
+        else:
+            surface, extra = piece.painter()
         if piece.key not in ids:
             ids[piece.key] = max(ids.values(), default=-1) + 1
         pictures[piece.key] = surface
-        writer.picture(FURNITURE_DIR / f'{piece.key}.png', surface)
+        if piece.made_by != catalog.MODEL:
+            writer.picture(FURNITURE_DIR / f'{piece.key}.png', surface)
         entry = {'title': piece.title, 'file': f'furniture/{piece.key}.png', 'size': list(surface.get_size()),
                  'foot': list(catalog.footprint(piece, surface.get_size())), 'flat': piece.flat,
                  'solid': piece.solid, 'use': piece.use}

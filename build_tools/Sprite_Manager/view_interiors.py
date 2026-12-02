@@ -12,11 +12,21 @@ A row of tabs along the top (click, or 1 to 6; Left and Right go round them):
 A piece listed but not made yet is a dashed card saying how it is to be made (by code, or by the image
 model), so the list is the work still to do. "Paint pieces" (P) paints every piece again into
 assets/interiors/; "Build room" (B, on a room) builds its pictures again after it was changed in Tiled.
+
+A piece of furniture the image model draws is chosen with a click (interior_sheets.py): "Send in browser"
+(Ctrl+W) sends the painted pieces blown up and the prompt to the Gemini tab, as for the other areas, and
+its answer comes back by itself; "Answers" (A) shows them, cut out and shrunk to the piece's size, to
+accept into the game; "Open image" (Ctrl+O), or a file dropped on the window, takes one from disk.
 """
+
+from pathlib import Path
 
 import pygame
 
 import interiors
+from answers import AnswerError, ask_open_file, store_web_answer
+from interior_sheets import FurnitureSubject, make_sheet
+from pose_review import ReviewStore
 from theme import DONE_COLOR, ERROR_COLOR, TEXT_DIM
 from view import View
 from widgets import Button, Card, CardGrid, draw_chips, fit_text
@@ -89,10 +99,15 @@ class InteriorsView(View):
         self.room_large = None
         self.chips = []
         self._room_thumbs = {}
+        self.chosen = None               # a piece the image model draws, chosen to send or review
+        self.send_button = Button('Send in browser', w=170, h=32)
+        self.answers_button = Button('Answers (A)', w=130, h=32)
+        self.open_button = Button('Open image', w=130, h=32)
 
     # --- what is shown ---
 
     def refresh(self):
+        interiors.forget_previews()
         self._room_thumbs.clear()
         self.room_large = None
         self._make_cards()
@@ -122,12 +137,26 @@ class InteriorsView(View):
                 elif piece.kind == 'floor':
                     note = f'{data["variants"]} variants that tile'
                 extra.append(('painted by code' if piece.made_by == 'code' else 'by the image model', DONE_COLOR))
+                extra += self._answer_lines(piece)
                 cards.append(Card(piece, piece.title, thumb, note, extra=extra, size=card_size))
             else:
-                extra = [(piece.note, TEXT_DIM)] if piece.note else []
+                extra = ([(piece.note, TEXT_DIM)] if piece.note else []) + self._answer_lines(piece)
                 cards.append(Card(piece, piece.title, _planned_thumb(piece, thumb_size), 'not made yet',
                                   note_color=ERROR_COLOR, extra=extra, size=card_size))
         self.grid.cards = cards
+
+    @staticmethod
+    def _answer_lines(piece):
+        if piece.made_by != 'model':
+            return []
+        store = ReviewStore(FurnitureSubject(piece).out_dir)
+        waiting, total = len(store.pending()), len(store.entries)
+        return [(f'{waiting} to review' if waiting else f'{total} answers' if total else 'click, then send', DONE_COLOR)]
+
+    def chosen_piece(self):
+        if self.tab != 'furniture' or self.chosen is None:
+            return None
+        return next((p for p in interiors.catalog.model_pieces() if p.key == self.chosen), None)
 
     def _room_card(self, name):
         if name not in self._room_thumbs:
@@ -168,6 +197,8 @@ class InteriorsView(View):
             return f'{labels[key]} {made}/{listed}'
 
         buttons = [self.paint_button] + ([self.build_button] if self.tab == interiors.ROOMS and self.room else [])
+        if self.chosen_piece() is not None:
+            buttons = [self.open_button, self.answers_button, self.send_button] + buttons
         x = area.right
         for button in buttons:
             x -= button.rect.w
@@ -182,7 +213,8 @@ class InteriorsView(View):
             self._draw_room(screen, body)
             return
         self.grid.layout(body)
-        self.grid.draw(screen, self.app.fonts, mouse)
+        chosen = self.chosen_piece()
+        self.grid.draw(screen, self.app.fonts, mouse, chosen)
 
     def _draw_room(self, screen, body):
         if self.room_large is None:
@@ -216,6 +248,12 @@ class InteriorsView(View):
         if self.build_button.hit(pos) and self.tab == interiors.ROOMS and self.room:
             self.build()
             return
+        if self.chosen_piece() is not None:
+            for button, action in ((self.send_button, self.send_web), (self.answers_button, self.open_answers),
+                                   (self.open_button, self.open_image)):
+                if button.hit(pos):
+                    action()
+                    return
         for rect, key in self.chips:
             if rect.collidepoint(pos):
                 self.choose_tab(key)
@@ -224,6 +262,57 @@ class InteriorsView(View):
         if card is not None and self.tab == interiors.ROOMS and not self.room:
             self.room = card.key
             self.room_large = None
+        elif card is not None and getattr(card.key, 'made_by', '') == 'model':
+            self.chosen = card.key.key
+            self.app.set_status(f'{card.key.title}: Send in browser (Ctrl+W) to have it drawn, or open an image')
+
+    # --- the image model's furniture ---
+
+    def sheet_for(self, piece):
+        try:
+            return make_sheet(FurnitureSubject(piece))
+        except (pygame.error, OSError) as exc:
+            self.app.set_status(f'Cannot make the sheet for {piece.title}: {exc}', error=True)
+            return None
+
+    def send_web(self):
+        piece = self.chosen_piece()
+        sheet = self.sheet_for(piece) if piece else None
+        if sheet is None:
+            return
+        subject = sheet.subject
+        store = ReviewStore(subject.out_dir)
+
+        def deliver(path):
+            entry = store_web_answer(subject, store, sheet, path)
+            if self.app.view is self:
+                self._make_cards()
+                self.app.open_furniture_answers(self, sheet, entry)
+        self.app.send_web(sheet, sheet.name, deliver)
+
+    def open_answers(self):
+        piece = self.chosen_piece()
+        sheet = self.sheet_for(piece) if piece else None
+        if sheet is not None:
+            self.app.open_furniture_answers(self, sheet)
+
+    def open_image(self):
+        path = ask_open_file()
+        if path:
+            self.drop_file(Path(path))
+
+    def drop_file(self, path):
+        piece = self.chosen_piece()
+        sheet = self.sheet_for(piece) if piece else None
+        if sheet is None:
+            self.app.set_status('Choose a piece the image model draws first (Furniture tab)', error=True)
+            return
+        try:
+            entry = store_web_answer(sheet.subject, ReviewStore(sheet.subject.out_dir), sheet, path)
+        except AnswerError as exc:
+            self.app.set_status(str(exc), error=True)
+            return
+        self.app.open_furniture_answers(self, sheet, entry)
 
     def choose_tab(self, key):
         self.tab = key
@@ -254,7 +343,14 @@ class InteriorsView(View):
 
     def key(self, event):
         keys = [k for k, _ in TABS]
-        if event.key == pygame.K_TAB:
+        ctrl = event.mod & pygame.KMOD_CTRL
+        if ctrl and event.key == pygame.K_w and self.chosen_piece() is not None:
+            self.send_web()
+        elif ctrl and event.key == pygame.K_o and self.chosen_piece() is not None:
+            self.open_image()
+        elif event.key == pygame.K_a and self.chosen_piece() is not None:
+            self.open_answers()
+        elif event.key == pygame.K_TAB:
             self.app.switch_to_next()
         elif event.unicode and event.unicode in '123456' and int(event.unicode) <= len(keys):
             self.choose_tab(keys[int(event.unicode) - 1])
