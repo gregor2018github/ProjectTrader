@@ -137,7 +137,7 @@ class Bird:
         if not self.lays_now(now, config):
             return 0.0
         laying = config.laying
-        mood = laying.mood_floor + (1.0 - laying.mood_floor) * self.mood
+        mood = laying.mood_factor(self.mood)
         outside = laying.outside_share if self.outside else 1.0
         return (laying.per_day[season] * self.age_laying(now, config) * self.genome.stat("laying")
                 * self.diet_laying * mood * outside)

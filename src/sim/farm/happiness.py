@@ -33,7 +33,7 @@ Then the rest of it, the bonuses (each 0 up to its most), and what comes off:
   one ``outside_penalty`` off;
 - ``tree``: ``tree_bonus`` while a tree stands in its pen, for shade.
 
-A happier hen lays more (``LayingConfig.mood_floor``, birds.py). Every number is
+A happier hen lays more, a miserable one nothing (``LayingConfig.mood_laying``, birds.py). Every number is
 in the data file's ``happiness`` (``happiness_config``). No pygame.
 """
 import datetime

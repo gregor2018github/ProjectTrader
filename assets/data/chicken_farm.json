@@ -64,7 +64,8 @@
 
   "laying": {
     "per_day": {"Spring": 1.0, "Summer": 1.0, "Autumn": 0.8, "Winter": 0.5},
-    "mood_floor": 0.9,
+    "_mood_comment": "mood_laying: how many times the base rate a hen lays by her happiness, straight between the points: nothing while miserable (under 0.3), the base rate once content to happy, up to 2.5 times when 100 % happy",
+    "mood_laying": [[0.3, 0.0], [0.5, 0.8], [0.7, 1.0], [0.85, 1.4], [1.0, 2.5]],
     "outside_share": 0.75,
     "eggs_per_unit": 12
   },

@@ -147,7 +147,8 @@ neglect stages:
 Health mends 0.1 a day while fed and watered, more on Herbs.
 
 Laying: 1.0, 1.0, 0.8, 0.5 eggs a day by season (Spring to Winter), times the bird's `laying`
-trait, its food's laying, its happiness (0.9 to 1) and its age (a pullet half from day 9, full from day
+trait, its food's laying, its happiness (`mood_laying`: nothing under 0.3, miserable; 0.8 times at 0.5, 1 at 0.7, 1.4 at 0.85
+and 2.5 at 100 %, straight between) and its age (a pullet half from day 9, full from day
 14, falling to a quarter over the last 40 % of its life). Brooding hens and roosters lay nothing.
 
 **Happiness.** Each bird's happiness (`Bird.mood`, 0 to 1, starting at 0.6) glides 0.5 a day towards

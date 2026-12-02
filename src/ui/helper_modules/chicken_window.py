@@ -340,7 +340,11 @@ class ChickenWindow:
                  else f"falling towards {target * 100:.0f} %")
         note = f"How happy it is now, {trend} (the black mark): its mood follows what it has, slowly."
         if hen.is_hen:
-            note += f" A happy hen lays more: its mood lets it lay {hen.laying_boost() * 100:.0f} % more than a miserable one."
+            factor = hen.laying_factor()
+            note += (" A miserable hen lays nothing, a delighted one far more; at 100 % up to "
+                     f"{hen.config.laying.mood_factor(1.0):.1f} times as many."
+                     + (" Now it lays none at all." if factor <= 0
+                        else f" Now it lays {factor:.1f} times a content hen's eggs."))
         self.hot.append((bar.inflate(0, 8), "Happiness", note))
         y = bar.bottom + 14
 

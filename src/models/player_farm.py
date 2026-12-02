@@ -195,10 +195,9 @@ class FarmHenView:
         """What its happiness is heading for and why (src/sim/farm/happiness.py)."""
         return self.farm.happiness_of(self.bird.id, now)
 
-    def laying_boost(self) -> float:
-        """The share more eggs its happiness lets it lay than if it were miserable."""
-        floor = self.config.laying.mood_floor
-        return (floor + (1 - floor) * self.bird.mood) / floor - 1 if floor > 0 else 0.0
+    def laying_factor(self) -> float:
+        """How many times a content hen's eggs its happiness lets it lay (0 while miserable)."""
+        return self.config.laying.mood_factor(self.bird.mood)
 
     def observation(self, now: datetime.datetime) -> List[Tuple[str, str]]:
         """Edric's pen's lines, and what only the player's own birds show: health, how it is doing, traits."""

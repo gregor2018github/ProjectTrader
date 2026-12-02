@@ -126,9 +126,20 @@ class BirdConfig:
 @dataclass(frozen=True)
 class LayingConfig:
     per_day: Dict[str, float]
-    mood_floor: float
+    mood_laying: Tuple[Tuple[float, float], ...]   # (mood, times the base rate), mood rising
     outside_share: float
     eggs_per_unit: int
+
+    def mood_factor(self, mood: float) -> float:
+        """How many times the base rate a hen of this happiness lays: straight between the points of
+        ``mood_laying``, its first point's below it and its last's above."""
+        points = self.mood_laying
+        if mood <= points[0][0]:
+            return points[0][1]
+        for (m0, f0), (m1, f1) in zip(points, points[1:]):
+            if mood <= m1:
+                return f0 + (f1 - f0) * (mood - m0) / (m1 - m0)
+        return points[-1][1]
 
 
 @dataclass(frozen=True)
@@ -247,6 +258,16 @@ def _dataclass(cls: type, data: Mapping[str, Any], where: str, zero: Tuple[str, 
     return cls(**values)
 
 
+def _mood_laying(data: Any) -> Tuple[Tuple[float, float], ...]:
+    where = "laying.mood_laying"
+    if not isinstance(data, list) or not data or not all(isinstance(p, list) and len(p) == 2 for p in data):
+        raise FarmConfigError(f"{where}: needs a list of [mood, factor] points")
+    points = tuple((_positive(m, where, True), _positive(f, where, True)) for m, f in data)
+    if any(b[0] <= a[0] for a, b in zip(points, points[1:])) or points[-1][0] > 1:
+        raise FarmConfigError(f"{where}: the moods must rise, up to 1 at the most")
+    return points
+
+
 def _seasonal(data: Any, where: str) -> Dict[str, float]:
     if not isinstance(data, dict) or set(data) != set(SEASONS):
         raise FarmConfigError(f"{where}: needs a value for each of {', '.join(SEASONS)}")
@@ -335,7 +356,7 @@ def parse_config(data: Mapping[str, Any]) -> FarmConfig:
 
     laying_raw = _need(data, "laying", "farm")
     laying = LayingConfig(_seasonal(_need(laying_raw, "per_day", "laying"), "laying.per_day"),
-                          _positive(_need(laying_raw, "mood_floor", "laying"), "laying.mood_floor", True),
+                          _mood_laying(_need(laying_raw, "mood_laying", "laying")),
                           _positive(_need(laying_raw, "outside_share", "laying"), "laying.outside_share", True),
                           int(_positive(_need(laying_raw, "eggs_per_unit", "laying"), "laying.eggs_per_unit")))
     needs = _dataclass(NeedsConfig, _need(data, "needs", "farm"), "needs",

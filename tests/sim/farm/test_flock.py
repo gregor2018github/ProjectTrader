@@ -142,7 +142,16 @@ def _hen(config, age_days, now=START):
 def test_a_grown_hen_lays_by_the_season(config, season, day):
     now = START + datetime.timedelta(days=day)
     hen = _hen(config, 30, now)
-    assert hen.laying_rate(now, season, config) == pytest.approx(config.laying.per_day[season])
+    assert hen.laying_rate(now, season, config) == pytest.approx(config.laying.per_day[season]
+                                                                 * config.laying.mood_factor(1.0))
+
+
+@pytest.mark.parametrize("mood, factor", [(0.0, 0.0), (0.29, 0.0), (0.5, 0.8), (0.7, 1.0), (0.85, 1.4), (1.0, 2.5)])
+def test_a_miserable_hen_lays_nothing_and_a_delighted_one_far_more(config, mood, factor):
+    hen = _hen(config, 30)
+    hen.mood = mood
+    assert config.laying.mood_factor(mood) == pytest.approx(factor)
+    assert hen.laying_rate(START, "Spring", config) == pytest.approx(config.laying.per_day["Spring"] * factor)
 
 
 def test_about_an_egg_every_one_or_two_days_and_fewer_in_winter(config):
