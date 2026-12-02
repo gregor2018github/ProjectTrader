@@ -15,8 +15,8 @@ PINNED = {
     "MATERIALS": {"Wood": 0.6, "Stone": 0.4},
     "PRICE_DAYS": 7,
     "MATERIAL_ELASTICITY": 0.5,
-    "USUAL_OCCUPANCY": 0.95,
-    "HOUSING_SENSITIVITY": 1.0,
+    "GROWTH_DAYS": 28,
+    "HOUSING_SENSITIVITY": 2.0,
     "PRICE_FLOOR": 0.75,
     "PRICE_CEILING": 1.35,
     "PRICE_ROUNDING": 5,
@@ -29,12 +29,15 @@ def pinned(monkeypatch):
         monkeypatch.setattr(home_price, name, value)
 
 
-def fake_sim(wood: float = 1.0, stone: float = 3.0, citizens: int = 95, room: int = 100) -> SimpleNamespace:
-    """A town whose Wood and Stone have cost these prices every day, outside prices 1 and 3."""
+def fake_sim(wood: float = 1.0, stone: float = 3.0, people: int = 100, year_ago: int = 100,
+             days: int = 40) -> SimpleNamespace:
+    """A town whose Wood and Stone have cost these prices every day (outside prices 1 and 3), with
+    `people` now and `year_ago` 28 days ago, its books going `days` back."""
     goods = {name: SimpleNamespace(price_history_daily=[price] * 10)
              for name, price in (("Wood", wood), ("Stone", stone))}
     definitions = {"Wood": SimpleNamespace(outside_price=1.0), "Stone": SimpleNamespace(outside_price=3.0)}
-    population = SimpleNamespace(citizens=citizens, max_citizens=room)
+    history = [year_ago] * max(0, days - 27) + [people] * min(days, 27)
+    population = SimpleNamespace(citizens=people, max_citizens=1000, total_population_history=history)
     return SimpleNamespace(state=SimpleNamespace(goods=goods, population=population), definitions=definitions)
 
 
@@ -69,14 +72,31 @@ def test_only_the_recent_days_count():
     assert quote(900, sim).materials == pytest.approx(1.0)
 
 
-def test_a_crowded_town_asks_more_and_an_emptying_one_less():
-    assert quote(900, fake_sim(citizens=105)).housing == pytest.approx(1.1)
-    assert quote(900, fake_sim(citizens=85)).housing == pytest.approx(0.9)
+def test_a_growing_town_asks_more_and_a_shrinking_one_less():
+    q = quote(900, fake_sim(people=105, year_ago=100))
+    assert q.growth == pytest.approx(0.05) and q.housing == pytest.approx(1.1)
+    assert (q.people_now, q.people_then, q.growth_days) == (105, 100, 28)
+    assert quote(900, fake_sim(people=95, year_ago=100)).housing == pytest.approx(0.9)
+
+
+def test_a_town_of_any_size_is_judged_by_its_growth_not_how_full_it_is():
+    q = quote(900, fake_sim(people=300, year_ago=300))
+    assert q.housing == pytest.approx(1.0) and q.price == 900   # a town a third full that holds steady
+
+
+def test_a_young_game_measures_as_far_back_as_its_books_go():
+    q = quote(900, fake_sim(people=102, year_ago=100, days=10))
+    assert q.growth_days == 10 and q.people_then == 102 and q.housing == pytest.approx(1.0)
+    sim = fake_sim()
+    sim.state.population.total_population_history = []
+    assert quote(900, sim).housing == 1.0 and quote(900, sim).people_then is None
 
 
 def test_it_stays_within_its_floor_and_ceiling():
-    assert quote(1000, fake_sim(wood=100, stone=300)).price == 1350
-    assert quote(1000, fake_sim(wood=0.01, stone=0.03, citizens=30)).price == 750
+    q = quote(1000, fake_sim(wood=100, stone=300))
+    assert q.price == 1350 and q.at_ceiling and not q.at_floor
+    q = quote(1000, fake_sim(wood=0.01, stone=0.03, people=70, year_ago=100))
+    assert q.price == 750 and q.at_floor and q.base * q.unclamped < 750
 
 
 def test_it_is_rounded_to_whole_steps():

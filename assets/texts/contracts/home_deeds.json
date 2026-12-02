@@ -1,0 +1,36 @@
+{
+  "about": "The deeds of sale signed when the player buys a house to live in (src/ui/helper_modules/home_deed.py). \"houses\" has one per buyable house (a Home, Tiled Buy_type \"Home\"), keyed by its Tiled object name; \"default\" is for a house given none, which a test forbids on the map. Each has a title, a body (one entry per line, \"\" for a blank one; [$$buyer$$], [$$price$$] and [$$date$$] are filled in) and the line under the signature box. Laid out like a trading licence (licenses.json); a test checks each fits above the signature box.",
+  "default": {
+    "title": "Deed of Sale of a Dwelling House",
+    "body": [
+      "Know all men by these presents that the Town Council of Blackwater, in the name of the house's last owner, doth sell and quitclaim unto [$$buyer$$] this dwelling house with its walls, its roof and its door, to have and to hold as it standeth, the buyer having looked upon it with his own eyes, and the seller being answerable for nothing those eyes did not see.",
+      "",
+      "• Purchase Price: [$$price$$] Gold Coins, paid in full and never returned",
+      "• Done at Blackwater on [$$date$$]",
+      "",
+      "Whatsoever is broken, rotten, damp, leaning or inhabited by beasts is sold with the house at no further charge. The householder shall pay the ground rent at Michaelmas and a hen at Christmas, keep his dungheap off the Council's road, and let no fire burn unwatched under a roof of straw.",
+      "",
+      "",
+      "Witness Thereto:"
+    ],
+    "signature": "(Sign here, Householder, and may the roof outlast the ink.)"
+  },
+  "houses": {
+    "House_22": {
+      "title": "Deed of Sale of the Farmhouse",
+      "body": [
+        "Know all men by these presents that Hamo Gristle, cottar, late of the Farmhouse by the south field and now gone to live with his married daughter, who would not take the pig, doth sell and quitclaim unto [$$buyer$$] the said Farmhouse with its toft, its dungheap and its door, to have and to hold as it standeth, leaneth and droppeth, the buyer having looked upon it with his own eyes.",
+        "",
+        "• Purchase Price: [$$price$$] Gold Coins, counted out before the reeve",
+        "• Done at Blackwater on [$$date$$]",
+        "",
+        "Faults Declared, Which the Buyer Accepteth: The house hath two windows, one shuttered and the other a hole stuffed with straw; glass being for churches and bishops, the buyer shall make do with oiled linen and darkness. The frame leaneth somewhat towards the field and shall not be leaned upon in turn. There is no chimney, only a smoke-hole in the thatch, so the rafters are black and the bedding shall be; sparrows and mice dwell in the thatch rent-free and are sold with it. The far end was a byre where the seller wintered his cow, two pigs and a goat for their warmth and his own; the smell, being of long standing, goeth with the house and shall not be complained of before the Council. The floor is good beaten earth with rushes and fleas of the old stock.",
+        "",
+        "Ground rent at Michaelmas, a hen at Christmas.",
+        "",
+        "Witness Thereto:"
+      ],
+      "signature": "(Sign here, Householder, and pray it rains not before you mend the thatch.)"
+    }
+  }
+}
