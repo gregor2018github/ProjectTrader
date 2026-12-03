@@ -1790,6 +1790,27 @@
     "Col_margin_left_pixel": -8,
     "Col_margin_right_pixel": -43
    }
+  },
+  "houses/House_59.png": {
+   "kind": "workshop",
+   "subcategory": "charcoal burner's hut",
+   "atlas": "houses",
+   "rect": [
+    3584,
+    1865,
+    275,
+    183
+   ],
+   "tiled": {
+    "class": "House_Frontal",
+    "File_name": "House_59.png",
+    "Tiles_to_right": 9,
+    "Tiles_up": 6,
+    "Collision_to_right": 9,
+    "Collision_up": 2,
+    "Col_margin_left_pixel": 0,
+    "Col_margin_right_pixel": -13
+   }
   }
  },
  "motifs": {}
