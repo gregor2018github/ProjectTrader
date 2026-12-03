@@ -225,7 +225,7 @@ when it starts, but only where they were not moved.
    hidden way from it to the open street (`NavGrid.open_way_out`). A door is
    only dropped (with a warning) when collision blocks its way out.
 
-10. Tick its item in `docs/TODO.md` (move it to "Finished Features") and
+10. Delete its item from `docs/TODO.md` (finished tasks are not kept there) and
    commit the map with the sprite, `Houses.png` and `building_catalog.json` if
    they are still uncommitted.
 

@@ -8,7 +8,7 @@ It holds:
 - **Workshops and their owners**: each workshop runs its building's recipe as hard as its margin says. It hires from one class (by workers wanted × margin when hands are short), sells into the market, grows after busy spells and shrinks after losses. Its owner tops it up and takes its profits. No rule reads what kind of owner it is.
 - **Money**: the market place holds none (the merchants own the stock), so the town's money changes by exactly what crosses its border, and `market_balance` checks it.
 
-The 30 goods and their chains (P1.3) are in; so are the health report's full set of checks over 20 seeds × 50 years (P1.4) and a minimal UI for it (P1.5: needs met per class and tier in the town hall, demand and supply per good in the market view). The goldens in `tests/sim/golden/` pin the living market as it stands, and are regenerated whenever its behaviour is meant to change.
+The 30 goods and their chains (P1.3) are in (Eggs, from the town's poultry yard, made it 31 later); so are the health report's full set of checks over 20 seeds × 50 years (P1.4) and a minimal UI for it (P1.5: needs met per class and tier in the town hall, demand and supply per good in the market view). The goldens in `tests/sim/golden/` pin the living market as it stands, and are regenerated whenever its behaviour is meant to change.
 
 ---
 
@@ -41,6 +41,7 @@ The 30 goods and their chains (P1.3) are in; so are the health report's full set
 | `sweep.py` | Many seeds at once (`python -m src.sim.sweep`, default 20 seeds × 50 years into `runs/sweep/`): runs them in parallel, checks each, and writes the table over them (`summary.md`, `summary.csv`). |
 | `scenario/tmx_town.py` | An adapter, used only by the runner: reads the houses' `Max_inhabitants` from `Map1.tmx` with `xml.etree` into a `TownSpec`. The core never knows about TMX. The strategic map's towns (P7) will have no map file. |
 | `run.py` | The headless runner. |
+| `farm/` | The player's chicken farm as a business actor of its own (land, structures, birds, troughs, eggs, herder, its books), with its own runner (`python -m src.sim.farm.run`); see `chicken_farm.md`. It follows this package's rules (no pygame, its own seeded draws) but is not part of the town's `Simulation`: it reaches money, goods and prices only through an `Owner` protocol (in the game the player's depot, `DepotOwner`). |
 
 ## Tick order
 

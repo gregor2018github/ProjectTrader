@@ -132,6 +132,20 @@ The week and year flags are not acted on by the game yet (`TimeChanges` has no w
 
 ---
 
+## Interiors — Per Frame (when the player is inside a building)
+
+While the player is inside, only the player moves: the town's figures, the harvest crew and the map's animations wait, as when the map is hidden (the simulation and the clock run on as usual).
+
+| What | File | Cost |
+|---|---|---|
+| The room's floor, wall shading and shadows (composed once per room by `RoomArt`; every picture scaled once per zoom) | layout_modules/interior_view.py | One blit |
+| Furniture, figures and the player, y-sorted | interior_view.py | Low (a few dozen pieces) |
+| Indoor light: daylight cones under the windows and the door, the hearth's flicker, candles | models/interior/interior_light.py | Moderate |
+| Stained glass: the coloured patches on the floor (made for a few sun positions and cross-faded), the panes and the light shafts | layout_modules/stained_glass_view.py, models/interior/stained_glass.py | Moderate (church only) |
+| Doors that open and shut as the player comes and goes (`settle_doors`) | ui/helper_modules/building_entry.py | Low |
+
+---
+
 ## Town Plan — Per Frame (when the 'building' view is visible)
 
 | What | File | Cost |

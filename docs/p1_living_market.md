@@ -1,8 +1,8 @@
 # P1 · The living market: design
 
-Status: **approved**, with the decisions below. P1.1 and P1.2 are built together on the branch `p1-living-market` and merged together; P1.1 alone (imports only) is a development state, not a playable one.
+Status: **built and merged into `main`**. This is now the design record of the living market: the plan as approved, then what changed while it was built ("Built: what changed on the way") and after the first playtest. For how prices work today, read `pricing.md` first.
 
-Progress: **P1.1 to P1.5 built** (demand, the outside world, production, 30 goods in chains, the full health report over 20 seeds × 50 years, and a minimal UI; see "Built: what changed on the way" at the end). The first playtest found that trading did not pay; prices and the fee were rebalanced ("After the first playtest", at the end). Next: a second playtest and the merge to `master`. The phases are numbered P1.1–P1.5 so they don't clash with the roadmap's projects. Roadmap project P1 (`roadmap.md`), built on the sim core (`sim_core.md`). It replaces the placeholder economy described in `pricing.md` §2, §3 and §9.
+Progress: **P1.1 to P1.5 built** (demand, the outside world, production, 30 goods in chains, the full health report over 20 seeds × 50 years, and a minimal UI; see "Built: what changed on the way" at the end). The first playtest found that trading did not pay; prices and the fee were rebalanced ("After the first playtest", at the end). Still open: a second playtest (`TODO.md`). The phases are numbered P1.1–P1.5 so they don't clash with the roadmap's projects. Roadmap project P1 (`roadmap.md`), built on the sim core (`sim_core.md`). It replaced the placeholder economy (a random walk per good with `recover_volume()`) that came before it.
 
 ## Goal in one paragraph
 
@@ -263,7 +263,7 @@ Numbered P1.1–P1.5 so they don't clash with the roadmap's projects (P3 is plot
   - The town hall's population stats show fulfilment per class and tier.
   - The market view shows daily demand and supply per good.
 
-Then a playtest (done: "After the first playtest"), a second one, and the branch is merged to `master`.
+Then a playtest (done: "After the first playtest") and the merge (done); a second playtest is still open.
 
 ## Open questions
 

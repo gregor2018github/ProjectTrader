@@ -1,391 +1,91 @@
-# Project Trader TODOs
+# Tasks
 
-## Living Market (P1, branch p1-living-market, before the merge)
+Open tasks, by area and priority. A finished task is deleted, not ticked off: git history keeps it.
+Bigger directions are in `roadmap.md`, unscheduled ideas in `ideas.md`, and the buildings still to
+make (with their looks and places) in `buildings.md`.
 
-See docs/p1_living_market.md and docs/roadmap.md ("Known issues and loose ends").
+## Living market follow-ups
 
-- [ ] show something for the simulation's events (price shock ended, population changed, workshop capacity changed): Game._handle_sim_events drops them so far
-- [ ] playtest again after the trading rebalance (docs/p1_living_market.md, "After the first playtest"): can a small trader live off the swings, and does trading stop paying past a few thousand coins?
+The living market (P1) is merged. See `p1_living_market.md` and `roadmap.md` ("Known issues and
+loose ends").
+
+- [ ] playtest again after the trading rebalance (`p1_living_market.md`, "After the first playtest"): can a small trader live off the swings, and does trading stop paying past a few thousand coins?
+- [ ] show something for the simulation's events (price shock ended, population changed, workshop capacity changed): `Game._handle_sim_events` drops them so far
 - [ ] show the news from outside that moves a price (the sim reports each as an `OutsideNews` event): a town crier, a ledger line or a mark on the chart
-- [ ] loose end: labour: the poor's wage sits at its cap, the middling sort is never hired (no building hires from it)
+- [ ] show shortages and gluts on the map (empty or overflowing stalls, remarks from the townsfolk)
+- [ ] loose end: labour: the poor's wage sits at its cap, and the middling sort is never hired (no building hires from it)
 - [ ] loose end: the town is always full (migration settles at its housing); growth needs new housing (P3 plots, P6 public building)
-- [ ] council (docs/council.md): playtest the first election; then the voters walking to the town hall on a session's morning, the player's own vote on the other seats, stipends paid from the town's treasury
-- [ ] loose end: shortages and gluts are not visible on the map yet (empty or overflowing stalls, remarks from the townsfolk)
+- [ ] council (`council.md`): playtest the first election; then the voters walking to the town hall on a session's morning, the player's own vote on the other seats, stipends paid from the town's treasury
 - [ ] next candidates for the sim: the depot's daily books (cost of living, loans, overdraft, wealth history), the weather, the crops' growth
 
-## The player's chicken farm (branch feature/chicken-farm)
+## The player's chicken farm
 
-See docs/chicken_farm.md (design, balance, placeholders, limitations).
+See `chicken_farm.md` (design, balance, placeholders, limitations).
 
 - [ ] playtest the farm by hand: buy land at the town hall ("Farm Land"), fence a pen, build, buy birds at the farmer, care, collect, breed
-- [ ] decide the egg's worth: a well-run 20-hen farm earns only about 15 coins a game year and pays back its setup by year 7; raise Eggs' outside price (to about 2) or put fewer eggs in a unit, then retune the farm (`python -m src.sim.farm.run`)
+- [ ] decide what an egg is worth: a well-run 20-hen farm earns only about 15 coins a game year and pays back its setup by year 7; raise Eggs' outside price (to about 2) or put fewer eggs in a unit, then retune the farm (`python -m src.sim.farm.run`)
 - [ ] draw the placeholders:
-  - [ ] water barrel and well (drawn by code in player_farm_pictures.py)
-  - [ ] a farm gate across and down the picture, shut and open (now the fence piece retinted / with its rails cut out)
-  - [x] troughs of Bread, Herbs, Fish and Meat (trough_painter.py, `trough_<food>_<n>.png`)
-  - [ ] a construction look (now the picture faded in scaffold poles)
-  - [ ] a one-tile fence piece down the picture with a proper rail (wood_fence_painter.py paints only its post at length 1)
+  - [ ] water barrel and well (drawn by code in `player_farm_pictures.py`)
+  - [ ] a farm gate across and down the picture, shut and open (now the fence piece retinted, with its rails cut out)
+  - [ ] a construction look (now the picture faded in, with scaffold poles)
+  - [ ] a one-tile fence piece down the picture with a proper rail (`wood_fence_painter.py` paints only its post at length 1)
   - [ ] a rooster look (now a hen drawn 10 % bigger)
-  - [ ] check the hen ladder's points on the small and large coops (House_56, House_57, estimated in COOP_SPRITES)
+  - [ ] check the hen ladder's points on the small and large coops (`House_56`, `House_57`, estimated in `COOP_SPRITES`)
 - [ ] a herder NPC on the map: the hired herder works unseen so far
-- [x] keep NPCs from walking through the farm's fences: the land is kept out of their routes (`NavGrid.block_area`, models/player_farm.py)
 - [ ] chickens in an L-shaped pen cut across its inside corner (they walk straight lines); route them by the pen's tiles
-- [ ] an open farm gate lets nothing out; chickens could slip out like Flip
+- [ ] an open farm gate lets nothing out; chickens could slip out as Flip does
 - [ ] eggs stop spoiling once packed into the depot (the depot has no per-lot ageing)
-- [x] carried birds in the crate get hungry and thirsty, and die if left too long (models: `Farm._hour`)
-- [x] show the farm on the Town Plan: a layer of its own over the engraving, made again when the farm changes (town_plan/farm_plan.py)
-- [x] a farm ledger: "Farm Ledger" in a coop's menu, the farm's season books (sim/farm/ledger.py, farm_ledger_window.py)
 
-## High Priority
+## High priority
 
-- [ ] design and add three houses that are horizontally oriented
-- [ ] have piers and proper floor tiles in the harbor
-- [ ] have cranes in the harbor area that can actually move
-  - [x] rope, hook and loads (crate, sacks in a net, barrel, bale) on all three cranes, a barge moored under them, trips up and down, the swing in the wind, scenes that change only unseen (models/crane_hoist.py, crane_view.py)
+- [ ] design and add three houses that are oriented horizontally
+- [ ] the harbour cranes, still to do (the hoisting itself is built: `crane_hoist.py`, `crane_view.py`):
   - [ ] sounds: the treadwheel's creak and the rope over the pulley while it winds, a thud as a load is set down
   - [ ] workers: a docker in the barge hooking the loads on, someone in the treadwheel
   - [ ] the barge rowed in and out rather than there or not; the jibs turning (would need pictures of each jib turned)
-- [ ] have an animation for farmers bringing in the harvest in autumn on the fields, also crates of products being dropped aside the field
-  - [x] the harvest itself (models/harvest.py, harvest_crew.py): one of the Poor or Commons per field a day on the last three days of Autumn, out through any gate (opened and shut behind), cutting plant by plant, shocks standing up as they go, home in the evening, held up by heavy rain
-  - [ ] a reaping animation for the worker while he cuts (he only stands so far), and a sound for the field gate (`gate_open` / `gate_close`, see gate.py)
-  - [ ] the shocks are carted off rather than gone at once three days into Winter; the crates of products set down beside the field
-  - [ ] future idea: let the harvest feed the economy (a field cut brings its wheat to the market, the town's grain in the sim; the workers paid a wage); marked TODO (economy) in models/harvest.py
-- [x] have different surroundings and backgrounds for the different fishing spots
-  - [x] the Harbor Pier: out in the boat off the coast, the town behind, boulders on the right whose reef catches hooks (fishing_coast.py)
-  - [x] the River Fork: lowland where the river parts round an island, a stream that flows, a kingfisher, an eel trap, a sunken log that catches hooks (fishing_fork.py)
-  - [x] a fourth spot, the Birch Wood Bend: a shaded pool under the canopy, shafts of sun, an undercut bank with hanging roots, an old oak, a beaver, a drinking deer (fishing_wood.py)
-- [ ] buildings still to make: the whole plan, with looks and places, is in docs/buildings.md
-- [ ] add a high-class tavern (`Tavern` = `high`): its dishes are in dishes.csv already, the only class of tavern without a building
-- [ ] give every workshop type of buildings.json a building on the map, so the player sees where the town's goods come from (only the mill, smithy, woodcutter's shed, wheat field and sheep fold have one so far); first ones:
-  - [ ] charcoal burner in the forest: his hut, two wood stacks and a smoking charcoal kiln (an earth-covered mound)
-  - [ ] bakery in town: an oven with chimney smoke, flour sacks, a bread rack by the door
-  - [ ] brewery by a stream: a copper kettle in an open shed, barrels, a malt-drying loft
-  - [ ] butchery (shambles) at the edge of town by the water: open front, hooks, a cart; the chandler next to it for the tallow
+- [ ] the harvest, still to do (the cutting itself is built: `harvest.py`, `harvest_crew.py`):
+  - [ ] a reaping animation for the worker while he cuts (he only stands so far), and a sound for the field gate (`gate_open` / `gate_close`, see `gate.py`)
+  - [ ] the shocks carted off rather than gone at once three days into Winter; crates of products set down beside the field
+  - [ ] later: let the harvest feed the economy (a cut field brings its wheat to the market, the workers are paid a wage); marked TODO (economy) in `models/harvest.py`
+- [ ] the buildings still to make (the whole plan is in `buildings.md`), first:
+  - [ ] a high-class tavern (`Tavern` = `high`): its dishes are in `dishes.csv` already; it is the only class of tavern without a building
+  - [ ] a building on the map for every workshop type of `buildings.json`, so the player sees where the town's goods come from (only the mill, smithy, woodcutter's shed, wheat field and sheep fold have one so far), starting with the charcoal burner in the forest, the bakery, the brewery and the butchery with the chandler beside it
 
-## Medium Priority
+## Medium priority
 
-- [ ] have a quest with osric that you can bet on your score
-- [ ] the doors must close easier, currently really hard to hit, especially south of the sheep pasture
-- [ ] add sound effects for tiredness 
-- [ ] llet tiredness blind in more smoothly, currently it just pops in
-- [ ] have a quest log where you can see your active and completed quests with little notes
-- [ ] also create the player running animations with the sprite manager and gemini (currently still legacy sprites)
-- [ ] make new contract for the new products
-- [ ] have an actual boat visual for the one where the player arrives with
-- [ ] make more ground tiles for the inner city... patches of stone, find a workway to do it... automate as much as possible
-- [ ] make new markets for the new products
-- [ ] make new contracts for the new products (most trade under their guild's licence; Spices has its own, with placeholder contract texts)
-- [ ] add different walking sounds for different surfaces (grass, bridge, snow, etc)
-- [ ] add a second player type (female) - create a big sprite that holds all the frames for the player
-- [ ] integrate reputation system with different factions (church, city, guilds, population types, etc)
-- [ ] improve the water animation to fit more with the rest of the game, also split it into sea and river tiles
-- [ ] decide the merchant rank perks: unlocks (kept for good, by the highest rank reached) and bonuses (by the rank held)
+- [ ] a quest with Osric: bet on your woodhacking score
+- [ ] a quest log with the active and completed quests and little notes
+- [ ] doors are hard to hit with a click, especially south of the sheep pasture
+- [ ] tiredness: sound effects, and let its vignette fade in smoothly (it pops in)
+- [ ] the player's run made with the Sprite Manager and Gemini (still the legacy sprites)
+- [ ] a female player character: a sprite sheet holding all of her frames
+- [ ] a boat for the player's arrival in the intro
+- [ ] more ground tiles for the town's inner streets (patches of stone), as automated as possible
+- [ ] contracts and markets for the newer goods (most trade under their guild's licence; Spices has its own, with placeholder contract texts)
+- [ ] footstep sounds per surface (grass, bridge, snow, ...)
+- [ ] reputation with different factions (church, town, guilds, the social classes)
 - [ ] more sources of reputation (quests, guild duties, feasts), for and against
-- [ ] add linden trees as a new type of tree
-- [ ] give an additional option in the bank menu to invest money (from 5k onwards, only available in 5K steps) whereby there are different risk levels with different possible returns and durations (e.g., 1 month, 3 months, 6 months, 12 months) 
-- [ ] more production buildings for the town's crafts: weaver (a loom seen through a wide window, by the Cloth Hall), linen weaver (lengths bleaching on the grass), tailor, cobbler, joiner (planks and a sawhorse, by the wood market), potter (a round smoking kiln, jugs drying on shelves)
-- [ ] more production buildings outside town: tannery downstream of town (pits, hides on stretching frames), salt works on the coast (a boiling house or salt pans), fish smokery and drying racks at the harbour (Salted Fish), fishermen's huts with nets on poles, quarry (a rock face, a hoist, blocks, a cart track), clay pit on the river bank, cattle farm with a byre and a fenced meadow
+- [ ] decide the merchant rank's perks: unlocks (kept for good, by the highest rank reached) and bonuses (by the rank held)
+- [ ] the water animation, closer to the rest of the game's look, with separate sea and river tiles
+- [ ] investments at the bank: from 5,000 coins in steps of 5,000, with risk levels, returns and terms (a season up to a year)
+- [ ] more production buildings in town and outside it, and small production scenery (`buildings.md` has the list)
 - [ ] flax as a second crop on its own field (blue flowers in summer), with a retting pond beside it
-- [ ] small production scenery: haystacks, beehives, firewood piles, cloth on tenter frames, barrel stacks, millstones, carts
-- [ ] a weigh house (the town scales) on the market square: where the market fee is taken, a place for price checks and later features
-- [ ] a customs house / harbour master at the harbour, where the imports and exports cross the town's border (later trade routes and ships)
 - [ ] a building that hires the middling sort (notary, money changer or apothecary), for the loose end that no workshop hires them
 
-## Planned Features
+## Planned features
 
-- [ ] music must be dependent on location or situation (forest, night, market, rain, etc.)
-- [ ] add a profit overview in the depot detail view, where you can see how much profit you made and where it came from (goods, contracts, interest, etc.)
-- [ ] upscale town hall sprite (it is a bit mushy right now)
-- [ ] upscale church sprite (it is a bit mushy right now)
-- [ ] Market events
-- [ ] make an alternative female player sprite
-- [ ] Warehouse upgrades
-- [ ] retake the README screenshots: readme1.png, readme2.png and readme5.png (and readme.gif, taken with them) still show the old top bar with 12 goods, dates like 29.01.1500 and "Monthly Depot Statistics"; none shows the seasons, weather or 30 goods
-- [ ] info windows that have a "OK" button at the bottom should have several alternative words at the bottom that sound more medieval (e.g., "I understand", "I will consider it", "So be it"...)
-- [ ] Integrate a system to swap between different maps (e.g., town, house, shop)
-- [ ] Revisite the Depot detail view window and add more statistics and graphs as soon as more game depth is implemented
-- [ ] Let the player hire an support trader, but that one will take a daily wage
-    - [ ] The support trader works with target prices; they can fire a show_warning() or trading action when crossed
-    - [ ] Support Trader can also create alarms based on highest/lowest price in N days
-    - [ ] Support Trader starts as sole market spotter, can be upgraded to a full trader with own license and own trading capacity
-- [ ] guild houses for the guilds whose licences are sold (the Cloth Hall is one): a Smiths', Butchers', Bakers' guild house, where their licences could be bought
-- [ ] a shipyard with a hull on its slipway (scenery first, ships later)
-- [ ] a bathhouse: rest and tiredness, gossip and rumours
-- [ ] a hospital / almshouse: a place for the alms and the church's meals for the poor, and a source of reputation
-- [ ] a monastery or chapter house with its herb garden (Herbs), a scriptorium and a school; an apothecary buying the herbs
-- [ ] a granary, the town's store against famine (ties to the treasury and the sim's shortages)
-- [ ] a town gate with a watch house and a toll, marking where the town ends
-- [ ] a prison and pillory, for the council's fines and the feuds' inspections
-- [ ] a notice board or the town crier's spot, where the news from outside (`OutsideNews`) is read out
-- [ ] the lord's manor or castle at the map's edge, where the town's tribute goes
-- [ ] a lighthouse or beacon at the harbour mouth
-- [ ] tenement houses, so the town can grow (it is always full now)
-- [ ] a vineyard with a wine press on a slope (Wine is only imported so far) and an iron mine or bloomery (Iron likewise), once the sim makes them
-      
+- [ ] music by place and situation (forest, night, market, rain, ...)
+- [ ] a profit overview in the depot: how much was made and where from (goods, contracts, interest, ...)
+- [ ] upscale the town hall's and the church's sprites (both are a bit mushy)
+- [ ] market events
+- [ ] warehouse upgrades
+- [ ] info windows with an "OK" button: several more medieval answers instead ("I understand", "So be it", ...)
+- [ ] a support trader on a daily wage:
+  - [ ] works with target prices and warns or trades when one is crossed
+  - [ ] raises alarms on the highest or lowest price in N days
+  - [ ] starts as a market spotter, can be upgraded to a full trader with his own licence and capacity
+- [ ] the public buildings and landmarks of `buildings.md` (guild houses, shipyard, bathhouse, almshouse, monastery, granary, town gate, prison and pillory, the crier's spot, the lord's manor, a lighthouse, tenement houses, vineyard, iron mine)
 
-## Bug Fixes
+## Bugs
 
-- NA
-
-## Finished Features
-
-- [x] have a little fisher boat parked in the harbor where you can fish... instead of just clicking on the water (the Fishing Boat, Deco_30, moored off the pier's end: "Go Fishing" in its menu, glowing while the day's fishing is to be done)
-- [x] make wooden fence round the ploughed field below the farm (a one-tile strip of grass is left free all round, also a gate towards the farmhouse)
-- [x] have sprite manager routines for fences
-- [x] have a big warehouse close to the market area, that one will be expensive and needs higher stage to be unlocked
-- [x] finish all food items
-- [x] food must give buffs
-- [x] unify the contract text parts. it should all be stored in one file instead of two per contract type
-- [x] create the first drinks for the food system
-- [x] have actual images of the food plates bought by the player that you see when you bought them
-- [x] food in the pubs must become buyable as individual plates
-- [x] make a prototype food plate design - then set the sprite manager up for it
-- [x] make new sprites for the new products
-- [x] add snow animation for winter season
-- [x] add three more houses with different designs between two marketplaces
-- [x] playtest the living market, then merge p1-living-market into master
-- [x] P1.4: the full health report: the remaining checks of docs/p1_living_market.md (price stuck at a clamp, price far from outside, hunger, poorly supplied, money supply, bad numbers, population, happiness range, workshop cash, dead workshop, structural shortage) and a table over 20 seeds × 50 years
-- [x] P1.5: the town hall's population stats show need fulfilment per class and tier
-- [x] P1.5: the market view shows daily demand and supply per good
-- [x] placing new houses with the agent: the Placing Helper (build_tools/Placing_Helper) to put sprites on the map, scale them and draw their collision box, read by the place-building skill; nine buildings placed with it (the Cloth Hall, The Golden Sheaf inn, the Smithy, six homes)
-- [x] doors open onto ground a neighbour drawn in front of the house hides (they were dropped before), and a window light belongs to the house it is painted on
-- [x] the market crowd's sound swells in over a game hour after a booth opens and dies away after it shuts
-- [x] top bar shows pinned goods (right-click a good in the market view; a folded corner marks it) and those held, scrolling past 10; quick-trade quantities start at about 15g worth of each good
-- [x] living market P1.3: 30 goods in chains (wheat → flour → bread, livestock → meat, hides and tallow → leather, shoes and candles, wool and flax → cloth and linen → garments, iron and charcoal → tools that wear out, ...), licences per guild, extra goods at the booths (sold_at), placeholder icons
-- [x] living market P1.2: town-owned workshops running recipes with byproducts, a labour market with moving wages, a treasury with tribute to the lord, a market place that holds no money (checked daily)
-- [x] living market P1.1: price influenced by supply and demand: needs and purses per class in three tiers, price-sensitive demand, outside prices that move, merchants importing and exporting, happiness from how well needs are met
-- [x] sim core (P0): the economy in src/sim/ without pygame, a scheduler, one seeded random generator, data files in assets/data/, a headless runner (python -m src.sim.run) and health report, goldens and determinism tests
-- [x] candles, salt and herbs as tradable goods
-- [x] light has a mood per season: warm in autumn, cold and bluish in winter
-- [x] daylight follows the seasons: longer days in summer, darker earlier in winter
-- [x] weather follows the seasons: less rain and the only thunderstorms in summer, more rain and fog in autumn
-- [x] crops follow the seasons: bare in winter, sown on the 1st of Spring, harvested at the end of Autumn
-- [x] time: a day takes 16 real minutes at normal speed, prices tick every 30 game minutes
-- [x] compress the calendar for a game spanning generations: a year is 4 seasons × 7 days (28 days, almost seven and a half real hours at normal speed), dates shown by the game calendar, licences sold in seasons
-- [x] Add sound effects for birds chirping during the day and crickets at night
-- [x] implement a merchant rank system
-- [x] add a bridge to go over the river
-- [x] increase the size of the field (also check the influence on the performance, it seems to be a hard hit)
-- [x] plant more trees to increase the size of the forest
-- [x] a ploughed field (furrows up and down) south of the farm road, with the farmhouse (thatched cottage, House_25 at Scale 0.5) in its lower right corner
-- [x] have a second warehouse at the right side of the map which is a bit bigger than Fred's shed (the Old Barn: 600 gold, +250 storage)
-- [x] bugfix: charts for meat and wine (redish colors) flicker in the speed level fast, not on the fastest mode though, something might overlap with the background
-- [x] some walking sprites flicker due to slight color differences, especially in the faces, align all sprites of one animation through a new algorithm in the sprite processing pipeline
-- [x] finish sprites of another character
-- [x] expand the forest area
-- [x] add sounds when someone opens or closes a door
-- [x] come up with new walking animations, apply them for a simple NPC
-- [x] take simple NPC walking to make proper preview mechanic for the annimations
-- [x] contract candles
-- [x] contract salt
-- [x] contract herbs
-- [x] put the alewife, tanner and shepherdess to work: they share a stall with the vintner (alewife) and the weaver (tanner, shepherdess), and a rota draws one of each group per day to mind it while the rest stay indoors
-- [x] bring in the traders which are currently missing
-- [x] give a coin to one of the town's poor from their figurine menu: the coin is booked under a new "Alms" donation category and gives the usual coin sound and popup
-- [x] bugfix: When moving to the sides, the window polygons at night flicker (they never start at a tile corner, that might be related to the flicker), the sheep sprites flicker too when they don't move themselves but the player moves 
-- [x] mark doors on the tile map: a "Doors" point layer in Tiled, each point named after the direction one walks out of it
-- [x] random town folk must walk the streets, very little at night, more during the day: townsfolk fade out of a front door, walk an A* route around the houses with the odd stop to look at something, and fade into another door, which becomes their home for the next time
-- [x] generate NPC poses through the Gemini API from build_tools/create_new_pose.py: pick model, aspect ratio and image size, review every answer and accept it straight into the sprite folder or mark it as not good enough
-- [x] other people must stand behind the market booths, create and add NPC sprites
-- [x] add new closed booth sprites for all market stalls
-- [x] logic to actually cover booths at night with tarps: each booth switches to its "_closed" sprite at a slightly random time around closing/opening hour (booths without one keep their open sprite)
-- [x] make prototype of tarped market booths (they will be closed at night and covered with tarps)
-- [x] market opening hours (05:00–midnight): trade buttons grey out at night with a "Market closed" tooltip, clicking them shows a warning with the opening hours
-- [x] continue button in main menu
-- [x] made diagonal movement a bit slower
-- [x] autosave feature
-- [x] add an option to have more save slots, that also means a scroll mechanic for the save file selection screens
-- [x] add a delete save file option
-- [x] added a Profit chart to the depot chart view: daily income minus expenses as green/red bars around a zero axis, cumulative profit line on its own right-hand scale, hover tooltip with income/expenses/profit/cumulative
-- [x] give the player 8 instead of 4 movement directions (diagonals)
-- [x] add two more houses with different designs
-- [x] add better floor effects like dirrt and fallen leaves for the forest, these can go to the deco tileset
-- [x] create a deco tileset that contains non-collision items like flowers, mushrooms, sticks, etc. that can be placed on the map to make it look more alive
-- [x] add the forester hut where the wood mini game will be located
-- [x] populate the map with a first set of deco items
-- [x] let the woodhacking mini game be available in the forester hut (clickable building)
-- [x] design water tile movement animation
-- [x] woodhacking mini game must only be available once per day 
-- [x] add sounds for hitting and missing the wood in the minigame
-- [x] add a functionality to throw down a stone into the water (plays a splash sound like the well, no other effect yet) — click a water tile while standing next to it to open a small generic interaction menu (fishing will be added here later)
-- [x] when pressing the ciphers 1-6 you can switch through the different view modes (map, market, depot, politics, trade routes, building) — same effect as clicking a pictogram's full-view button
-- [x] collect highscores of minigames and show them in the general statistics menu
-- [x] Improve colors of woodhacking mini game
-- [x] add woodhacking minigame (way to earn money in the beginning of the game)
-- [x] when trading license runs out, warn the player the day before: at simulated midnight the game checks which licenses expire tomorrow and shows a modal InfoWindow (pauses time, requires OK to dismiss, bold good names, handles multiple licenses in one dialog)
-- [x] standardize the window design (remove that old system that tries to build a frame from pieces)
-- [x] start to collect general statistics (tiles walked, ledger entries, money received, good trades made, property trades made etc.) - they must be easy to track (when the respective other function is triggered anyway, statistics value goes += 1; no active listeners wanted)
-- [x] have a place to display general statistics (submenu in the town hall)
-- [x] give collision to the water so that the player cannot walk into it
-- [x] create a base layout of water on the map (blue tiles for now)
-- [x] add a possibility to buy a first warehouse for storing 100 more goods
-- [x] fix the surrounding of the dialogue windows (they are currently distorted)
-- [x] add a ledger system that notes all incoming messages for you to look at later - with message types and filters
-- [x] added depot view detail for Profit
-- [x] added depot view detail for Income
-- [x] quicktrade buy/sell buttons grey out when paused, no stock, or no license; show tooltip with reason; hovering bold-highlights the chart line in the same frame
-- [x] depot total actions detail view now shows realized P/L per good and as a total, colored green/red
-- [x] depot stock detail view now shows unrealized P/L per good and as a total, colored green/red
-- [x] quicktrade buttons synchronize with the charts visible in the chart view. also there is a limit to 3 simultaneous goods now
-- [x] add sound effects for when donations are made
-- [x] Add sound effects for buying and selling goods at the market
-- [x] Add sound effects for a loan being granted
-- [x] add more information about the trade to happen in the quicktrade menu (how much money in total, how much transaction fee, etc.)
-- [x] in the house click menu of markets there is a quick trade button but it should be greyed out when you have no license and and when you hover over the greyed out button it should say "No trading license" in red letters
-- [x] on the top menu bar, do not only show the total amount of goods stored like 80 but also the maximum storage capacity like 80/100, so that the player can easily see how much storage they have left
-- [x] in the wealth charts, fixed a problem that the amount of taken loans was not correctly shown in the hover text, it always shows 0, even if you have taken loans
-- [x] bugfix: interest paid never seems to be calculated in on a daily level in the depot view because it is booked around midnight
-- [x] in the market view, when you hover over a certain item, also communicate to the player if he has no trading license for that good yet
-- [x] bugfix: in the chartview, when the hover text boxes are too close to the egdge that they would become partly invisible, they now flip to the other side of the cursor or slide upwards, so that they are always fully visible
-- [x] bugfix: music menu called an non existing button sound, the reference thereto was thus removed
-- [x] added more options to the music menu so that now you can adjust the volume of the music and jump to the next track with rightclicking the music button
-- [x] add the sitting corner next to the well with a bench and a table as a decorative element
-- [x] add a income overview in the depot chart view
-- [x] add a expenses overview in the depot chart view
-- [x] bugfix: fix collision and rendering of the long fence elements at the sheep meadow by cutting the sprite into separarte pieces and giving them proper collision boxes
-- [x] add fences for the sheep
-- [x] add a big old tree for the sheep meadow
-- [x] add settings menu within the main menu
-- [x] allow user to use different resolutions (for now, only my weird aspect ratio holds true, but later on it should be possible to use more standard ones like 16:9)
-- [x] bugfix: when loading a saved game the character always gets spawned at the same position, it must rather save and read the last position from the save file, if not available use the default starting position from the constants
-- [x] add a functionality to make a wish by throwing a coin into the well (choose good and price development for that good)
-- [x] add a well in the middle of the city as a decorative element
-- [x] Bank Menu 
-- [x] bugfix:church bell sound is sometimes still on when coming back to map view from a statistics window, even if hours in the game have passed and it should be off again
-- [x] bugfix: removed mouse lagging in main menu
-- [x] bugfix: after signing a trading license, the game was paused too long
-- [x] upgrade the charts about personal statistics 
-    - [x] hoverinfo
-    - [x] more data
-- [x] when getting the contract for hides there is a bug and the game cannot retrieve the contract text, probably a naming issue
-- [x] add an eating animation for the sheep
-- [x] bugfix: sometime the player does not have enough money to pay transaction cost but selling the goods would cover the cost of the transaction, then the transaction should still go through (currently it gets blocked)
-- [x] collect playtime for each save file and show it in the save file selection screen
-- [x] preview picture from save files can be hovered to load in full size
-- [x] add mini screenshots for each save file that show the current state of the city when saving, so that the player can easily find the right save file when loading
-- [x] bugfix: currently the player can take an unlimited amount of loans as long as each of them is smaller than 500, the actual idea was that the player is allowed to borrow up to 500 in total, so the sum of all active loans must not exceed 500 (that number will later exceed with player wealth, as already implemented)
-- [x] place the farm down (below the wheat field), more up will be the town including town walls
-- [x] take the nice house click design from the bank subwindows and apply it to the general house click menu (that will send you to the respective undermenus in all clickable buildings), on the other hand adjust the submenus for the bank
-- [x] when the player wants to pay back more money at the end of the loan period (and less on a daily basis), their conditions must become worse (higher interest rates) 
-- [x] in the expenditure overview, there should be a difference between loan expenses and expenses due to a negative balance (as the latter have worse conditions)
-- [x] Negative balance handling (e.g., loans)
-- [x] add a house click menu for the bank (loan menu, wealth overview, etc.)
-- [x] update the readme with new screenshots and a small video where animations are visible
-- [x] add a mill building with rotating blades
-- [x] bugfix: the main menu was lagging
-- [x] add a bank building 
-- [x] bugfix: the depot view window can sometimes not be opened (especially when starting a new game). it will open the map view instead when clicking the big button for depot view; There must be a bug in the selection procedure
-- [x] also add the fancy mouse cursor already in the main menu
-- [x] add random up and down swings to the city population count and their happiness (it always will swing around a base value, can not be too extreme, but it should be visible in the population statistics)
-- [x] reassess and standardize the sound system (currently sound is handled at different places and some combinations bug out, this will become more critical when more sounds are added)
-- [x] add random sheep noises
-- [x] animate the wheat field (swaying in the wind)
-- [x] add some sheep sprites and place them on a meadow
-- [x] animate the sheep (walking horizontally)
-- [x] build a wheat field
-- [x] bugfix:On daily statistics the cost of living never gets shown as it gets deducted at the same point in time, when the day switches
-- [x] bugfix:fences must not be clickable with the house_click_menu, they are not really houses
-- [x] smoke from chimneys
-- [x] Game must be savable and loadable
-    - research how to save the game state (player position, balance, population, etc) in a file and load it again (find best solution so that game data cannot be easily manipulated by the user, but also not too complicated to implement)
-    - [x] Save game / Load game menu that is available in the main menu
-    - [x] when saving the game, the player can enter a name for the save file, which is then shown in the load game menu (maximum 30 characters)
-- [x] when paused, the player may not trade anymore or open menus over the house click menu
-- [x] add some semitransparent information that the game is paused as an overlay when the time is paused (e.g., when the map view is open)
-- [x] start game in double map view with zoom 1.75, also in the market_view only wood and stone are preselected, no iron
-- [x] create a start screen with the game title and a "Start New Game", "Load Game", "Settings" and "Exit" button
-- [x] Make the first prototype of a main menu with a "Start New Game", "Load Game", "Settings" and "Exit" button (only the start new game button needs to be functional for now)
-- [x] bugfix: in the market view, the hover text is sometimes hidden by the cursor picture, maybe move the hover text a bit to the right
-- [x] bugfix: the walking sound is now more stable towards other sounds which are played in parallel (like the church bell or the knock sound of building interactions) 
-- [x] when the game starts, there should already be a historic market movement. The market price calculations thus already need to run for 3 months before start of the game 
-- [x] enlarge the map size while keeping the current city structure(it is already getting too small)
-- [x] add a house that is oriented vertically instead of horizontally
-- [x] bugfix: church bell sound was buggy... sometimes way too loud
-- [x] in the bottom of the layout.py is a button "Town Population". It must change towards a pictogram of heads, followed by the int number of population
-- [x] make the population menu a bit smaller (except the heading, this is fine)
-- [x] show with color if a trading license is affordable or not (currently they are all green, even if you can't afford them)
-- [x] create 4 icons that represent the 4 population groups (poor, commons, middling sort, nobility)
-- [x] visualize the population statistics in a menu that is accessible in the townhall building
-- [x] when not at the market area, the lower layout will now show a field with statistics regarding the town population
-- [x] create a first version of the town class (with population, balance, pop types)
-- [X] bugfix: avoid crashes seconds after starting the game (usually caused by jitters in the early loading and drawing process)
-- [X] bugfix: when moving too long, no foodstep sounds are played anymore
-- [x] bugfix: church bell sound was too loud, now stearable via constants
-- [x] have the bell at the church ringing when the map is open and the player is close to the church (midday and midnight for now)
-- [x] make donation options a slider between 1 and the maximum amount of money the player has (instead of three fixed buttons)
-- [x] bugfix: in the contract_overview when selecting an amount of months, the buttons in the background (one layer deeper) must stop being reactive
-- [x] remove the "demo" button for licenses in the main menu, only keep the "demo" button for dialogues for now
-- [x] interaction menu for buying trading licenses at the town hall
-- [x] interaction menu for checking trading licenses at the town hall
-- [x] in QuickTrade menu, add second set of arrow buttons to allow to change volume by +-10
-- [x] when clicking inspect on any house object, see the Object name,  the class, the x and y coordinates, the sprite name
-- [x] extra option at the house_click_menu for market stands to jump into the prices right away, with the respective good opened immediately
-- [x] interaction menu for buying / selling goods at the market booths
-- [x] Expenditure overview in the depot detail view
-- [x] interaction menu for church donations at the church building
-- [x] when clicking on a building you are close by, you can open an interaction menu
-- [x] Create a market area on the tiled project, connect it to the python code, only on the market the player can trade
-- [x] with new stone tiles create a market area
-- [x] create market booths as asset sprites
-- [x] place the market booths in the market area
-- [x] rework the base tileset for the ground (make them all modular so they can overlap each other better)
-- [x] bugfix: Some houses flickered badly when moving due to wrong positioned object pins in Tiled
-- [x] contract linen, contract meat, contract pottery
-- [x] contract beer, contract wood
-- [x] contract wheat, contract fish, refined stone contract
-- [x] contracts hides, iron, stone, wool, wine
-- [x] when watching the dialogue demo, the time is being paused
-- [x] when watching the contract demo, the time is being paused
-- [x] bugfix: overlay of the contract_view to grey out the background was not big enough to cover the sidebar area
-- [x] bugfix: When opening the dialogue demo, all the buttons in the background where still clickable
-- [x] bugfix: When opening the menu at the top right, the module buttons below it where still clickable
-- [x] Demo to sign a contract (from the menu button for now just to check the functionality)
-- [x] Added custom mouse cursor
-- [x] Added night light effects for the church
-- [x] create special night light areas for big buildings as polygons and let them shine every night (city hall)
-- [x] create a church building as asset sprite
-- [x] place the church building in the town map
-- [x] defined new market area in the town map (in front of the city hall)
-- [x] Added the city hall building to the town map
-- [x] created city hall building asset sprite
-- [x] When earning or losing money, the top money display always stays green or red, it gets stuck until the next transaction
-- [x] Fixed a bug where lights visibly reset at midnight - now it is at noon 12.00, where all lights are off anyway
-- [x] When moving as the player from top towards bottom, the player sprite can get stuck in collision boxes and must go up again to get free
-- [x] give light points proper candle light sources with glow effect in the code, also design a time schedule when lights are on/off
-- [x] Add lights to the windows of the houses during night time (first as points in the tiled map)
-- [x] day and night cycle with different lighting
-- [x] for debugging... fix the overlays at the map view (bottom info has to be replaced by... fps counter; time)
-- [x] time must past slower - add a minute system (which will not be visible in the UI, but used for internal calculations)
-- [x] when going to map view, the time may only be normal speed or paused
-- [x] make the complete window a bit higher, see if there are problems related to that
-- [x] create proper standardized tree assets
-- [x] add the trees as objects via tiled object layers (that it can also be designed where they look best)
-- [x] make the collision box of the player ever smaller at the top
-- [x] add collision margins (so that houses can have a bit more or less space around at the particular sides)
-- [x] Fix the walkthrough of the second fence with an invisible collision box
-- [x] Add all houses as proper objects via tiled object layers
-- [x] Fix map view rendering artifacts (black lines between tiles at certain zoom levels)
-- [x] Fix map view rendering artifacts when moving the player (tiles flicker at a certain line when moving)
-- [x] Collisions with objects in the world must be improved (only tree demo so far)
-- [x] Houses must actually overlap the player (like trees now do in the map demo) -> they must become ID'd objects rather than tiles
-- [x] Fix how the depot_view looks like with the new screen size (free area on the right, overlapping bars, etc)
-- [x] fix the map zoom (mousewheel is not working, + or - lets the game crash)
-- [x] have a menu that shows graphs of how your personal statistics are developing (wealth, depot size, goods owned, etc)
-- [x] Make the different menu elements like map, depot view and market truly modular that they can be added and removed at will at both sides
-- [x] sound effects for walking
-- [x] Add a free license on github
-- [x] Make all sounds evenly loud (old trader voice is too silent) 
-- [x] Integrate the map system into the main game loop (link player position to map position)
-- [x] Add a readme file to the project including gifs/screenshots
-- [x] Add vertical bars to the chart which will indicate day changes
-- [x] give x and y coordinates to the player instance
-- [x] add docstrings
-- [x] add type hints
-- [x] Add a side menu panel with pictogram buttons
-- [x] Shift menu button to the right (extension of the existing space)
-- [x] Reorganize the top bar so that all products get separated by the money with a vertical stripe - only possible when Menu button goes to the right
-- [x] Always start depot view with "Wealth Today" open. Also rename it as "Current Wealth"
-- [x] Storage availability must become visible in the top menu bar
-- [x] Player has only a limited amount of storage space
-- [x] Transaction costs for buying and selling goods
-- [x] Finish the depot view detail window
+- none known

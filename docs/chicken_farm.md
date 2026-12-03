@@ -1,8 +1,8 @@
 # The player's chicken farm
 
-The player buys land west of town, fences pens, builds coops, troughs and water, buys hens and
+The player buys land on one of three sites outside town, fences pens, builds coops, troughs and water, buys hens and
 roosters at the farmer, looks after them by hand or hires a herder, collects and sells eggs, and
-breeds the flock. The plan it was built from is `chicken_farm_plan.md`.
+breeds the flock.
 
 ## Where it lives
 

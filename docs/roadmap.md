@@ -2,7 +2,7 @@
 
 The long-term direction of the game's mechanics: what kind of game this is meant to become, the decisions already taken, and the big projects that get it there. The visuals grow iteratively alongside; this page is about the systems under the hood.
 
-Small ideas live in `idea_reservoir.md` and `brainstorm.md`, concrete tasks in `TODO.md`. This page is the frame they hang in. When a project starts, it gets its own design document in `docs/` and a link from here.
+Small ideas live in `ideas.md`, concrete tasks in `TODO.md`. This page is the frame they hang in. When a project starts, it gets its own design document in `docs/` and a link from here.
 
 ---
 
@@ -74,9 +74,9 @@ Each project is one big system. Usually two run side by side, and any of them ca
 | Project | Status |
 |---|---|
 | P0 · Sim core | **Done** |
-| P1 · The living market | **In progress** on the branch `p1-living-market`: P1.1–P1.5 built, trading rebalanced after the first playtest; then a second playtest and the merge to `master` |
-| P2 · Prestige & household | **Next** |
-| P3 · Plots & workshops | Later, after P2 |
+| P1 · The living market | **Done and merged**: P1.1–P1.5 built, trading rebalanced after the first playtest. A second playtest is still to come (`TODO.md`) |
+| P2 · Prestige & household | **Next**; a first home (the Farmhouse, bought on a deed and lived in) is built |
+| P3 · Plots & workshops | Later, after P2; the chicken farm (`chicken_farm.md`) is a first business the player owns, with its own land, buildings and books |
 | P4 · The dynasty, P5 · Rival dynasties | Later |
 | P6 · Council & treasury | **A first piece built** ahead of its turn: offices, elections, favour and feuds (`council.md`). The treasury and the levers on the town are later (the treasury already fills in the sim, see P6) |
 | P7 · Beyond the walls, P8 · Risk & insurance | Later |
@@ -97,7 +97,7 @@ Plugs into: `Good`, `Town` and `PopulationManager` (now pass-through views of th
 
 ### P1 · The living market
 
-**Status: in progress** (design and progress: `p1_living_market.md`). Its internal phases are numbered P1.1–P1.5 so they don't clash with the roadmap's projects:
+**Status: done** (design and progress: `p1_living_market.md`), merged into `main`. Its internal phases are numbered P1.1–P1.5 so they don't clash with the roadmap's projects:
 
 - **P1.1 Demand and the outside world**: built.
 - **P1.2 Production**: built.
@@ -106,7 +106,7 @@ Plugs into: `Good`, `Town` and `PopulationManager` (now pass-through views of th
 - **P1.5 Minimal UI**: built. Need fulfilment per class and tier in the town hall's population stats, yesterday's demand and supply per good when its box in the market view is hovered.
 - **First playtest**: trading did not pay. Rebalanced (`p1_living_market.md`, "After the first playtest").
 
-Then a second playtest and the merge to `master`.
+A second playtest is still to come.
 
 Real supply and demand in place of the placeholder random walk and `recover_volume()`.
 
@@ -126,6 +126,8 @@ Real supply and demand in place of the placeholder random walk and `recover_volu
 - Prestige decays over time, and every tier of household raises the daily cost of living. That is the Gilde treadmill: holding a rank costs money.
 - The dynasty's residence is the first building the player really cares about.
 
+Built so far: a first home to buy, the Farmhouse (`src/models/institutions/home.py`): its price follows building materials and the town's growth, it is bought on a deed of sale, counts as property, and can be gone into (`interiors.md`) to rest, store goods in its chest and tend its fire and shutters. Prestige itself, residence tiers and household costs are not built.
+
 ### P3 · Plots & workshops
 
 **Status: later, after P2.** Things to own and build. The sim already runs workshops for an owner (`OwnerState`, `WorkshopState`; only the town so far), so P3 gives the player an owner of their own: `Depot.money` becomes the player's `Owner.cash` (`p1_living_market.md`, open question 16).
@@ -136,6 +138,8 @@ Real supply and demand in place of the placeholder random walk and `recover_volu
 - Upkeep consumes materials. A neglected building decays, loses capacity and finally falls into ruin.
 - One `Workshop` class serves the player, the AI dynasties and the town.
 - **Wage offers per workshop**, replacing P1's stand-in. Since P1.4 a class short of hands shares them by workers wanted × margin (`production.share_hands`), a shortcut for "a profitable workshop can pay more". P3 lets each workshop offer its own wage, so the player can say "I'll pay more" and win hands from the town's farms; the hands then go to the best offers, and the class's one wage (`ClassState.wage`) gives way to the offers made (`p1_living_market.md`, "P1.4").
+
+Already in place, from the chicken farm (`chicken_farm.md`): land sold by the plot at a land office, a build mode where plans are laid out and then built by hand with the hammer from coin, wood and stone, structures marked for teardown, and a business actor with its own books (`src/sim/farm/`, an `Owner` adapter between it and the depot). P3 can grow these into the general plots and workshops.
 
 ### P4 · The dynasty
 
@@ -187,7 +191,7 @@ Built ahead of its turn, the council itself (design: `council.md`): eight office
 **Status: later**, threaded through all the others rather than built at once. Nothing of it is built yet: every price is known everywhere.
 
 - Prices are known only where the dynasty has been or has a factor; news from other towns arrives late by courier.
-- The town crier, the scribe and the newspaper (see `idea_reservoir.md`), guild contacts, spies on rival families.
+- The town crier, the scribe and the newspaper (see `ideas.md`), guild contacts, spies on rival families.
 
 ---
 
@@ -198,7 +202,7 @@ The first plan paired P0 with P2. In the event P1 followed P0 straight away, as 
 | Wave | Projects | Why together |
 |---|---|---|
 | done | P0 | The foundation |
-| now | P1 | The economy comes alive: playtest, merge to `master` |
+| done | P1 | The economy comes alive (a second playtest is still open) |
 | next | P2 | Something worth spending money on, built on hooks that already exist (donations, feasts, merchant rank) |
 | then | P3 | The player gets things to own in the economy, as an owner like the town |
 | then | P4 + P5 | The Gilde layer: families, heirs, rivals |

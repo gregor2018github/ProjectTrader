@@ -11,7 +11,7 @@ pytmx, the code and the assets. Unzip it, double-click the exe.
 
 Only the assets git tracks go in (so a build here and on GitHub's runner are
 the same), without what the game never loads: the GIMP sources (.xcf), the
-sketches, the raw sound recordings, the old pictures and the readme gif.
+sketches, the raw sound recordings, the old pictures and GIFs.
 Saves and settings.json are not shipped; the game makes them in _internal/
 when played, so unzipping a newer release over an old one keeps them. Only
 the example save (the repo's saves/slot_1.sav and its thumbnail, as git has
