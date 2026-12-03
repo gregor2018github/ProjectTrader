@@ -101,6 +101,17 @@ def test_a_seat_facing_the_viewer_is_drawn_after_its_piece_and_the_stalls_desk_o
         assert (seat.sort_y < piece.sort_y) == (seat.facing == "back")
 
 
+def test_a_sitter_beside_a_table_is_drawn_after_it_and_its_lower_part_over_them():
+    room = interior_named("grey_griffin")
+    beside = [s for s in by_piece(room, "Stool") if s.facing in ("left", "right")]
+    assert beside
+    for seat in beside:
+        table = next(p for p in room.pieces if p.table and p.image == seat.image)
+        assert seat.sort_y > table.sort_y                 # the table's top stays behind the head
+        assert seat.cover[1] == round(seat.hip[1])        # the table from the hips down hides the knees
+        assert seat.cover_source[1] == round(seat.hip[1]) - round(table.image_pos[1])
+
+
 def test_seats_on_and_the_free_one_nearest():
     room = interior_named("grey_griffin")
     bench = next(p for p in room.pieces if p.name == "Bench")

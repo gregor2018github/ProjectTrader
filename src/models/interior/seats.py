@@ -10,7 +10,9 @@ are under the table, so only the body down to the hips is drawn (ui/layout_modul
 A seat is drawn in order with the rest of the room just after its piece, or just before it for one facing
 away (`back`): so a pew's or a settle's back hides its sitter from the hips down, and a table in front of
 a sitter (drawn after, standing further down the room) hides their legs by itself. A piece's `seat_cover`
-is a part of its picture drawn again over its sitters, as the book desk in front of the choir stalls.
+is a part of its picture drawn again over its sitters, as the book desk in front of the choir stalls. A sitter
+facing a table sideways is drawn after that table, so its top does not cover their head, and the table's
+picture from their hips down is drawn again over them as their cover, so their knees go under it.
 
 The player sits down on the free seat of a piece nearest them (`free_seat_near`); they keep standing where
 they were for everything but the drawing, and stand up again on moving (`SeatedPlayer`).
@@ -29,6 +31,8 @@ TABLE_REACH = 48
 #: How far after (or before, facing away) its piece a seat is drawn, and between the seats of one piece
 SORT_STEP = 0.5
 SORT_TIE = 0.001
+#: How far a table's picture is cut out at most to be drawn over a sitter beside it (clipped to the picture)
+BESIDE_TABLE_COVER = 1000
 
 
 @dataclass(frozen=True)
@@ -48,7 +52,7 @@ class Seat:
     cover: Optional[Tuple[int, int, int, int]] = None
     #: That part's place in the piece's own picture (x, y, w, h), for cutting it out
     cover_source: Optional[Tuple[int, int, int, int]] = None
-    #: The piece's picture, for the cover
+    #: The picture the cover is cut from: the piece's, or the table's beside it
     image: Optional[str] = None
     #: What the piece is called, in lower case ("bench", "pew")
     piece_label: str = "seat"
@@ -76,15 +80,23 @@ def _blocked(a: Tuple[float, float], b: Tuple[float, float], walls: Sequence) ->
     return False
 
 
-def face_table(hip: Tuple[float, float], tables: Sequence['Piece'], sideways: bool = True,
-               walls: Sequence = ()) -> Optional[str]:
-    """The way from `hip` to the nearest table within TABLE_REACH, not behind a wall (`walls`, rects), or None.
-    Without `sideways` only front or back (a bench's sitters face along the room, never across the bench)."""
+def nearest_table(hip: Tuple[float, float], tables: Sequence['Piece'],
+                  walls: Sequence = ()) -> Optional['Piece']:
+    """The nearest table within TABLE_REACH of `hip`, not behind a wall (`walls`, rects), or None."""
     near = [(t, _rect_distance(hip[0], hip[1], t.rect)) for t in tables]
     near = [(t, d) for t, d in near if d <= TABLE_REACH and not _blocked(hip, t.rect.center, walls)]
     if not near:
         return None
-    table = min(near, key=lambda pair: pair[1])[0]
+    return min(near, key=lambda pair: pair[1])[0]
+
+
+def face_table(hip: Tuple[float, float], tables: Sequence['Piece'], sideways: bool = True,
+               walls: Sequence = ()) -> Optional[str]:
+    """The way from `hip` to the nearest table within TABLE_REACH, not behind a wall (`walls`, rects), or None.
+    Without `sideways` only front or back (a bench's sitters face along the room, never across the bench)."""
+    table = nearest_table(hip, tables, walls)
+    if table is None:
+        return None
     dx = table.rect.centerx - hip[0]
     dy = table.rect.centery - hip[1]
     if sideways and abs(dx) > abs(dy):
@@ -115,13 +127,25 @@ def seats_of(interior: 'InteriorMap') -> List[Seat]:
             behind = facing == "back"
             sort_y = piece.sort_y + (-SORT_STEP if behind else SORT_STEP) + SORT_TIE * (sy / 100.0)
             cover = cover_source = None
+            cover_image = piece.image
             if piece.seat_cover is not None:
                 cx, cy, cw, ch = piece.seat_cover
                 cover_source = (cx, cy, cw, ch)
                 cover = (round(ix + cx), round(iy + cy), cw, ch)
+            elif facing in ("left", "right"):
+                # Beside a table: drawn after it, so its top stays behind the head, and the table from the
+                # hips down drawn again over the sitter, so the knees still go under it
+                table = nearest_table(hip, tables, walls)
+                if table is not None and table.image is not None:
+                    tx, ty = table.image_pos
+                    top = round(hip[1])
+                    cover_source = (0, top - round(ty), BESIDE_TABLE_COVER, BESIDE_TABLE_COVER)
+                    cover = (round(tx), top, BESIDE_TABLE_COVER, BESIDE_TABLE_COVER)
+                    cover_image = table.image
+                    sort_y = max(sort_y, table.sort_y + SORT_STEP + SORT_TIE * (sy / 100.0))
             found.append(Seat(interior.name, len(found), number, hip, facing, sort_y, tucked,
                               (piece.rect.x, piece.rect.y, piece.rect.w, piece.rect.h), cover, cover_source,
-                              piece.image, (piece.name or "seat").lower()))
+                              cover_image, (piece.name or "seat").lower()))
     _seats_cache[id(interior)] = (interior, found)
     return found
 
