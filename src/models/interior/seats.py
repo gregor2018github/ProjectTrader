@@ -50,6 +50,8 @@ class Seat:
     cover_source: Optional[Tuple[int, int, int, int]] = None
     #: The piece's picture, for the cover
     image: Optional[str] = None
+    #: What the piece is called, in lower case ("bench", "pew")
+    piece_label: str = "seat"
 
     @property
     def key(self) -> str:
@@ -119,7 +121,7 @@ def seats_of(interior: 'InteriorMap') -> List[Seat]:
                 cover = (round(ix + cx), round(iy + cy), cw, ch)
             found.append(Seat(interior.name, len(found), number, hip, facing, sort_y, tucked,
                               (piece.rect.x, piece.rect.y, piece.rect.w, piece.rect.h), cover, cover_source,
-                              piece.image))
+                              piece.image, (piece.name or "seat").lower()))
     _seats_cache[id(interior)] = (interior, found)
     return found
 

@@ -885,7 +885,8 @@ class Game:
                     self.last_update = current_time
                     minute_changed, _price_tick_changed, hour_changed, day_changed, season_changed, year_changed = self.state.update()
                     self.weather.update(self.state.date)
-                    self.tiredness.update(self.state.date)
+                    # Sitting on a bench or a pew inside eases it instead (models/rest.py)
+                    self.tiredness.update(self.state.date, sitting=self.game_map.seated is not None)
                     # Bad weather and being worn out slow the walk, a sweet quickens it
                     # (models/weather.py, drowsiness.py, meal_effects.py)
                     self.game_map.map_player.speed_factor = (

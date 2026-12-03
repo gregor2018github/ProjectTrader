@@ -1,7 +1,7 @@
 """What is acting on the player, as small circles in the top left corner of the Explore map.
 
 One circle per effect (`player_effects`): the meal's (models/meal_effects.py),
-being worn out (from `drowsiness.TIRED_FROM` of tiredness on), leading Flip on
+sitting down inside (models/rest.py's `sat_down`), being worn out (from `drowsiness.TIRED_FROM` of tiredness on), leading Flip on
 the leash (models/lost_sheep.py) and the weather's slowing of the walk
 (`Weather.walking_slowdown`). Each is a
 pictogram (`ui/effect_pictograms.py`) on a parchment disc in a ring. A meal's ring
@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pygame
 
 from ...config.colors import BLACK, DARK_BROWN, WHITE
-from ...models import drowsiness, lost_sheep, meal_effects
+from ...models import drowsiness, lost_sheep, meal_effects, rest
 from ..effect_pictograms import pictogram
 
 #: A circle's size, its ring's width and the pictogram's box inside it
@@ -76,6 +76,15 @@ def player_effects(game: Any, now) -> List[PlayerEffect]:
              f"{_duration(meal.hours_left(now))} left of {meal.hours:g}h",
              "A new meal takes its place."],
             meal.share_left(now), False))
+    game_map = getattr(game, "game_map", None)
+    if player is not None and getattr(game_map, "seated", None) is not None:
+        floor = rest.SIT_FLOOR * 100
+        effects.append(PlayerEffect(
+            "seated", "Sitting",
+            [f"Tiredness {player.tiredness * 100:.0f}%, easing a little, not below {floor:.0f}%",
+             f"On the {game_map.seated.seat.piece_label}",
+             "Walk to get up."],
+            1.0, False))
     if player is not None and drowsiness.is_tired(player.tiredness):
         pct = round(drowsiness.penalty(player.tiredness) * 100)
         effects.append(PlayerEffect(

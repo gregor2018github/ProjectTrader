@@ -576,6 +576,11 @@ while they sit on it. A pew keeps its words as **Look**. While seated (`GameMap.
 their place on the floor for everything but the drawing. Any step gets them up, and so does leaving the
 room or changing floor.
 
+Sitting takes the weight off the legs (`src/models/rest.py`, `sat_down`). While the player sits, the
+tiredness does not grow but eases by `SIT_RECOVERY_PER_HOUR`, a quarter of a bed's rate, never below
+`SIT_FLOOR` (30 %). A bench eases a long day but does not stand in for a night's sleep. A gold circle with a
+bench (`seated` in `effect_pictograms.py`) says so while they sit.
+
 **The crowd** (`src/models/interior/seated_folk.py`, no pygame): a room's `Crowd` map property says who
 comes in.
 - `tavern`: the Grey Griffin's taproom. Townsfolk drop in by the hour's share of the seats
@@ -586,16 +591,40 @@ comes in.
   until it leaves, so people come and go one at a time.
 - A seat the player sits on is left to them from the moment they sat (`PlayerSitting`), and nobody
   already sitting moves.
-- Who comes is drawn from the townsfolk whose standing sprites face all four ways (`crowd_pool`). In the
-  inn that is everyone but the nobility.
+- Who comes is drawn from the townsfolk whose standing sprites and walks face all four ways (`crowd_pool`).
+  In the inn that is everyone but the nobility.
+
+**Walking in and out** (`src/models/interior/walkways.py`):
+- The room's floor is cut into cells of `CELL` (8) px. A cell is open where small feet would stand.
+- The way to a seat runs by A* from the door's gap to its `approach`: the open cell reached from the door
+  nearest the seat's hips, at most `APPROACH_REACH` px off (between two pews, behind a bench). The way is
+  then cut short wherever a straight line is clear.
+- Each way is worked out once per room and kept. The church's take about 0.4 s all told, under the fade
+  in from black.
+- A visit's seat is theirs from coming in through the door (`arrive`) until they get up (`leave`), so a seat
+  someone is walking to counts as taken when the player looks for one.
+- `seated_at` keeps those who got up on the list a while (`linger`), so they can be drawn walking out.
+- `interior_view.room_people` places everyone by the clock alone: walking in at `WALK_PX_PER_MINUTE` along
+  the way, fading in at the door's gap (`DOOR_FADE_PX`), then sitting, then walking the way back after
+  getting up. A walker is drawn with their own walk frames (`walk_frames`), sorted on their feet.
+- A clock moved on, or a game loaded, finds everyone where they would be. The last answer is kept for the
+  frame, as the drawing and the hover ask the same.
+
+**Chatting** (`src/ui/helper_modules/room_speech.py`): a click on a townsperson sitting (`interior_menus.folk_at`,
+their painted pixels, before the furniture under them) offers **Chat**.
+- It opens the map's speech bubble over them with their name and standing (`folk_profile`: a trader's from
+  his class, anyone else's from their `npc.json`).
+- They say a line of their class's sentences, or now and then a rumour, as on the map (`folk_line`).
+- The bubble closes when they get up to leave, or when the player walks off.
 
 **Tests:**
 - `tests/models/test_seats.py`
 - `tests/models/test_seated_folk.py`
 - `tests/ui/test_sitting_pose.py`
-- `tests/ui/test_sitting.py`
+- `tests/ui/test_sitting.py` (also walking in and out, chatting and the circle)
+- `tests/models/test_walkways.py`
+- `tests/models/test_rest.py` (sitting's effect on tiredness)
 
 **Loose ends:**
-- The seated townsfolk cannot be chatted to.
-- They appear and vanish on their seats instead of walking in from the door.
-- Sitting does nothing for tiredness yet.
+- Walkers pass through each other.
+- They sit down from their approach spot at once, without a step onto the bench.

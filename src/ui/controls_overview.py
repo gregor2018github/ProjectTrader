@@ -21,7 +21,7 @@ LEFT_COLUMN: List[Section] = [
         ([["Left click"]], "A gate near you: open or shut it"),
         ([["Walk into"]], "A door of your home: go in (out: the gap)"),
         ([["Left click"]], "Inside: bed, chest, hearth, shutters"),
-        ([["Left click"]], "Inside: a bench or stool: sit (walk: up)"),
+        ([["Left click"]], "Inside: sit on a bench, chat to sitters"),
         ([["1"], ["0"], ["Esc"]], "Farm building: choose a tool / stop"),
         ([["Drag"], ["Enter"]], "Building: look round / buy chosen land"),
     ]),

@@ -18,6 +18,10 @@ sunrise (`next_sunrise`). Resting moves the game's clock on at a stroke, as a
 minigame's work does; the game then catches up on its next update (at most one
 midnight is crossed, so each day's work is done once).
 
+Sitting down inside (a bench, a pew, a stool: models/interior/seats.py) takes the weight off the legs: while
+the player sits, the tiredness does not grow but eases by `SIT_RECOVERY_PER_HOUR`, a quarter of a bed's, and
+never below `SIT_FLOOR`, so a bench eases a long day but does not stand in for a night's sleep.
+
 `Tiredness` keeps the clock time it last counted to, so a jump of the clock is
 counted as hours awake (a minigame's work) unless it was a rest (`rest`).
 No pygame here.
@@ -36,6 +40,9 @@ HOURS_TO_EXHAUSTION = 40.0
 FULL_REST_HOURS = 8.0
 TIRE_PER_HOUR = 1.0 / HOURS_TO_EXHAUSTION
 REST_RECOVERY_PER_HOUR = 1.0 / FULL_REST_HOURS
+#: Sitting: how fast it eases (a quarter of a bed's), and the least it eases to
+SIT_RECOVERY_PER_HOUR = REST_RECOVERY_PER_HOUR / 4
+SIT_FLOOR = 0.3
 
 #: The longest rest, and the steps the clock's hand moves in
 MAX_REST_HOURS = 24
@@ -108,6 +115,14 @@ def tiredness_after_rest(tiredness: float, hours: float) -> float:
     return max(0.0, tiredness - hours * REST_RECOVERY_PER_HOUR)
 
 
+def sat_down(tiredness: float, hours: float) -> float:
+    """The tiredness after `hours` sitting: eased by SIT_RECOVERY_PER_HOUR, not below SIT_FLOOR (nor raised to
+    it, for someone fresher)."""
+    if tiredness <= SIT_FLOOR:
+        return tiredness
+    return max(SIT_FLOOR, tiredness - hours * SIT_RECOVERY_PER_HOUR)
+
+
 class Tiredness:
     """Counts the hours the player is up into `player.tiredness` (see the module)."""
 
@@ -115,12 +130,15 @@ class Tiredness:
         self.player = player
         self.counted_to: Optional[datetime.datetime] = now
 
-    def update(self, now: datetime.datetime) -> None:
-        """The hours since the last call were spent up."""
+    def update(self, now: datetime.datetime, sitting: bool = False) -> None:
+        """The hours since the last call were spent up, on their feet or, `sitting`, on a seat."""
         if self.counted_to is not None and now > self.counted_to:
             hours = (now - self.counted_to).total_seconds() / 3600.0
-            rate = TIRE_PER_HOUR * (1.0 - bonus(self.player, WELL_FED, now))
-            self.player.tiredness = min(1.0, self.player.tiredness + hours * rate)
+            if sitting:
+                self.player.tiredness = sat_down(self.player.tiredness, hours)
+            else:
+                rate = TIRE_PER_HOUR * (1.0 - bonus(self.player, WELL_FED, now))
+                self.player.tiredness = min(1.0, self.player.tiredness + hours * rate)
         self.counted_to = now
 
     def restart(self, now: datetime.datetime) -> None:

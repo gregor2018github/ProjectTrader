@@ -100,3 +100,17 @@ def test_tiredness_is_saved():
     source = inspect.getsource(save_manager)
     assert '"tiredness": player.tiredness' in source
     assert 'p.get("tiredness", 0.0)' in source
+
+
+def test_sitting_eases_the_tiredness_to_a_floor_and_never_tires():
+    from src.models.rest import SIT_FLOOR, SIT_RECOVERY_PER_HOUR, Tiredness, sat_down
+    assert sat_down(0.9, 1.0) == pytest.approx(0.9 - SIT_RECOVERY_PER_HOUR)
+    assert sat_down(0.5, 100.0) == SIT_FLOOR
+    assert sat_down(0.1, 5.0) == 0.1                       # a fresh player is not made more tired
+    player = SimpleNamespace(tiredness=0.8, meal=None)
+    start = datetime.datetime(1500, 1, 3, 12)
+    tiredness = Tiredness(player, start)
+    tiredness.update(start + datetime.timedelta(hours=2), sitting=True)
+    assert player.tiredness == pytest.approx(0.8 - 2 * SIT_RECOVERY_PER_HOUR)
+    tiredness.update(start + datetime.timedelta(hours=3))
+    assert player.tiredness > 0.8 - 2 * SIT_RECOVERY_PER_HOUR

@@ -13,8 +13,13 @@ front pews first) and leaves again, so people come and go one at a time and nobo
 A seat the player sits on is not taken while they sit there (`PlayerSitting`, the stretches of the day they
 sat); those already sitting stay where they are. A visit finding no seat free goes home again unseen.
 
-Who comes is drawn from the townsfolk whose sprites face all four ways (`crowd_pool`), nobody twice at once;
-in an inn only the Poor, Commons, Burghers and traders, in church everyone.
+They walk in from the door to their seat and out again (models/interior/walkways.py, drawn by
+ui/layout_modules/interior_view.py): a visit's seat is theirs from the moment they come in through the door
+(`Visit.arrive`) until they get up (`Visit.leave`), and `seated_at` keeps them on the list `linger` hours after,
+while they walk out.
+
+Who comes is drawn from the townsfolk whose sprites stand and walk all four ways (`crowd_pool`), nobody twice
+at once; in an inn only the Poor, Commons, Burghers and traders, in church everyone.
 """
 
 import datetime
@@ -57,6 +62,19 @@ class Visit:
     seats: Tuple[int, ...]
 
 
+@dataclass(frozen=True)
+class Presence:
+    """Someone in the room: on which seat, who, and when they came in and got up (hours of the day)."""
+    seat: int
+    who: str
+    arrive: float
+    leave: float
+
+    def sitting(self, hour: float) -> bool:
+        """Whether their seat is theirs at `hour` (from coming in till getting up)."""
+        return self.arrive <= hour < self.leave
+
+
 @dataclass
 class PlayerSitting:
     """The stretches of each day the player sat on a seat of a room: (seat index, from, until; None still)."""
@@ -83,7 +101,7 @@ def hours_of(moment: datetime.datetime) -> float:
 
 
 def crowd_pool(crowd: str, root: str = NPC_SPRITES) -> List[str]:
-    """The sprite folders of the townsfolk who may come: those with a standing sprite facing each way."""
+    """The sprite folders of the townsfolk who may come: those with a standing sprite and a walk facing each way."""
     if not os.path.isdir(root):
         return []
     pool = []
@@ -92,6 +110,7 @@ def crowd_pool(crowd: str, root: str = NPC_SPRITES) -> List[str]:
         if not name or (crowd == TAVERN and cls not in TAVERN_CLASSES):
             continue
         if all(os.path.isfile(os.path.join(root, folder, f"{name}_{way}_static.png"))
+               and os.path.isfile(os.path.join(root, folder, f"{name}_{way}_move1.png"))
                for way in ("front", "back", "left", "right")):
             pool.append(folder)
     return pool
@@ -152,28 +171,27 @@ def day_visits(crowd: str, room: str, day: datetime.date, seats: Sequence[Tuple[
     return visits
 
 
-def seated_at(visits: Sequence[Visit], hour: float,
-              blocked: Sequence[Tuple[int, float, float]] = ()) -> List[Tuple[int, str]]:
-    """Who sits where at `hour` of the day: (seat index, sprite folder). A seat the player keeps (`blocked`:
-    seat, from, until) is not taken by anyone arriving meanwhile; nobody sits twice at once."""
-    taken: Dict[int, Tuple[float, str]] = {}          # seat -> (leaves, who)
-    present: List[Tuple[int, str]] = []
+def seated_at(visits: Sequence[Visit], hour: float, blocked: Sequence[Tuple[int, float, float]] = (),
+              linger: float = 0.0) -> List[Presence]:
+    """Who is in at `hour` of the day, each on their seat: those whose seat is theirs, and those who got up less
+    than `linger` hours ago (walking out). A seat the player keeps (`blocked`: seat, from, until) is not taken
+    by anyone coming in meanwhile; nobody is in twice at once."""
+    taken: Dict[int, Visit] = {}                       # seat -> whose it is
+    came: List[Presence] = []
     for visit in visits:
         if visit.arrive > hour:
             break
-        for seat in [s for s, (leaves, _) in taken.items() if leaves <= visit.arrive]:
+        for seat in [s for s, v in taken.items() if v.leave <= visit.arrive]:
             del taken[seat]
-        if any(person == visit.who for _, person in taken.values()):
+        if any(other.who == visit.who for other in taken.values()):
             continue                                     # already in: drawn twice the same day, comes once
         choice = next((seat for seat in visit.seats if seat not in taken and not any(
             b_seat == seat and start <= visit.arrive < until for b_seat, start, until in blocked)), None)
         if choice is None:
             continue
-        taken[choice] = (visit.leave, visit.who)
-    for seat, (leaves, person) in sorted(taken.items()):
-        if leaves > hour:
-            present.append((seat, person))
-    return present
+        taken[choice] = visit
+        came.append(Presence(choice, visit.who, visit.arrive, visit.leave))
+    return sorted((p for p in came if hour < p.leave + linger), key=lambda p: (p.seat, p.arrive))
 
 
 class Crowd:
@@ -186,9 +204,16 @@ class Crowd:
         self.pool = list(pool)
         self._days: Dict[datetime.date, List[Visit]] = {}
 
-    def at(self, moment: datetime.datetime, sitting: Optional[PlayerSitting] = None) -> List[Tuple[int, str]]:
+    def at(self, moment: datetime.datetime, sitting: Optional[PlayerSitting] = None,
+           linger: float = 0.0) -> List[Presence]:
+        """Who is in at `moment` (see `seated_at`), the player's seats left to them."""
         day = moment.date()
         if day not in self._days:
             self._days = {day: day_visits(self.crowd, self.room, day, self.seats, self.pool)}
         blocked = sitting.blocked(self.room, day) if sitting is not None else []
-        return seated_at(self._days[day], hours_of(moment), blocked)
+        return seated_at(self._days[day], hours_of(moment), blocked, linger)
+
+    def taken(self, moment: datetime.datetime, sitting: Optional[PlayerSitting] = None) -> List[int]:
+        """The seats that are someone's at `moment`, theirs from coming in till getting up."""
+        hour = hours_of(moment)
+        return [p.seat for p in self.at(moment, sitting) if p.sitting(hour)]

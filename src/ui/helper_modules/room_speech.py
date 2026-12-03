@@ -4,16 +4,25 @@
 A `StandingSpeaker` gives the bubble what it asks of a figurine (a name, the line under it); `RoomSpeech`
 places it over where the figure is drawn (interior_view.FIGURE_HEIGHT tall on its feet) and closes it once
 the player has walked away (HEARD_PX) or left the room.
+
+A townsperson sitting in the room (models/interior/seated_folk.py) speaks the same way (`say_folk`): a
+`FolkSpeaker` with their name and standing (`folk_profile`: a trader's from his class, anyone else's from their
+`npc.json` and their folder's class), saying a line of their class's sentences or now and then a rumour, as on
+the map, the bubble closing too once they get up to leave.
 """
 
+import json
 import math
+import os
 import random
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Callable, NamedTuple, Optional, Tuple
 
 import pygame
 
 from ...config.constants import TILE_SIZE
-from ...models.figurines.humans.npcs.sentences import load_sentences
+from ...models.figurines.humans.npcs.sentences import (
+    RUMOUR_CHANCE, for_speaker, load_sentences, rumours_for, sentences_for,
+)
 from .figurine_bubbles import FigurineSpeech
 
 if TYPE_CHECKING:
@@ -54,6 +63,9 @@ class RoomSpeech(FigurineSpeech):
         game_map = self.game_state.game.game_map
         if getattr(game_map, "interior", None) is not self.figurine.interior:
             return False
+        still_there = getattr(self.figurine, "still_there", None)
+        if still_there is not None and not still_there():
+            return False
         fx, fy = self.figurine.figure.feet
         px, py = game_map.map_player.feet
         return math.hypot(px - fx, py - fy) <= HEARD_PX
@@ -69,3 +81,63 @@ def say(game_state: 'GameState', figure: 'Figure', rng: Optional[random.Random] 
     view = getattr(game_state, "map_view_rect", None) or game_state.screen.get_rect()
     game_state.info_window = RoomSpeech(game_state.screen, StandingSpeaker(figure, interior), line, game_state, view)
     return True
+
+
+class FolkProfile(NamedTuple):
+    """Who a townsperson is, by their sprite folder."""
+    name: str
+    standing: str
+    social_class: str
+    gender: str
+    is_trader: bool
+
+
+def folk_profile(folder: str) -> FolkProfile:
+    """A townsperson's name, standing, class and gender: a trader's from his class (`SPRITE_FOLDER`), anyone
+    else's from their `npc.json` and the first word of their folder."""
+    from ...models.figurines.humans import npcs
+    from ...models.figurines.humans.npcs.npc import NPC_SPRITE_ROOT, STANDING_BY_CLASS
+    from ...models.figurines.humans.npcs.townsperson import CLASS_BY_FOLDER_PREFIX, PROFILE_FILE
+    for trader in vars(npcs).values():
+        if isinstance(trader, type) and issubclass(trader, npcs.Trader) and trader.SPRITE_FOLDER == folder:
+            return FolkProfile(trader.NAME, trader.TRADE, trader.SOCIAL_CLASS, trader.GENDER, True)
+    social_class = CLASS_BY_FOLDER_PREFIX.get(folder.split("_", 1)[0], "Commons")
+    name, gender = folder.split("_", 1)[-1].title(), "male"
+    try:
+        with open(os.path.join(NPC_SPRITE_ROOT, folder, PROFILE_FILE), encoding="utf-8") as f:
+            data = json.load(f)
+        name, gender = data.get("name", name), data.get("gender", gender)
+    except (OSError, ValueError):
+        pass
+    return FolkProfile(name, STANDING_BY_CLASS.get(social_class, social_class), social_class, gender, False)
+
+
+class FolkSpeaker:
+    """A townsperson sitting in the room, to the speech bubble: their name, standing and where they are drawn
+    (`figure.feet`: under their head as if they stood FIGURE_HEIGHT tall), and whether they are still there."""
+
+    is_hidden = False
+
+    def __init__(self, profile: FolkProfile, interior, top: Tuple[float, float],
+                 still_there: Callable[[], bool]):
+        self.profile = profile
+        self.interior = interior
+        self.display_name = profile.name
+        self.subtitle = profile.standing or None
+        self.figure = type("Placed", (), {"feet": (top[0], top[1] + FIGURE_HEIGHT)})()
+        self.still_there = still_there
+
+
+def folk_line(profile: FolkProfile, rng: Optional[random.Random] = None) -> str:
+    """Something a townsperson says: a line of their class's (and trade's) sentences, now and then a rumour."""
+    rng = rng or random
+    lines = rumours_for(profile.social_class, profile.is_trader) if rng.random() < RUMOUR_CHANCE else []
+    if not lines:
+        lines = sentences_for(profile.social_class, profile.is_trader)
+    return for_speaker(rng.choice(lines), profile.gender) if lines else "Good day to you."
+
+
+def say_folk(game_state: 'GameState', speaker: FolkSpeaker, rng: Optional[random.Random] = None) -> None:
+    """Open a bubble over the townsperson sitting in the room, with something they say."""
+    view = getattr(game_state, "map_view_rect", None) or game_state.screen.get_rect()
+    game_state.info_window = RoomSpeech(game_state.screen, speaker, folk_line(speaker.profile, rng), game_state, view)

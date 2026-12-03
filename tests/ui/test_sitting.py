@@ -2,6 +2,7 @@
 the free seat nearest them taken, any step or leaving the room getting them up, a full bench refused, and the
 room drawn with them and the townsfolk sitting (ui/layout_modules/interior_view.py)."""
 import datetime
+import math
 from types import SimpleNamespace
 
 import pygame
@@ -56,6 +57,8 @@ def game_map_in(room_name, feet):
     game_map.sitting_log = PlayerSitting()
     game_map._clock = None
     game_map.outside_spot = None
+    from src.models.map import Camera
+    game_map.interior_camera = Camera(1800, 1000)
     return game_map
 
 
@@ -159,3 +162,119 @@ def test_the_player_is_drawn_on_his_seat_and_nobody_else_is_put_there():
     mine = [s for s, _, is_player in sitters if is_player]
     assert mine == [game_map.seated.seat]
     assert sum(1 for s, _, _ in sitters if s.key == mine[0].key) == 1
+
+
+# --- walking in and out, chatting, the circle -------------------------------------------------------------
+
+def a_visit(room):
+    """Someone who comes to the inn this evening, their seat's way and how long it takes to walk."""
+    from src.models.interior.walkways import length, walkways_of
+    crowd = view.crowd_of(room)
+    presence = next(p for p in crowd.at(EVENING, linger=1.0) if 17 < p.arrive and p.leave < 23.5)
+    seat = seats_of_room(room)[presence.seat]
+    minutes = length(walkways_of(room).route(seat.hip)) / view.WALK_PX_PER_MINUTE
+    return presence, seat, minutes
+
+
+def seats_of_room(room):
+    from src.models.interior.seats import seats_of
+    return seats_of(room)
+
+
+def at_hour(hour):
+    return datetime.datetime.combine(EVENING.date(), datetime.time()) + datetime.timedelta(hours=hour)
+
+
+def where(room, presence, hour):
+    folk, walkers = view.room_people(room, at_hour(hour))
+    sitting = [f for f in folk if f.folder == presence.who and f.presence == presence]
+    walking = [w for w in walkers if w.folder == presence.who]
+    return sitting, walking
+
+
+def test_townsfolk_walk_in_from_the_door_sit_and_walk_out_again():
+    room = interior_named("grey_griffin")
+    presence, seat, minutes = a_visit(room)
+    from src.models.interior.walkways import walkways_of
+    door = walkways_of(room).door
+    # just come in: in the door's gap, still fading in
+    sitting, walking = where(room, presence, presence.arrive + 0.2 / 60)
+    assert not sitting and len(walking) == 1
+    assert walking[0].alpha < 1 and walking[0].feet[1] > room.floor.bottom - 30
+    # halfway: walking, seen whole
+    sitting, walking = where(room, presence, presence.arrive + minutes / 120)
+    assert not sitting and walking[0].alpha == 1.0
+    # there: sitting on the seat
+    sitting, walking = where(room, presence, presence.arrive + (minutes + 1) / 60)
+    assert sitting and not walking and sitting[0].seat == seat
+    # got up: walking back out, towards the door
+    sitting, walking = where(room, presence, presence.leave + minutes / 120)
+    assert not sitting and len(walking) == 1
+    assert walking[0].facing in ("front", "left", "right")
+    near_door = where(room, presence, presence.leave + (minutes - 0.1) / 60)[1][0]
+    assert math.dist(near_door.feet, door) < math.dist(walking[0].feet, door)
+    # gone
+    assert where(room, presence, presence.leave + (minutes + 1) / 60) == ([], [])
+
+
+def test_walkers_are_drawn_with_their_walk():
+    room = interior_named("grey_griffin")
+    presence, seat, minutes = a_visit(room)
+    moment = at_hour(presence.arrive + minutes / 120)
+    folk, walkers = view.room_people(room, moment)
+    assert walkers and view.walk_frames(walkers[0].folder, walkers[0].facing)
+    with_them = view.room_picture(room, moment, 1, walkers=walkers)
+    without = view.room_picture(room, moment, 1)
+    x, y = round(walkers[0].feet[0]), round(walkers[0].feet[1] - 20)
+    assert with_them.get_at((x, y)) != without.get_at((x, y))
+
+
+def test_a_seat_someone_walks_to_is_taken():
+    room = interior_named("grey_griffin")
+    presence, seat, minutes = a_visit(room)
+    game_map = game_map_in("grey_griffin", (0, 0))
+    state = state_for(game_map, at_hour(presence.arrive + minutes / 120))
+    assert presence.seat in menus.taken_seats(state)
+
+
+def test_a_townsperson_sitting_can_be_chatted_to_until_they_leave():
+    room = interior_named("grey_griffin")
+    presence, seat, minutes = a_visit(room)
+    game_map = game_map_in("grey_griffin", (seat.hip[0], seat.hip[1] + 24))
+    state = state_for(game_map, at_hour(presence.arrive + (minutes + 1) / 60))
+    state.screen = pygame.Surface((1920, 1080))
+    state.map_view_rect = pygame.Rect(0, 0, 1800, 1000)
+    state.info_window = None
+    usable = menus.folk_at(state, (seat.hip[0], seat.hip[1] - 20))
+    assert usable is not None and usable.kind == "folk"
+    from src.ui.helper_modules.room_speech import RoomSpeech, folk_profile
+    assert usable.name == folk_profile(presence.who).name
+    assert [label for label, _ in menus.options_for(state, usable)] == [menus.CHAT]
+    dict(menus.options_for(state, usable))[menus.CHAT]()
+    assert isinstance(state.info_window, RoomSpeech)
+    assert usable.target.still_there()
+    state.date = at_hour(presence.leave + 0.01)
+    assert not usable.target.still_there()
+
+
+def test_a_profile_by_the_sprite_folder():
+    from src.ui.helper_modules.room_speech import folk_line, folk_profile
+    butcher = folk_profile("trader_butcher")
+    assert (butcher.name, butcher.standing, butcher.is_trader) == ("Hugo", "Butcher", True)
+    mechthild = folk_profile("commons_mechthild")
+    assert (mechthild.name, mechthild.standing, mechthild.gender) == ("Mechthild", "Commoner", "female")
+    import random
+    line = folk_line(mechthild, random.Random(3))
+    assert line and "{spouse}" not in line
+
+
+def test_sitting_shows_its_circle():
+    from src.ui.layout_modules.effect_circles import player_effects
+    room = interior_named("grey_griffin")
+    bench = bench_of(room)
+    game_map = game_map_in("grey_griffin", (bench.rect.centerx, bench.rect.top - 6))
+    game = SimpleNamespace(game_map=game_map, player=SimpleNamespace(tiredness=0.6, meal=None))
+    assert "seated" not in [e.key for e in player_effects(game, NIGHT)]
+    menus.sit_down(state_for(game_map), bench)
+    effect = next(e for e in player_effects(game, NIGHT) if e.key == "seated")
+    assert not effect.harmful and "bench" in " ".join(effect.lines)

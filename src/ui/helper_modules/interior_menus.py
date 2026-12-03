@@ -17,6 +17,8 @@
                        the Bell (once a day, by day: `Game.ring_church_bell`)
     a bench, pew,      Sit Down on its free seat nearest the player (models/interior/seats.py), Stand Up while they
     stool or chair     sit on it; any step gets them up too. A pew keeps its words: Look
+    a townsperson      Chat: a line of their class's sentences, or a rumour (room_speech.say_folk)
+    sitting
     someone standing   Chat, if their `Use` is `chat`: a line of their `Sentences` in a speech bubble (room_speech.py),
                        only while they are there (`Figure.hours`; the church's priest)
     anything else      with words of its own (a piece's `says`, the font, the pulpit ...): a click says them
@@ -71,7 +73,7 @@ BELL_HOURS = (6.0, 20.0)       # by the sun hour, the rope may be pulled
 class Usable:
     """Something in the room that does something: its name, what a click on it hits, where it is reached from."""
     kind: str                  # bed, chest, hearth, window, door, stairs, counter, menu, alms, dole, votive, read,
-                               # bell, seat, look
+                               # bell, seat, folk, look
     name: str
     hit: pygame.Rect
     reach: pygame.Rect
@@ -231,6 +233,11 @@ def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Call
         return [(CHAT, chat)]
     if usable.kind == "seat":
         return seat_options(game_state, usable.target)
+    if usable.kind == "folk":
+        def chat_folk():
+            from .room_speech import say_folk
+            say_folk(game_state, usable.target)
+        return [(CHAT, chat_folk)]
     if usable.kind == "stairs":
         def go():
             from .building_entry import climb
@@ -257,13 +264,14 @@ def seat_options(game_state: 'GameState', piece) -> List[Tuple[str, Callable[[],
 
 
 def taken_seats(game_state: 'GameState') -> List[int]:
-    """The seats of the room the townsfolk sit on now (models/interior/seated_folk.py)."""
+    """The seats of the room that are the townsfolk's now, those they are walking to included
+    (models/interior/seated_folk.py)."""
     game_map = game_state.game.game_map
     from ..layout_modules.interior_view import crowd_of
     crowd = crowd_of(game_map.interior)
     if crowd is None or getattr(game_state, "date", None) is None:
         return []
-    return [index for index, _ in crowd.at(game_state.date, game_map.sitting_log)]
+    return crowd.taken(game_state.date, getattr(game_map, "sitting_log", None))
 
 
 def sit_down(game_state: 'GameState', piece) -> bool:
@@ -350,10 +358,45 @@ def show_menu(game_state: 'GameState', usable: Usable, click_pos: Tuple[int, int
     return True
 
 
+def folk_at(game_state: 'GameState', point: Tuple[float, float]) -> Optional[Usable]:
+    """The townsperson sitting under a point of the room, the one nearest the viewer where they overlap."""
+    game_map = game_state.game.game_map
+    moment = getattr(game_state, "date", None)
+    from ..layout_modules.interior_view import room_people
+    from .room_speech import FolkSpeaker, folk_profile
+    hits = []
+    for folk in room_people(game_map.interior, moment, game_map)[0]:
+        hx, hy = folk.pose.hip
+        left, top = folk.seat.hip[0] - hx, folk.seat.hip[1] - hy
+        painted = folk.pose.surface.get_bounding_rect().move(round(left), round(top))
+        if painted.collidepoint(point):
+            hits.append((folk, painted))
+    if not hits:
+        return None
+    folk, painted = max(hits, key=lambda hit: hit[0].seat.sort_y)
+    interior, room, seat_key = game_map.interior, game_map.interior.name, folk.seat.key
+    profile = folk_profile(folk.folder)
+
+    def still_there() -> bool:
+        from ..layout_modules.interior_view import room_people as people
+        now = getattr(game_state, "date", None)
+        return any(f.seat.key == seat_key and f.folder == folk.folder
+                   for f in people(game_map.interior, now, game_map)[0]) and game_map.interior.name == room
+
+    speaker = FolkSpeaker(profile, interior, (painted.centerx, painted.top), still_there)
+    return Usable("folk", profile.name, painted, painted, speaker)
+
+
+def _thing_at(game_state: 'GameState', point: Tuple[float, float]) -> Optional[Usable]:
+    """Whoever sits under the point, else the thing there."""
+    game_map = game_state.game.game_map
+    return folk_at(game_state, point) or usable_at(game_map.interior, point, getattr(game_state, "date", None))
+
+
 def handle_click(game_state: 'GameState', pos: Tuple[int, int], view_rect: pygame.Rect) -> bool:
     """A click on the room in `view_rect`: the menu of what it hit. Whether it took the click."""
     game_map = game_state.game.game_map
-    usable = usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos), getattr(game_state, "date", None))
+    usable = _thing_at(game_state, screen_to_room(game_map, view_rect, pos))
     return usable is not None and show_menu(game_state, usable, pos)
 
 
@@ -363,4 +406,4 @@ def hovered(game_state: 'GameState', view_rect: pygame.Rect) -> Optional[Usable]
     pos = pygame.mouse.get_pos()
     if not view_rect.inflate(-10, -10).collidepoint(pos):
         return None
-    return usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos), getattr(game_state, "date", None))
+    return _thing_at(game_state, screen_to_room(game_map, view_rect, pos))

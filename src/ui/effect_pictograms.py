@@ -294,7 +294,19 @@ def _leash(pen: _Pen) -> None:
     pen.circle(INK, (70, 90), 3, outline=0)
 
 
+def _bench(pen: _Pen) -> None:
+    """Sitting down: a plank bench on two splayed legs, seen a little from above."""
+    for foot, knee in (((24, 86), (30, 58)), ((76, 86), (70, 58))):
+        pen.polyline(INK, [knee, foot], 13)
+        pen.polyline(WOOD_DARK, [knee, foot], 8)
+    pen.polygon(WOOD, [(12, 40), (88, 40), (94, 58), (6, 58)], outline=3)
+    pen.polygon(WOOD_DARK, [(6, 58), (94, 58), (94, 66), (6, 66)], outline=3)
+    pen.polyline(BOWL_LIGHT, [(18, 46), (82, 46)], 3)
+    pen.polyline(BOWL_LIGHT, [(14, 52), (52, 52)], 2)
+
+
 PICTOGRAMS: Dict[str, Callable[[_Pen], None]] = {
+    "seated": _bench,
     "leash": _leash,
     "tired": _tired_eye,
     "strong_hand": _axe,

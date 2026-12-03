@@ -463,14 +463,18 @@ def draw_interior_view(screen: pygame.Surface, game_map: 'GameMap', view_rect: p
     fire_lit = rooms.fire_lit(interior.name) if rooms is not None else True
     own = rooms.votives(interior.name, game_state.date) if rooms is not None else {}
     votives = candles_now(own, game_state.date, votive_places(art), seed=interior.name)
-    sitters = room_sitters(interior, game_state.date, game_map)
+    folk, walkers = room_people(interior, game_state.date, game_map)
+    sitters = [(f.seat, f.pose, False) for f in folk]
+    mine = player_sitter(interior, game_map)
+    if mine is not None:
+        sitters.append(mine)
     player_y = player.feet[1]
     if game_map.seated is not None:
         player_y = game_map.seated.seat.sort_y
     _draw_room(screen, content, interior, art, to_screen, scale, game_state.date, player_y, draw_player,
                clouds=getattr(weather, "clouds", 0.0), storm=getattr(weather, "storm", 0.0),
                seconds=pygame.time.get_ticks() / 1000.0, shut=shut, fire_lit=fire_lit, votives=votives,
-               sitters=sitters)
+               sitters=sitters, walkers=walkers)
     # The name of what the pointer is over, if it can be used (helper_modules/interior_menus.py)
     if game_state.info_window is None and getattr(game_state, "time_level", 3) > 1:
         _draw_hovered(screen, game_map, view_rect, game_state, rect)
@@ -491,6 +495,13 @@ class _Sitter:
     def __init__(self, sprite: 'Sprite', is_player: bool):
         self.sprite = sprite
         self.is_player = is_player
+
+
+class _Placed:
+    """A picture drawn at a place of its own this frame (a walker's frame), as see-through as `alpha`."""
+
+    def __init__(self, sprite: 'Sprite', pos: Tuple[float, float], alpha: float = 1.0):
+        self.sprite, self.pos, self.alpha = sprite, pos, alpha
 
 
 class _Votive:
@@ -537,7 +548,8 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
                clouds: float = 0.0, storm: float = 0.0, seconds: float = 0.0,
                shut: frozenset = frozenset(), fire_lit: bool = True,
                votives: Optional[Dict[int, float]] = None,
-               sitters: Sequence[Tuple[Seat, Pose, bool]] = ()) -> None:
+               sitters: Sequence[Tuple[Seat, Pose, bool]] = (),
+               walkers: Sequence['Walker'] = ()) -> None:
     """The room as it is at `moment` under `clouds` and `storm`, onto `content`: everything but the drowsy
     view and the circles. The player, if `draw_player` is given (it draws him and returns his picture and
     where it went), stands at `player_y` among the furniture;
@@ -546,7 +558,7 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
     pricket stands (`votive_candles`; the townsfolk's alone if not given). A piece with other pictures
     shows the one the church's year calls for (models/interior/church_year.py), and in Lent the back wall
     is the one with its statues veiled. `sitters` sit on their seats (seat, pose, whether it is the player: then
-    he is drawn there and not standing at `player_y`)."""
+    he is drawn there and not standing at `player_y`); `walkers` walk to and from their seats."""
     if votives is None:
         votives = candles_now({}, moment, votive_places(art), seed=interior.name)
     candles = votive_candles(interior, art, votives)
@@ -588,12 +600,24 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         cover = art.cover(seat)
         if cover is not None:
             queue.append((seat.sort_y + 1e-4, cover))
+    for walker in walkers:
+        frames = walk_frames(walker.folder, walker.facing)
+        if frames:
+            sprite = frames[int(walker.walked / WALK_FRAME_PX) % len(frames)]
+            w, h = sprite.surface.get_size()
+            queue.append((walker.feet[1], _Placed(sprite, (walker.feet[0] - w / 2, walker.feet[1] - h), walker.alpha)))
     if draw_player is not None and not any(is_player for _, _, is_player in sitters):
         queue.append((player_y, None))
     drawn_player = None
     for _, thing in sorted(queue, key=lambda entry: entry[0]):
         if thing is None:
             drawn_player = draw_player()
+        elif isinstance(thing, _Placed):
+            picture = thing.sprite.at(scale)
+            if thing.alpha < 1.0:
+                picture = picture.copy()
+                picture.fill((255, 255, 255, round(255 * thing.alpha)), special_flags=pygame.BLEND_RGBA_MULT)
+            screen.blit(picture, to_screen(*thing.pos))
         elif isinstance(thing, _Sitter):
             picture, at = thing.sprite.at(scale), to_screen(*thing.sprite.pos)
             screen.blit(picture, at)
@@ -672,7 +696,7 @@ def _lit_copy(screen: pygame.Surface, sprite: pygame.Surface, at: Tuple[int, int
 
 def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0, shut=frozenset(),
                  fire_lit: bool = True, votives: Optional[Dict[int, float]] = None,
-                 sitters: Sequence[Tuple[Seat, Pose, bool]] = ()) -> pygame.Surface:
+                 sitters: Sequence[Tuple[Seat, Pose, bool]] = (), walkers: Sequence['Walker'] = ()) -> pygame.Surface:
     """The whole room at `moment`, `scale` times its own size, without the player (the Sprite Manager's
     room preview, build_tools/Sprite_Manager/view_interiors.py; the how-to sheet's pictures); `sitters` sit
     on their seats (`room_sitters` for the room's crowd)."""
@@ -684,7 +708,7 @@ def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0, shut=froze
         return round(x * scale), round(y * scale)
 
     _draw_room(picture, picture.get_rect(), interior, art_for(interior), to_screen, scale, moment,
-               shut=frozenset(shut), fire_lit=fire_lit, votives=votives, sitters=sitters)
+               shut=frozenset(shut), fire_lit=fire_lit, votives=votives, sitters=sitters, walkers=walkers)
     return picture
 
 
@@ -709,31 +733,143 @@ def npc_sprite(folder: str, facing: str) -> str:
     return os.path.join("assets", "map_sprites", "figurines", "humans", "npcs", folder, f"{name}_{facing}_static.png")
 
 
-def room_sitters(interior: 'InteriorMap', moment, game_map=None) -> List[Tuple[Seat, Pose, bool]]:
-    """Who sits in the room at `moment`: the townsfolk come in (`crowd_of`) and the player, if he sits."""
-    found: List[Tuple[Seat, Pose, bool]] = []
+#: How fast the townsfolk walk in and out, px of the room a game minute (at the normal speed, about as fast as
+#: the player walks), and how far from the door's gap they fade in and out
+WALK_PX_PER_MINUTE = 30.0
+DOOR_FADE_PX = 18.0
+WALK_FRAME_PX = 9.0                       # px walked a walk frame
+#: The longest anyone is seen walking out after getting up, hours (no room's way is longer)
+WALK_OUT_LINGER = 0.5
+
+
+class Walker:
+    """Someone walking in or out: their sprite folder, feet, the way they face, how far they have walked and how
+    much of them is seen (faded in the door's gap)."""
+
+    def __init__(self, folder: str, feet: Tuple[float, float], facing: str, walked: float, alpha: float):
+        self.folder, self.feet, self.facing, self.walked, self.alpha = folder, feet, facing, walked, alpha
+
+
+class SittingFolk:
+    """A townsperson sitting: their seat, picture and sprite folder (to be chatted to)."""
+
+    def __init__(self, seat: Seat, pose: Pose, folder: str, presence):
+        self.seat, self.pose, self.folder, self.presence = seat, pose, folder, presence
+
+
+_people_memo: Dict[str, object] = {"key": None, "people": None}
+
+
+def room_people(interior: 'InteriorMap', moment, game_map=None) -> Tuple[List[SittingFolk], List[Walker]]:
+    """The townsfolk in the room at `moment` (`crowd_of`): those sitting, and those walking between the door and
+    their seat (models/interior/walkways.py), all placed by the clock alone. The last answer is kept, as the
+    drawing and the pointer's hover ask the same within a frame."""
+    seated_now = getattr(game_map, "seated", None)
+    log = getattr(game_map, "sitting_log", None)
+    key = (id(interior), moment, id(game_map), seated_now.seat.key if seated_now else None,
+           repr(log.stretches) if log is not None else None)
+    if _people_memo["key"] != key:
+        _people_memo["people"] = _room_people(interior, moment, game_map)
+        _people_memo["key"] = key
+    return _people_memo["people"]
+
+
+def _room_people(interior: 'InteriorMap', moment, game_map=None) -> Tuple[List[SittingFolk], List[Walker]]:
+    from ...models.interior.seated_folk import hours_of
+    from ...models.interior.walkways import facing_of, length, point_at, walkways_of
+    sitting: List[SittingFolk] = []
+    walking: List[Walker] = []
+    crowd = crowd_of(interior)
+    if crowd is None or moment is None:
+        return sitting, walking
     seats = seats_of(interior)
     player_seat = getattr(game_map, "seated", None)
-    crowd = crowd_of(interior)
-    if crowd is not None and moment is not None:
-        for index, folder in crowd.at(moment, getattr(game_map, "sitting_log", None)):
-            if index >= len(seats) or (player_seat is not None and player_seat.seat.index == index):
+    hour = hours_of(moment)
+    ways = walkways_of(interior)
+    for presence in crowd.at(moment, getattr(game_map, "sitting_log", None), WALK_OUT_LINGER):
+        if presence.seat >= len(seats):
+            continue
+        seat = seats[presence.seat]
+        route = ways.route(seat.hip)
+        if route is not None:
+            minutes = length(route) / WALK_PX_PER_MINUTE
+            since_in = (hour - presence.arrive) * 60
+            since_out = (hour - presence.leave) * 60
+            walked, heading_sign = None, 1.0
+            if since_in < minutes:
+                walked = since_in * WALK_PX_PER_MINUTE
+            elif since_out >= 0:
+                if since_out >= minutes:
+                    continue                                  # gone out
+                walked, heading_sign = length(route) - since_out * WALK_PX_PER_MINUTE, -1.0
+            if walked is not None:
+                feet, heading = point_at(route, walked)
+                alpha = min(1.0, walked / DOOR_FADE_PX)
+                walking.append(Walker(presence.who, feet,
+                                      facing_of((heading[0] * heading_sign, heading[1] * heading_sign)),
+                                      walked, alpha))
                 continue
-            seat = seats[index]
-            pose = seated(npc_sprite(folder, seat.facing), seat.facing, seat.tucked, FIGURE_HEIGHT)
-            if pose is not None:
-                found.append((seat, pose, False))
-    if player_seat is not None and player_seat.seat.room == interior.name:
-        player = game_map.map_player
-        seat = player_seat.seat
-        from ...models.figurines.humans.hair import recolour_hair
-        from ...models.figurines.humans.human import HUMAN_SPRITE_ROOT
-        path = os.path.join(HUMAN_SPRITE_ROOT, "player", f"player_{seat.facing}_static.png")
-        pose = seated(path, seat.facing, seat.tucked, round(player.sprite_height),
-                      lambda image: recolour_hair(image, player.hair), player.hair)
+        elif not presence.sitting(hour):
+            continue
+        if player_seat is not None and player_seat.seat.index == presence.seat:
+            continue
+        pose = seated(npc_sprite(presence.who, seat.facing), seat.facing, seat.tucked, FIGURE_HEIGHT)
         if pose is not None:
-            found.append((seat, pose, True))
+            sitting.append(SittingFolk(seat, pose, presence.who, presence))
+    return sitting, walking
+
+
+def player_sitter(interior: 'InteriorMap', game_map) -> Optional[Tuple[Seat, Pose, bool]]:
+    """The player sitting in this room, if he sits."""
+    player_seat = getattr(game_map, "seated", None)
+    if player_seat is None or player_seat.seat.room != interior.name:
+        return None
+    player = game_map.map_player
+    seat = player_seat.seat
+    from ...models.figurines.humans.hair import recolour_hair
+    from ...models.figurines.humans.human import HUMAN_SPRITE_ROOT
+    path = os.path.join(HUMAN_SPRITE_ROOT, "player", f"player_{seat.facing}_static.png")
+    pose = seated(path, seat.facing, seat.tucked, round(player.sprite_height),
+                  lambda image: recolour_hair(image, player.hair), player.hair)
+    return (seat, pose, True) if pose is not None else None
+
+
+def room_sitters(interior: 'InteriorMap', moment, game_map=None) -> List[Tuple[Seat, Pose, bool]]:
+    """Who sits in the room at `moment`: the townsfolk come in (`room_people`) and the player, if he sits."""
+    found = [(folk.seat, folk.pose, False) for folk in room_people(interior, moment, game_map)[0]]
+    mine = player_sitter(interior, game_map)
+    if mine is not None:
+        found.append(mine)
     return found
+
+
+_walk_frames: Dict[Tuple[str, str], List[Sprite]] = {}
+
+
+def walk_frames(folder: str, facing: str) -> List['Sprite']:
+    """A townsperson's walk facing `facing`, each frame as tall as the room's figures (their standing sprite
+    FIGURE_HEIGHT tall); the standing sprite alone if they have no walk."""
+    key = (folder, facing)
+    if key not in _walk_frames:
+        name = folder.split("_", 1)[-1]
+        root = os.path.join("assets", "map_sprites", "figurines", "humans", "npcs", folder)
+        frames: List[Sprite] = []
+        try:
+            static = pygame.image.load(os.path.join(root, f"{name}_{facing}_static.png")).convert_alpha()
+            factor = FIGURE_HEIGHT / static.get_height()
+            n = 1
+            while os.path.isfile(os.path.join(root, f"{name}_{facing}_move{n}.png")):
+                image = pygame.image.load(os.path.join(root, f"{name}_{facing}_move{n}.png")).convert_alpha()
+                size = (max(1, round(image.get_width() * factor)), max(1, round(image.get_height() * factor)))
+                frames.append(Sprite(pygame.transform.smoothscale(image, size), (0, 0)))
+                n += 1
+            if not frames:
+                size = (max(1, round(static.get_width() * factor)), FIGURE_HEIGHT)
+                frames.append(Sprite(pygame.transform.smoothscale(static, size), (0, 0)))
+        except (pygame.error, FileNotFoundError):
+            frames = []
+        _walk_frames[key] = frames
+    return _walk_frames[key]
 
 
 def _draw_hovered(screen, game_map, view_rect, game_state, rect) -> None:
