@@ -137,8 +137,9 @@ def scene_map(game) -> None:
 
 
 def scene_night(game) -> None:
+    """Late at night, the windows lit."""
     scene_map(game)
-    _at_hour(game, 21)
+    _at_hour(game, 23.5)
 
 
 def scene_rain(game) -> None:
@@ -201,11 +202,13 @@ def scene_town_plan(game) -> None:
 
 
 def scene_church(game) -> None:
-    """Sunday mass: the pews full, the player in the aisle."""
+    """Sunday morning, the congregation walking in up the aisle to the pews; the player in the aisle."""
     from src.models.institutions.church import Church
     from src.ui.helper_modules.building_entry import enter_building
     scene_map(game)
-    _at_hour(game, 9.5, weekday="Sunday")
+    _at_hour(game, 8.5, weekday="Sunday")
+    from datetime import timedelta
+    game.state.date += timedelta(minutes=15)                 # 8:45, half of them in, the rest coming
     enter_building(game.state, _house(game, lambda house: isinstance(house, Church)))
     player = game.game_map.map_player
     interior = game.game_map.interior

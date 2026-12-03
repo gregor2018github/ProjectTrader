@@ -134,7 +134,7 @@ can run decades in seconds ([`docs/sim_core.md`](docs/sim_core.md)).
 
 ### Weather and light
 
-| Night | Rain | Snow |
+| Night, the windows lit | Rain | Snow |
 |---|---|---|
 | ![Night](docs/screenshots/night.jpg) | ![Rain](docs/screenshots/rain.jpg) | ![Snow](docs/screenshots/snow.jpg) |
 
@@ -153,9 +153,9 @@ can run decades in seconds ([`docs/sim_core.md`](docs/sim_core.md)).
 
 ### Buildings you can enter
 
-| The church | The Grey Griffin's taproom |
+| The church, Sunday morning: the congregation walking in to mass | The Grey Griffin's taproom of an evening, you seated among the guests |
 |---|---|
-| ![Church interior](docs/screenshots/church.jpg) | ![Inn interior](docs/screenshots/inn.jpg) |
+| ![The church filling for Sunday mass](docs/screenshots/church.jpg) | ![Townsfolk sitting in the inn](docs/screenshots/inn.jpg) |
 
 Interiors are separate Tiled maps drawn in a cut-away view, with furniture and walls painted by code
 in `build_tools/Interior_Painter/`. So far:
