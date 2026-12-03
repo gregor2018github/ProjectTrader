@@ -14,7 +14,9 @@ the thighs beside the legs (the hands, a scroll, a purse), which stays with the 
     tucked   facing front with the legs under a table: as from behind, the table hides the rest
 
 The legs' columns are those the shins and feet fill. The hands and props beside them are drawn last, over the
-lap. So everything is done once, at the sprite's own size, and smoothed down to the room's after (`seated`).
+lap. `seated` first smooths the whole standing sprite down to the room's size exactly as the walkers' frames
+are, and folds that: so the body is as sharp as theirs (folding the big sprite and smoothing the cut-out after
+shifted its pixels against the smoothing's grid and blurred it), and the lap is squashed pixel for pixel.
 Each pose's hips (`hip`) are where the seat's hips go: the same row of the body in every pose, so a figure
 turning on a seat keeps its head at one height.
 """
@@ -96,8 +98,8 @@ def sitting_pose(image: pygame.Surface, facing: str, tucked: bool = False) -> Po
     if facing in ("left", "right"):
         lap_h = max(1, round(band_h * SIDE_THIGH))
         reach = max(1, round(band_h * SIDE_REACH))
-        lap = pygame.transform.smoothscale(legs.subsurface(pygame.Rect(x0, 0, x1 - x0, band_h)),
-                                           (x1 - x0 + reach, lap_h))
+        lap = pygame.transform.scale(legs.subsurface(pygame.Rect(x0, 0, x1 - x0, band_h)),
+                                     (x1 - x0 + reach, lap_h))
         shin_top = hip + round(lap_h * (1 - SIDE_KNEE_OVERLAP))
         height = shin_top + (h - knee)
         canvas = pygame.Surface((w + reach, height), pygame.SRCALPHA)
@@ -111,7 +113,7 @@ def sitting_pose(image: pygame.Surface, facing: str, tucked: bool = False) -> Po
 
     # front
     lap_h = max(1, round(band_h * FRONT_THIGH))
-    lap = pygame.transform.smoothscale(legs, (w, lap_h))
+    lap = pygame.transform.scale(legs, (w, lap_h))
     height = hip + lap_h + (h - knee)
     canvas = pygame.Surface((w, height), pygame.SRCALPHA)
     canvas.blit(shins, (0, hip + lap_h))
@@ -147,6 +149,7 @@ def seated(path: str, facing: str, tucked: bool, figure_height: int,
             return None
         if image_filter is not None:
             image = image_filter(image)
-        pose = sitting_pose(image, facing, tucked)
-        _cache[key] = scaled_pose(pose, figure_height / image.get_height())
+        width = max(1, round(image.get_width() * figure_height / image.get_height()))
+        small = pygame.transform.smoothscale(image, (width, figure_height))   # as the walkers' frames
+        _cache[key] = sitting_pose(small, facing, tucked)
     return _cache[key]
