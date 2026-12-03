@@ -40,7 +40,10 @@ Its layers (build_tools/Interior_Painter/ makes its pictures, docs/interiors.md 
   clock) the hours they stand there, if not always (the priest by the lectern in the morning and by the
   altar in the afternoon, gone at night).
 - `Exits`: a rectangle in the gap of the front wall, `Outside_door` the id of the town map's door
-  point it leads out through. Walking down into its far part takes the player out.
+  point it leads out through. Walking down into its far part takes the player out. With `Wall` `left`
+  or `right` it is a gap in that side wall instead (the church's south door), walked out of sideways.
+  Coming in by that door of the town map, the player stands at the `Entry` point its `Arrive` names
+  (`Entry` if not given), and walking out through it, they come out on that door's step.
 - `Entry`: points where the player stands on arriving (`Facing`, the way they look, `back` if not
   given): the one named `Entry` on coming in from the town, the others by name on coming up or down
   a stair.
@@ -134,6 +137,8 @@ class Exit:
     rect: pygame.Rect
     outside_door: int
     threshold: Optional[str] = None  # the sill's picture, drawn at the rect's top-left
+    wall: str = "front"              # the wall its gap is in: 'front', 'left' or 'right'
+    arrive: str = "Entry"            # the Entry point the player stands at on coming in by its door
 
 
 @dataclass
@@ -305,9 +310,26 @@ class InteriorMap:
         """The way out the feet have walked into, once they are EXIT_DEPTH past the front wall."""
         x, y = feet
         for ex in self.exits:
-            if ex.rect.left <= x < ex.rect.right and y >= self.floor.bottom + EXIT_DEPTH:
+            if ex.wall == "right":
+                if ex.rect.top <= y < ex.rect.bottom and x >= self.floor.right + EXIT_DEPTH:
+                    return ex
+            elif ex.wall == "left":
+                if ex.rect.top <= y < ex.rect.bottom and x <= self.floor.left - EXIT_DEPTH:
+                    return ex
+            elif ex.rect.left <= x < ex.rect.right and y >= self.floor.bottom + EXIT_DEPTH:
                 return ex
         return None
+
+    def exit_to(self, door_id: int) -> Optional[Exit]:
+        """The way out leading through the town map's door `door_id`, if any."""
+        return next((ex for ex in self.exits if ex.outside_door == door_id), None)
+
+    def arrival_by(self, door_id: Optional[int]) -> Tuple[Tuple[float, float], str]:
+        """Where the player stands on coming in by the town map's door `door_id`: feet, facing."""
+        ex = self.exit_to(door_id) if door_id is not None else None
+        if ex is None:
+            return self.entry, self.entry_facing
+        return self.arrival(ex.arrive)
 
     # --- other floors ---
 
@@ -457,7 +479,9 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                                       _picture(folder, f"shutters_{obj.id}.png")))
             elif layer.name == "Exits":
                 exits.append(Exit(_rect(obj), int(p.get("Outside_door", 0)),
-                                  _picture(folder, f"threshold_{obj.id}.png")))
+                                  _picture(folder, f"threshold_{obj.id}.png"),
+                                  str(p.get("Wall", "front")).strip().lower() or "front",
+                                  str(p.get("Arrive", "Entry")) or "Entry"))
             elif layer.name == "Entry":
                 spot, way = (float(obj.x), float(obj.y)), str(p.get("Facing", "back"))
                 entries[obj.name or "Entry"] = (spot, way)

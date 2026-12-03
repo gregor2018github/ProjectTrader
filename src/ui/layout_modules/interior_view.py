@@ -286,8 +286,11 @@ class RoomArt:
                                _cone(window.rect.left, window.rect.right, floor.top - 6, 1, reach, spread), window.id))
         for ex in self.interior.exits:
             reach, spread = DOOR_CONE
-            self.cones.append(('door', _cone(ex.rect.left, ex.rect.right, floor.bottom + 12, -1, reach, spread),
-                               None))
+            if ex.wall in ("left", "right"):
+                cone = _side_cone(ex, floor, reach, spread)
+            else:
+                cone = _cone(ex.rect.left, ex.rect.right, floor.bottom + 12, -1, reach, spread)
+            self.cones.append(('door', cone, None))
 
     def _make_floor(self, picture) -> pygame.Surface:
         """The floor's tiles in one picture as big as the room, the exits' sills, shaded and shadowed."""
@@ -307,7 +310,7 @@ class RoomArt:
             sill = picture(ex.threshold)
             if sill is not None:
                 floor.blit(sill, ex.rect.topleft)
-            _fade_out(floor, ex.rect)
+            _fade_out(floor, ex.rect, ex.wall)
         for piece in interior.pieces:
             if piece.image is None or piece.flat or not piece.solid or piece.kind == "partition":
                 continue
@@ -400,13 +403,32 @@ def _ambient_occlusion(floor: pygame.Surface, rect: pygame.Rect) -> None:
     floor.blit(shade, (0, 0))
 
 
-def _fade_out(floor: pygame.Surface, rect: pygame.Rect) -> None:
-    """The way out darkening into the night beyond the door."""
+def _fade_out(floor: pygame.Surface, rect: pygame.Rect, wall: str = "front") -> None:
+    """The way out darkening into the night beyond the door: downwards through the front wall, sideways
+    through a side wall."""
     fade = pygame.Surface(rect.size, pygame.SRCALPHA)
-    for y in range(rect.height):
-        a = max(0, min(255, round(255 * (y / rect.height) ** 0.8)))
-        pygame.draw.line(fade, (0, 0, 0, a), (0, y), (rect.width, y))
+    across = wall in ("left", "right")
+    length = rect.width if across else rect.height
+    for i in range(length):
+        a = max(0, min(255, round(255 * (i / length) ** 0.8)))
+        if not across:
+            pygame.draw.line(fade, (0, 0, 0, a), (0, i), (rect.width, i))
+        else:
+            x = i if wall == "right" else rect.width - 1 - i
+            pygame.draw.line(fade, (0, 0, 0, a), (x, 0), (x, rect.height))
     floor.blit(fade, rect.topleft)
+
+
+def _side_cone(ex, floor: pygame.Rect, reach: int, spread: int) -> Sprite:
+    """Daylight through a door in a side wall, falling across the floor away from it: a front door's cone
+    worked out along the wall and turned."""
+    cone = _cone(ex.rect.top, ex.rect.bottom, 0, 1, reach, spread)
+    x_min = cone.pos[0]
+    if ex.wall == "right":                  # turned clockwise: falling to the left from the wall
+        surface = pygame.transform.rotate(cone.surface, -90)
+        return Sprite(surface, (floor.right + 12 - surface.get_width(), x_min))
+    surface = pygame.transform.rotate(cone.surface, 90)
+    return Sprite(surface, (floor.left - 12, x_min))
 
 
 _art: Dict[str, RoomArt] = {}
@@ -922,6 +944,9 @@ def _draw_floor(screen, interior, rect, scale) -> None:
         pygame.draw.line(screen, line, (floor.left, y), (floor.right - 1, y))
     for ex in interior.exits:                 # the way out, fading into the dark
         stub = rect(ex.rect)
+        if ex.wall != "front":
+            screen.fill(tuple(round(v * 0.5) for v in EARTH), stub)
+            continue
         bands = 6
         for i in range(bands):
             k = 1 - (i + 1) / (bands + 1)
@@ -989,7 +1014,7 @@ def _draw_wall_tops(screen, interior, rect) -> None:
              pygame.Rect(left, top, CAP, floor.bottom + CAP - top),            # the side walls
              pygame.Rect(floor.right, top, CAP, floor.bottom + CAP - top)]
     x = left
-    for gap in sorted(ex.rect for ex in interior.exits):                      # the front wall, its door gaps left open
+    for gap in sorted(ex.rect for ex in interior.exits if ex.wall == "front"):  # the front wall, its door gaps left open
         beams.append(pygame.Rect(x, floor.bottom, gap.left - x, CAP))
         x = gap.right
     beams.append(pygame.Rect(x, floor.bottom, right - x, CAP))

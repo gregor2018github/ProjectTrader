@@ -22,7 +22,7 @@ def by_piece(room, name):
 
 def test_every_room_with_seating_has_its_seats():
     assert len(seats_of(interior_named("grey_griffin"))) == 25
-    assert len(seats_of(interior_named("church"))) == 8 + 12 * 4         # the choir's stalls and twelve pews
+    assert len(seats_of(interior_named("church"))) == 8 + 10 * 4         # the choir's stalls and ten pews (two give way to the south door)
     assert len(seats_of(interior_named("farmhouse"))) == 3
     assert len(seats_of(interior_named("grey_griffin_rooms"))) == 5
 

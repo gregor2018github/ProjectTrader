@@ -10,15 +10,19 @@ four tiles high, laid out as the plan in the doc's section 3 has it:
     rows 0-2    the sanctuary: the altar on its predella under the east window, inlaid tiles
     rows 3-6    the choir, up the sanctuary step: the stalls facing each other, the eagle lectern
     row 6       the rood screen on the chancel step, its gates open; the pulpit by the north wall
-    rows 7-13   the nave: six pews each side on oak platforms, the aisle of big slabs with the ledger stones
+    rows 7-13   the nave: six pews on the north side and four on the south, on oak platforms, the south
+                door's passage between them (rows 10-11); the aisle of big slabs with the ledger stones
     rows 14-16  the west end: the tower's base behind its oak screen and pier (the bell rope, a ladder, the
                 bier), the alms chest, the dole table, the font, St Nicholas and his pricket stand
 
 and its priest, Father Ambrose, on the `Figures` layer: by the lectern in the morning, by the altar in the
 afternoon (his `Hours`), chatted to (`Use` `chat`),
 
-and its door (cols 5-7 of the front wall) leading out through the town map's door point 418. The
-south wall (right) has three windows of stained glass, the north wall (left) two of pale glass. Run
+and its two doors: the west door (cols 5-7 of the front wall, under the tower) leading out through the
+town map's door point 419 on the tower's west face, and the south door (rows 10-11 of the right wall,
+between its two western windows, as the church is seen from the town) through door point 418, each
+bringing the player in where it is. The south wall (right) has three windows of stained glass, the
+north wall (left) two of pale glass. Run
 paint_interiors.py --write first (the church's pieces are in the catalog), then
 build_room.py church --write for its pictures.
 
@@ -39,11 +43,13 @@ from paint_kit import T  # noqa: E402
 
 NAME = 'church'
 PRIEST, PRIEST_NAME = 'commons_priest', 'Father Ambrose'   # build_tools/Figure_Restyler/priest.py
-OUTSIDE_DOOR = 418            # the church's door point on Map1.tmx's Doors layer
+WEST_DOOR = 419               # the church's door points on Map1.tmx's Doors layer: under the tower, facing left
+SOUTH_DOOR = 418              # and in the nave's south wall, facing down
 FLOOR_W, FLOOR_D = 13, 17
 INDOOR_SHARE = 0.5            # stone and small windows: darker than a house by day (interior_light.py)
 MUFFLE, RAIN_MUFFLE = 0.12, 0.3  # the town through stone, the rain on the roof high above (interior_sounds.py)
-DOOR = (5, 3)                 # the door's gap in the front wall: its first column and its width, in tiles
+DOOR = (5, 3)                 # the west door's gap in the front wall: its first column and its width, in tiles
+SIDE_DOOR = (10, 2)           # the south door's gap in the right wall: its first row and its height, in tiles
 
 #: The side windows: (wall, row, px down that row to its middle, glass width, its glass)
 WINDOWS = (
@@ -71,7 +77,7 @@ def floor_kind(col: int, row: int) -> str:
         return 'church_aisle'
     if col <= 2 and row >= 14:
         return 'church_tower'
-    if (1 <= col <= 4 or 8 <= col <= 11) and 8 <= row <= 13:
+    if 8 <= row <= 13 and (1 <= col <= 4 or (8 <= col <= 11 and not _by_south_door(row))):
         return 'boards'
     return 'church_flags'
 
@@ -122,9 +128,11 @@ def church() -> Room:
     for key, col in (('church_screen_north', 1), ('church_screen_south', 8)):
         r.tile(key, fx(col), fy(7) - 1 - size[key][1])
     r.tile('church_pulpit', fx(0), fy(7) + 28 - size['church_pulpit'][1])
-    # The nave: six pews each side, facing the altar
+    # The nave: six pews each side, facing the altar, but for the south door's passage
     for row in range(8, 14):
         for col in (1, 8):
+            if col == 8 and _by_south_door(row):
+                continue
             key = {(1, 10): 'church_pew_initials', (8, 12): 'church_pew_mended'}.get((col, row), 'church_pew')
             r.tile(key, fx(col) + 4, fy(row) + 30 - size[key][1])
     # The ledger stones, flat in the floor
@@ -150,10 +158,19 @@ def church() -> Room:
         r.add('Figures', PRIEST_NAME, x, y, Sprite=PRIEST, Facing='front', Use='chat', Standing='Parish Priest',
               Sentences='sentences_priest.txt', Hours=hours)
 
-    # The way out, and where the player stands on coming in
-    r.add('Exits', 'Door', fx(DOOR[0]), fy(FLOOR_D), DOOR[1] * T, T, Outside_door=OUTSIDE_DOOR)
+    # The ways out, and where the player stands on coming in by each (the west door's first: the
+    # townsfolk come in by it, models/interior/walkways.py)
+    r.add('Exits', 'West door', fx(DOOR[0]), fy(FLOOR_D), DOOR[1] * T, T, Outside_door=WEST_DOOR)
+    r.add('Exits', 'South door', fx(FLOOR_W), fy(SIDE_DOOR[0]), T, SIDE_DOOR[1] * T, Outside_door=SOUTH_DOOR,
+          Wall='right', Arrive='South door')
     r.add('Entry', 'Entry', fx(DOOR[0]) + DOOR[1] * T // 2, fy(FLOOR_D - 1) + 18, Facing='back')
+    r.add('Entry', 'South door', fx(FLOOR_W) - 18, fy(SIDE_DOOR[0]) + SIDE_DOOR[1] * T // 2 + 7, Facing='left')
     return r
+
+
+def _by_south_door(row: int) -> bool:
+    """Whether `row` is in the south door's passage, where the south side has no pew."""
+    return SIDE_DOOR[0] <= row < SIDE_DOOR[0] + SIDE_DOOR[1]
 
 
 def _epitaph_title(key: str) -> str:

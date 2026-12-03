@@ -28,11 +28,28 @@ def test_the_nave_runs_up_from_the_door_to_the_altar(church):
     assert church.wall_height == 128, "a back wall four tiles high, the tallest yet"
     altar = church.piece_used_as("altar")
     assert altar.rect.bottom <= church.floor.top + 2 * T, "the altar at the top, on the back wall"
-    door, = church.exits
-    assert door.outside_door == 418
-    assert door.rect.top == church.floor.bottom
-    assert door.rect.left < church.floor.centerx < door.rect.right, "the door in the middle of the front wall"
+    west, south = church.exits
+    assert west.outside_door == 419 and west.wall == "front", "the west door, under the tower"
+    assert west.rect.top == church.floor.bottom
+    assert west.rect.left < church.floor.centerx < west.rect.right, "the door in the middle of the front wall"
     assert church.entry[1] > church.floor.bottom - T, "the player comes in at the door"
+    assert church.arrival_by(419) == (church.entry, church.entry_facing)
+
+
+def test_the_south_door_opens_in_the_right_wall_between_its_western_windows(church):
+    south = church.exit_to(418)
+    assert south.wall == "right" and south.rect.left == church.floor.right
+    windows = sorted(w.y for w in church.side_windows if w.side == "right")
+    assert windows[-2] < south.rect.top and south.rect.bottom < windows[-1]
+    (x, y), facing = church.arrival_by(418)
+    assert facing == "left" and church.is_standable(x, y)
+    assert south.rect.top < y <= south.rect.bottom and church.floor.right - T < x < church.floor.right
+    assert church.exit_at((x, y)) is None, "not straight back out"
+    assert church.exit_at((church.floor.right + 12, y)) is south
+    assert church.exit_at((church.floor.right + 12, south.rect.top - 4)) is None, "only through the gap"
+    pews = [p for p in church.pieces if p.name == "Pew" and p.rect.left > church.floor.centerx]
+    assert len(pews) == 4 and not any(p.rect.colliderect(south.rect.inflate(0, -8).move(-T * 4, 0))
+                                      for p in pews), "no pew in its passage"
 
 
 def test_it_is_darker_than_a_house_and_has_its_glass_and_lamp(church):
@@ -59,7 +76,8 @@ def test_the_town_maps_church_leads_into_it():
     church = next(o for o in root.iter("object") if o.get("id") == "194")
     props = {p.get("name"): p.get("value") for p in church.iter("property")}
     assert church.get("name") == "Church" and props.get("Interior") == "church"
-    assert any(o.get("id") == "418" for o in root.iter("object")), "its door point"
+    doors = {o.get("id"): o.get("name") for o in root.iter("object")}
+    assert doors.get("418") == "down" and doors.get("419") == "left", "its south and west door points"
 
 
 def _reachable(church):

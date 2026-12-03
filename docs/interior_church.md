@@ -6,7 +6,8 @@ dole table, candles, ledger stones and bell used, and its priest chatted to. Wha
 `build_tools/Interior_Painter/church_look_test.py`) is kept for comparing looks.
 
 The church is `Church` on `Map1.tmx` (Tiled object 194, sprite `House_9.png` at `Scale` 0.5, by the
-lower market). Its front door is the `Doors` point 418, in the middle of the long south side. On the
+lower market). It has two doors: the south door, the `Doors` point 418, in the middle of the long south
+side, and the west door under the tower, the point 419 on the tower's west face (facing left). On the
 map it is 18 tiles wide and 21 tall. The sprite shows ashlar sandstone, three tall pointed windows of
 stained glass with saints in red, blue and green, a bell tower at the west end, and a small round apse
 at the east end.
@@ -408,7 +409,11 @@ constant and player-lit lights, dust, flat pieces, and the stone wall style.
 - **The light.** The map property `Indoor_share` (0.5) makes the church darker than a house, by night
   too (`indoor_light`). Each side window lets a soft daylight onto the wall beside it
   (`stained_glass.side_glow`), the north ones dimmer, the moon's faint blue by night.
-- **The map.** The town's `Church` (object 194) has `Interior` `church`; its door 418 leads in.
+- **The map.** The town's `Church` (object 194) has `Interior` `church`; both its doors lead in, each
+  where it is: the west door (419) at the foot of the nave through the front wall's gap, the south door
+  (418) through a gap in the right wall between its two western windows (rows 10-11, an exit with `Wall`
+  `right` and `Arrive` `South door`), where the south side's two pews give way to a passage. Walking out
+  by either comes out on its own step.
 - The home's how-to sheet is now shown only on first going into a home, not the inn or the church.
 - **Tests:** `tests/models/test_church_interior.py` (the layout, the glass and lamp, the ledger stones,
   the map's link, everything used reachable on foot, room between the pews),

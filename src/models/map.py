@@ -1721,11 +1721,12 @@ class GameMap:
         return self.map_player.feet
 
     def enter_interior(self, interior: 'InteriorMap', outside_feet: Tuple[float, float],
-                       facing_out: str) -> None:
-        """Put the player inside `interior`, at its entry; they will come back out at `outside_feet`."""
+                       facing_out: str, door_id: Optional[int] = None) -> None:
+        """Put the player inside `interior`, where the town's door `door_id` comes in (its entry if not
+        given); they will come back out at `outside_feet` unless they leave by another way."""
         self.outside_spot = (float(outside_feet[0]), float(outside_feet[1]), facing_out)
         self.interior = interior
-        self._place_player(interior.entry, interior.entry_facing)
+        self._place_player(*interior.arrival_by(door_id))
 
     def change_floor(self, interior: 'InteriorMap', arrive: str) -> None:
         """Take the player up or down a stair to another floor of the building they are in, onto its
@@ -1734,9 +1735,12 @@ class GameMap:
         feet, facing = interior.arrival(arrive)
         self._place_player(feet, facing)
 
-    def leave_interior(self) -> None:
-        """Put the player back out on the step of the door they went in by."""
+    def leave_interior(self, outside: Optional[Tuple[float, float, str]] = None) -> None:
+        """Put the player back out on `outside` (feet and facing: the step of the door they walk out by),
+        or the step of the door they went in by."""
         self.stand_up()
+        if outside is not None:
+            self.outside_spot = (float(outside[0]), float(outside[1]), outside[2])
         if self.outside_spot is None:
             self.interior = None
             return

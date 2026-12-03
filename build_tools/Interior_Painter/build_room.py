@@ -359,10 +359,12 @@ def _build_stone(room: Room, kinds: dict, writer: Writer) -> Writer:
                 windows.append((r.centery - top, r.h, glass_colours(p.get('Glass', ''))))
         cut, panes = cp.wall_cut(length, thick, 'v', 'right' if side == 'left' else 'left', windows,
                                  seed=f'{room.name}-{side}')
+        for gap in _side_exits(room, side):            # a door through it: the wall cut open there
+            cut.fill((0, 0, 0, 0), pygame.Rect(0, gap.top - top, thick, gap.h))
         tops.blit(cut, (x, top))
         room_glass.blit(panes, (x, top))
     x = floor.left - thick
-    for gap in sorted(_rect(obj) for obj in room.objects('Exits')) + [None]:
+    for gap in sorted(_rect(obj) for obj in room.objects('Exits') if _exit_wall(obj) == 'front') + [None]:
         end = gap.left if gap is not None else floor.right + thick
         if end - x > 0:
             cut, _ = cp.wall_cut(end - x, cp.FRONT, 'h', 'top', seed=f'{room.name}-west-{x}')
@@ -381,8 +383,25 @@ def _build_stone(room: Room, kinds: dict, writer: Writer) -> Writer:
             else:
                 print(f'{room.name}: partition {obj.get("id")} runs down the room; a stone one only runs across')
     for obj in room.objects('Exits'):
-        writer.picture(out / f"threshold_{obj.get('id')}.png", gp.threshold(_rect(obj).w))
+        wall, r = _exit_wall(obj), _rect(obj)
+        if wall == 'front':
+            sill = gp.threshold(r.w)
+        else:                                          # the sill along the wall, the flags beyond it outwards
+            sill = pygame.transform.rotate(gp.threshold(r.h), 90 if wall == 'right' else -90)
+            sill = sill.subsurface(pygame.Rect(0 if wall == 'right' else sill.get_width() - r.w, 0,
+                                               min(r.w, sill.get_width()), r.h)).copy()
+        writer.picture(out / f"threshold_{obj.get('id')}.png", sill)
     return writer
+
+
+def _exit_wall(obj) -> str:
+    """The wall an `Exits` rectangle's gap is in: 'front', or 'left' / 'right' (its `Wall`)."""
+    return (str(_props(obj).get('Wall', '')).strip().lower() or 'front')
+
+
+def _side_exits(room: Room, side: str) -> list:
+    """The rectangles of the exits through the side wall `side`."""
+    return [_rect(obj) for obj in room.objects('Exits') if _exit_wall(obj) == side]
 
 
 def _components(kinds: dict, kind: str) -> list:

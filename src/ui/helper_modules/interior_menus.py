@@ -195,7 +195,7 @@ def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Call
     if usable.kind == "door":
         def leave():
             from .building_entry import leave_building
-            leave_building(game_state)
+            leave_building(game_state, usable.target)
         return [(LEAVE, leave)]
     if usable.kind in ("counter", "menu"):
         house = house_of(game_state)

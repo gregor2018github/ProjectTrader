@@ -32,8 +32,8 @@
 0,86,87,88,85,86,135,136,133,86,87,88,85,86,0,
 0,90,52,55,52,55,139,140,137,51,59,56,58,90,0,
 0,94,49,58,49,54,143,144,141,50,58,57,51,94,0,
-0,86,55,52,51,56,135,136,133,52,60,59,49,86,0,
-0,90,57,50,53,58,139,140,137,58,54,57,59,90,0,
+0,86,55,52,51,56,135,136,133,86,87,88,85,86,0,
+0,90,57,50,53,58,139,140,137,90,91,92,89,90,0,
 0,94,55,56,59,60,143,144,141,56,60,59,49,94,0,
 0,86,56,55,60,59,135,136,133,59,55,52,58,86,0,
 0,102,103,104,89,90,139,140,137,90,91,92,89,90,0,
@@ -66,43 +66,41 @@
   <object id="29" name="Pew" x="68" y="478" width="122" height="44" gid="1055" />
   <object id="30" name="Pew" x="292" y="478" width="122" height="44" gid="1055" />
   <object id="31" name="Pew" x="68" y="510" width="122" height="44" gid="1056" />
-  <object id="32" name="Pew" x="292" y="510" width="122" height="44" gid="1055" />
-  <object id="33" name="Pew" x="68" y="542" width="122" height="44" gid="1055" />
-  <object id="34" name="Pew" x="292" y="542" width="122" height="44" gid="1055" />
-  <object id="35" name="Pew" x="68" y="574" width="122" height="44" gid="1055" />
-  <object id="36" name="Pew" x="292" y="574" width="122" height="44" gid="1057" />
-  <object id="37" name="Pew" x="68" y="606" width="122" height="44" gid="1055" />
-  <object id="38" name="Pew" x="292" y="606" width="122" height="44" gid="1055" />
-  <object id="39" name="Ledger stone" x="225" y="380" width="30" height="58" gid="1069">
+  <object id="32" name="Pew" x="68" y="542" width="122" height="44" gid="1055" />
+  <object id="33" name="Pew" x="68" y="574" width="122" height="44" gid="1055" />
+  <object id="34" name="Pew" x="292" y="574" width="122" height="44" gid="1057" />
+  <object id="35" name="Pew" x="68" y="606" width="122" height="44" gid="1055" />
+  <object id="36" name="Pew" x="292" y="606" width="122" height="44" gid="1055" />
+  <object id="37" name="Ledger stone" x="225" y="380" width="30" height="58" gid="1069">
    <properties>
     <property name="Epitaph" value="founder" />
    </properties>
   </object>
-  <object id="40" name="Ledger stone" x="225" y="450" width="30" height="58" gid="1067">
+  <object id="38" name="Ledger stone" x="225" y="450" width="30" height="58" gid="1067">
    <properties>
     <property name="Epitaph" value="moneylender" />
    </properties>
   </object>
-  <object id="41" name="Ledger stone" x="225" y="542" width="30" height="58" gid="1068">
+  <object id="39" name="Ledger stone" x="225" y="542" width="30" height="58" gid="1068">
    <properties>
     <property name="Epitaph" value="salter" />
    </properties>
   </object>
-  <object id="42" name="Ledger stone" x="225" y="638" width="30" height="58" gid="1069">
+  <object id="40" name="Ledger stone" x="225" y="638" width="30" height="58" gid="1069">
    <properties>
     <property name="Epitaph" value="glutton" />
    </properties>
   </object>
-  <object id="43" name="Tower screen" x="32" y="614" width="86" height="36" gid="1070" />
-  <object id="44" name="Pier" x="111" y="618" width="30" height="122" gid="1063" />
-  <object id="45" name="Bell rope" x="74" y="662" width="12" height="110" gid="1064" />
-  <object id="46" name="Ladder" x="36" y="634" width="18" height="96" gid="1065" />
-  <object id="47" name="Bier" x="36" y="696" width="68" height="18" gid="1066" />
-  <object id="48" name="Alms chest" x="150" y="668" width="32" height="26" gid="1061" />
-  <object id="49" name="Dole table" x="292" y="694" width="48" height="32" gid="1062" />
-  <object id="50" name="Font" x="318" y="666" width="44" height="98" gid="1058" />
-  <object id="51" name="St Nicholas" x="415" y="658" width="32" height="78" gid="1059" />
-  <object id="52" name="Pricket stand" x="372" y="670" width="43" height="46" gid="1060" />
+  <object id="41" name="Tower screen" x="32" y="614" width="86" height="36" gid="1070" />
+  <object id="42" name="Pier" x="111" y="618" width="30" height="122" gid="1063" />
+  <object id="43" name="Bell rope" x="74" y="662" width="12" height="110" gid="1064" />
+  <object id="44" name="Ladder" x="36" y="634" width="18" height="96" gid="1065" />
+  <object id="45" name="Bier" x="36" y="696" width="68" height="18" gid="1066" />
+  <object id="46" name="Alms chest" x="150" y="668" width="32" height="26" gid="1061" />
+  <object id="47" name="Dole table" x="292" y="694" width="48" height="32" gid="1062" />
+  <object id="48" name="Font" x="318" y="666" width="44" height="98" gid="1058" />
+  <object id="49" name="St Nicholas" x="415" y="658" width="32" height="78" gid="1059" />
+  <object id="50" name="Pricket stand" x="372" y="670" width="43" height="46" gid="1060" />
  </objectgroup>
  <objectgroup id="4" name="Windows">
   <object id="12" name="window_right_3" x="448" y="262" width="28" height="20">
@@ -168,23 +166,36 @@
   </object>
  </objectgroup>
  <objectgroup id="6" name="Exits">
-  <object id="55" name="Door" x="192" y="704" width="96" height="32">
+  <object id="53" name="West door" x="192" y="704" width="96" height="32">
+   <properties>
+    <property name="Outside_door" value="419" type="int" />
+   </properties>
+  </object>
+  <object id="54" name="South door" x="448" y="480" width="32" height="64">
    <properties>
     <property name="Outside_door" value="418" type="int" />
+    <property name="Wall" value="right" />
+    <property name="Arrive" value="South door" />
    </properties>
   </object>
  </objectgroup>
  <objectgroup id="7" name="Entry">
-  <object id="56" name="Entry" x="240" y="690">
+  <object id="55" name="Entry" x="240" y="690">
    <properties>
     <property name="Facing" value="back" />
+   </properties>
+   <point />
+  </object>
+  <object id="56" name="South door" x="430" y="519">
+   <properties>
+    <property name="Facing" value="left" />
    </properties>
    <point />
   </object>
  </objectgroup>
  <objectgroup id="8" name="Stairs" />
  <objectgroup id="9" name="Figures">
-  <object id="53" name="Father Ambrose" x="200" y="318">
+  <object id="51" name="Father Ambrose" x="200" y="318">
    <properties>
     <property name="Sprite" value="commons_priest" />
     <property name="Facing" value="front" />
@@ -195,7 +206,7 @@
    </properties>
    <point />
   </object>
-  <object id="54" name="Father Ambrose" x="172" y="240">
+  <object id="52" name="Father Ambrose" x="172" y="240">
    <properties>
     <property name="Sprite" value="commons_priest" />
     <property name="Facing" value="front" />

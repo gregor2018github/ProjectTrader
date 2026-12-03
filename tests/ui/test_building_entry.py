@@ -1,7 +1,7 @@
 """Going into a building and out again (ui/helper_modules/building_entry.py, GameMap's interior part,
 ui/layout_modules/interior_view.py): walked into by the door of a home the player owns, locked to anyone
-else, left by the gap in the front wall back onto the door's step, saved and loaded inside, drawn
-centred in the view."""
+else, left by the gap in the front wall back onto the door's step, a building of two doors (the church)
+come into where each door is and left by either, saved and loaded inside, drawn centred in the view."""
 from types import SimpleNamespace
 
 import pygame
@@ -106,6 +106,64 @@ def test_walking_out_through_the_front_wall_comes_out_on_the_doorstep():
     assert game_map.map_player.feet == STEP
     assert game_map.map_player.animator.current_direction == "front"
     assert game_map.outside_spot is None and game_map.town_feet == STEP
+
+
+def church_game():
+    """The church, with its two doors on the town map: the south door (418) and the west door (419)."""
+    state, game_map, _ = make_game()
+    south = SimpleNamespace(id=418, is_usable=True, step=(500.0, 564.0), entry=(500.0, 542.0), direction="down",
+                            facing_out="front")
+    west = SimpleNamespace(id=419, is_usable=True, step=(300.0, 400.0), entry=(322.0, 400.0), direction="left",
+                           facing_out="left")
+    church = SimpleNamespace(name="Church", interior="church", doors=[south, west])
+    game_map.tmx_map = SimpleNamespace(houses=[church])
+    return state, game_map, church, south, west
+
+
+def walk_out(state, game_map, doorways, start, way):
+    game_map.map_player.place_feet(*start)
+    game_map.map_player.set_movement(*way)
+    for _ in range(120):
+        game_map.update(DT, state.date)
+        doorways.update(state)
+        if not game_map.inside:
+            break
+
+
+@pytest.mark.parametrize("door_id, wall, facing", [(418, "right", "left"), (419, "front", "back")])
+def test_each_door_of_a_building_comes_in_where_it_is(door_id, wall, facing):
+    state, game_map, church, south, west = church_game()
+    door = south if door_id == 418 else west
+    if door.direction == "left":                    # walking east into the tower's west face
+        game_map.map_player.place_feet(door.entry[0] - 4, door.entry[1])
+        game_map.map_player.set_movement(1, 0)
+    else:                                           # walking north into the nave's south wall
+        game_map.map_player.place_feet(door.entry[0], door.entry[1] + 4)
+        game_map.map_player.set_movement(0, -1)
+    Doorways([church]).update(state)
+    interior = game_map.interior
+    assert interior is interior_named("church")
+    assert game_map.map_player.feet == interior.arrival_by(door_id)[0]
+    assert game_map.map_player.animator.current_direction == facing
+    assert interior.exit_to(door_id).wall == wall and game_map.town_feet == door.step
+
+
+def test_in_by_the_west_door_and_out_by_the_south_door():
+    state, game_map, church, south, west = church_game()
+    assert enter_building(state, church, west)
+    interior = game_map.interior
+    gap = interior.exit_to(418).rect
+    walk_out(state, game_map, Doorways([church]), (interior.floor.right - 20, gap.centery + 7), (1, 0))
+    assert not game_map.inside
+    assert game_map.map_player.feet == south.step, "out on the south door's step, not the west door's"
+    assert game_map.map_player.animator.current_direction == "front"
+
+
+def test_enter_from_the_menu_takes_the_door_nearest_the_player():
+    state, game_map, church, south, west = church_game()
+    game_map.map_player.place_feet(310.0, 410.0)
+    assert enter_building(state, church)
+    assert game_map.town_feet == west.step
 
 
 def test_the_house_menu_offers_enter_only_where_the_player_may_go_in():
