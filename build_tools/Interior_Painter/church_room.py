@@ -11,8 +11,11 @@ four tiles high, laid out as the plan in the doc's section 3 has it:
     rows 3-6    the choir, up the sanctuary step: the stalls facing each other, the eagle lectern
     row 6       the rood screen on the chancel step, its gates open; the pulpit by the north wall
     rows 7-13   the nave: six pews each side on oak platforms, the aisle of big slabs with the ledger stones
-    rows 14-16  the west end: the tower's base behind its low wall and piers (the bell rope, a ladder, the
+    rows 14-16  the west end: the tower's base behind its oak screen and pier (the bell rope, a ladder, the
                 bier), the alms chest, the dole table, the font, St Nicholas and his pricket stand
+
+and its priest, Father Ambrose, on the `Figures` layer: by the lectern in the morning, by the altar in the
+afternoon (his `Hours`), chatted to (`Use` `chat`),
 
 and its door (cols 5-7 of the front wall) leading out through the town map's door point 418. The
 south wall (right) has three windows of stained glass, the north wall (left) two of pale glass. Run
@@ -35,6 +38,7 @@ from paint_interiors import ASSETS  # noqa: E402
 from paint_kit import T  # noqa: E402
 
 NAME = 'church'
+PRIEST, PRIEST_NAME = 'commons_priest', 'Father Ambrose'   # build_tools/Figure_Restyler/priest.py
 OUTSIDE_DOOR = 418            # the church's door point on Map1.tmx's Doors layer
 FLOOR_W, FLOOR_D = 13, 17
 INDOOR_SHARE = 0.5            # stone and small windows: darker than a house by day (interior_light.py)
@@ -140,6 +144,11 @@ def church() -> Room:
     stand('church_font', fx(9) + 20, fy(15) + 26)
     stand('church_st_nicholas', fx(12) + 15, fy(15) + 18)
     stand('church_pricket', fx(11) + 10, fy(15) + 30)
+
+    # Father Ambrose: by the lectern in the morning, by the altar in the afternoon, gone home at night
+    for (x, y), hours in (((fx(5) + 8, fy(4) + 30), '7-12'), ((fx(4) + 12, fy(2) + 16), '12-19')):
+        r.add('Figures', PRIEST_NAME, x, y, Sprite=PRIEST, Facing='front', Use='chat', Standing='Parish Priest',
+              Sentences='sentences_priest.txt', Hours=hours)
 
     # The way out, and where the player stands on coming in
     r.add('Exits', 'Door', fx(DOOR[0]), fy(FLOOR_D), DOOR[1] * T, T, Outside_door=OUTSIDE_DOOR)

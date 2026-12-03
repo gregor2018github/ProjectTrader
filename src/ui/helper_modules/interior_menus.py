@@ -15,6 +15,8 @@
                        menu), pricket stand: Light a Candle (VOTIVE_COST, a church donation; models/interior/
                        votives.py), ledger stone: Read (gravestone_window.py's `ledger` design), bell rope: Ring
                        the Bell (once a day, by day: `Game.ring_church_bell`)
+    someone standing   Chat, if their `Use` is `chat`: a line of their `Sentences` in a speech bubble (room_speech.py),
+                       only while they are there (`Figure.hours`; the church's priest)
     anything else      with words of its own (a piece's `says`, the font, the pulpit ...): a click says them
 
 `usable_at` finds the thing under a point of the room, `within_reach` whether the player is near enough
@@ -49,6 +51,7 @@ DONATE_MONEY, DONATE_GOODS = "Donate Money", "Donate Goods"
 LIGHT_CANDLE = "Light a Candle"
 READ = "Read"
 RING_BELL = "Ring the Bell"
+CHAT = "Chat"
 FAR = "Step closer."
 #: The pieces used by a click, by their `use`, and what they are called where the piece has no name
 MENU_USES = ("bed", "chest", "hearth", "counter", "alms", "dole", "votive", "read", "bell")
@@ -75,7 +78,8 @@ class Usable:
         return self.name
 
 
-def usables(interior) -> List[Usable]:
+def usables(interior, moment=None) -> List[Usable]:
+    """What in the room does something; at `moment`, without the figures not standing there then."""
     found = []
     for piece in interior.pieces:
         if piece.use in MENU_USES:
@@ -105,7 +109,7 @@ def usables(interior) -> List[Usable]:
         found.append(Usable(thing.use, "Menu Slate" if thing.use == "menu" else thing.name.title(),
                             thing.rect, reach, thing))
     for figure in interior.figures:
-        if not figure.use:
+        if not figure.use or not figure.present(moment):
             continue
         x, y = figure.feet
         hit = pygame.Rect(round(x - FIGURE_HALF_W), round(y - FIGURE_H), FIGURE_HALF_W * 2, FIGURE_H)
@@ -113,9 +117,9 @@ def usables(interior) -> List[Usable]:
     return found
 
 
-def usable_at(interior, point: Tuple[float, float]) -> Optional[Usable]:
+def usable_at(interior, point: Tuple[float, float], moment=None) -> Optional[Usable]:
     """The thing under a point of the room; the one standing nearest the viewer where they overlap."""
-    hits = [u for u in usables(interior) if u.hit.collidepoint(point)]
+    hits = [u for u in usables(interior, moment) if u.hit.collidepoint(point)]
     return max(hits, key=lambda u: u.reach.bottom) if hits else None
 
 
@@ -214,6 +218,11 @@ def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Call
         return [(READ, read)]
     if usable.kind == "bell":
         return [(RING_BELL, lambda: ring_bell(game_state))]
+    if usable.kind == "chat":
+        def chat():
+            from .room_speech import say
+            say(game_state, usable.target)
+        return [(CHAT, chat)]
     if usable.kind == "stairs":
         def go():
             from .building_entry import climb
@@ -295,7 +304,7 @@ def show_menu(game_state: 'GameState', usable: Usable, click_pos: Tuple[int, int
 def handle_click(game_state: 'GameState', pos: Tuple[int, int], view_rect: pygame.Rect) -> bool:
     """A click on the room in `view_rect`: the menu of what it hit. Whether it took the click."""
     game_map = game_state.game.game_map
-    usable = usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos))
+    usable = usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos), getattr(game_state, "date", None))
     return usable is not None and show_menu(game_state, usable, pos)
 
 
@@ -305,4 +314,4 @@ def hovered(game_state: 'GameState', view_rect: pygame.Rect) -> Optional[Usable]
     pos = pygame.mouse.get_pos()
     if not view_rect.inflate(-10, -10).collidepoint(pos):
         return None
-    return usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos))
+    return usable_at(game_map.interior, screen_to_room(game_map, view_rect, pos), getattr(game_state, "date", None))

@@ -272,8 +272,8 @@ def test_the_taproom_is_drawn_from_its_pictures():
     assert len(art.glows) == 1, "the fire"
     assert len(art.candles) == 7, "two sconces, the lantern, four tables' candles"
     keeper = interior_named("grey_griffin").figures[0]
-    assert any(abs(sort_y - keeper.feet[1]) < 0.5 and sprite.surface.get_height() == 56
-               for sort_y, sprite in art.standing), "the innkeeper stands as tall as the player"
+    assert any(figure is keeper and abs(sort_y - keeper.feet[1]) < 0.5 and sprite.surface.get_height() == 56
+               for figure, sort_y, sprite in art.figures), "the innkeeper stands as tall as the player"
 
 
 def test_the_guest_floor_is_drawn_from_its_pictures():

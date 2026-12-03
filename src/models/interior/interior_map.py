@@ -35,7 +35,10 @@ Its layers (build_tools/Interior_Painter/ makes its pictures, docs/interiors.md 
   `wall_glows`).
 - `Figures`: points where a figure stands still in the room, the point its feet: `Sprite` the folder of
   its sprites under `assets/map_sprites/figurines/humans/npcs/`, `Facing` the way it looks (`front` if not
-  given) and `Use` what a click on it does, as a piece's (the inn's innkeeper, `counter`).
+  given) and `Use` what a click on it does, as a piece's (the inn's innkeeper, `counter`; the church's
+  priest, `chat`, saying a line of his `Sentences` file under his `Standing`); `Hours` ("7-12", by the
+  clock) the hours they stand there, if not always (the priest by the lectern in the morning and by the
+  altar in the afternoon, gone at night).
 - `Exits`: a rectangle in the gap of the front wall, `Outside_door` the id of the town map's door
   point it leads out through. Walking down into its far part takes the player out.
 - `Entry`: points where the player stands on arriving (`Facing`, the way they look, `back` if not
@@ -169,6 +172,20 @@ class Figure:
     sprite: str
     facing: str = "front"
     use: str = ""
+    #: The line under their name in a speech bubble (the church's priest: "Parish Priest")
+    standing: str = ""
+    #: The file of what they say (assets/texts/NPCs/), if they can be chatted to
+    sentences: str = ""
+    #: The hours by the clock they stand there, from the first up to the second; None: always
+    hours: Optional[Tuple[float, float]] = None
+
+    def present(self, moment) -> bool:
+        """Whether they stand there at `moment` (always, without hours)."""
+        if self.hours is None or moment is None:
+            return True
+        first, last = self.hours
+        hour = moment.hour + moment.minute / 60
+        return first <= hour < last if first <= last else (hour >= first or hour < last)
 
     def picture_path(self) -> str:
         """Their standing sprite: `<folder>/<name>_<facing>_static.png`, the folder named `<class>_<name>`."""
@@ -443,7 +460,9 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                     wall_glows.append((float(obj.x), float(obj.y)))
             elif layer.name == "Figures":
                 figures.append(Figure(obj.name or "", (float(obj.x), float(obj.y)), str(p.get("Sprite", "")),
-                                      str(p.get("Facing", "front")), str(p.get("Use", "")).strip().lower()))
+                                      str(p.get("Facing", "front")), str(p.get("Use", "")).strip().lower(),
+                                      str(p.get("Standing", "")), str(p.get("Sentences", "")),
+                                      _hours(p.get("Hours"))))
             elif layer.name == "Stairs":
                 stairs.append(Stair(_rect(obj), str(p.get("To", "")), str(p.get("Arrive", "Entry")),
                                     str(p.get("Way", "up")).strip().lower(),
@@ -466,6 +485,14 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                        muffle=_float(props, "Muffle"), rain_muffle=_float(props, "Rain_muffle"),
                        critters=tuple(c.strip().lower() for c in str(props.get("Critters", "sparrows, mice")).split(",")
                                       if c.strip()))
+
+
+def _hours(value) -> Optional[Tuple[float, float]]:
+    """A figure's `Hours`, "7-13" (by the clock, from the first hour up to the second), or None."""
+    if not value:
+        return None
+    first, _, last = str(value).partition("-")
+    return float(first), float(last)
 
 
 def _float(props: Dict, name: str) -> Optional[float]:

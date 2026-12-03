@@ -45,7 +45,7 @@ from .effect_circles import draw_effect_circles
 
 if TYPE_CHECKING:
     from ...game_state import GameState
-    from ...models.interior.interior_map import InnerDoor, InteriorMap, Piece
+    from ...models.interior.interior_map import Figure, InnerDoor, InteriorMap, Piece
     from ...models.map import Camera, GameMap
 
 CAP = 10                                 # the walls' tops, px thick
@@ -160,6 +160,8 @@ class RoomArt:
         self.alts: Dict[int, Dict[str, Sprite]] = {}
         #: the back wall in Lent, if the room has one
         self.back_wall_lent: Optional[Sprite] = None
+        #: who stands still in the room, with their sort y and picture: drawn while they are there (`Figure.hours`)
+        self.figures: List[Tuple['Figure', float, Sprite]] = []
         #: each pricket stand's sort y and the places of its candles, in the room
         self.votive_stands: List[Tuple[float, List[Tuple[float, float]]]] = []
         self._load()
@@ -193,7 +195,7 @@ class RoomArt:
             w = max(1, round(image.get_width() * FIGURE_HEIGHT / image.get_height()))
             scaled = pygame.transform.smoothscale(image, (w, FIGURE_HEIGHT))
             fx, fy = figure.feet
-            self.standing.append((fy, Sprite(scaled, (fx - w / 2, fy - FIGURE_HEIGHT))))
+            self.figures.append((figure, fy, Sprite(scaled, (fx - w / 2, fy - FIGURE_HEIGHT))))
         for window in interior.windows:
             shutters = picture(window.shutters)
             if shutters is not None:
@@ -530,6 +532,7 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
 
     # Furniture, partitions and the player, in order of where they stand
     queue = [(sort_y, sprite) for sort_y, sprite in art.standing]
+    queue += [(sort_y, sprite) for figure, sort_y, sprite in art.figures if figure.present(moment)]
     queue += [(piece.sort_y, piece) for piece in art.boxes]
     for door, shut_sprite, open_sprite in art.doors:
         door_shut = door.id in interior.shut_doors or door.id not in interior.open_doors

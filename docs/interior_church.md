@@ -1,7 +1,8 @@
 # The church inside: one nave up to the altar
 
-Status: **C3, using it, built** (2026-12-02): the church can be walked into from the town and its
-alms chest, dole table, candles, ledger stones and bell used. C4, the priest, is next. The decisions of section 11 were taken as recommended. The look test (C0,
+Status: **C0 to C4 built** (2026-12-03): the church can be walked into from the town, its alms chest,
+dole table, candles, ledger stones and bell used, and its priest chatted to. What is left is under
+"Later" in section 10 and "Not done" in the phases' notes below. The decisions of section 11 were taken as recommended. The look test (C0,
 `build_tools/Interior_Painter/church_look_test.py`) is kept for comparing looks.
 
 The church is `Church` on `Map1.tmx` (Tiled object 194, sprite `House_9.png` at `Scale` 0.5, by the
@@ -453,6 +454,27 @@ constant and player-lit lights, dust, flat pieces, and the stone wall style.
 - **Tests:** `tests/models/test_church_year.py` (the frontal, the veils, the candles burning down, the
   town's, the save), `tests/ui/test_church_menus.py` (every use, the ledger window, the bell's rules),
   `tests/models/test_church_sounds.py` (the muffles, the pigeons, the bell's loudness).
+
+## C4: what was built
+
+- **Father Ambrose.** His standing sprite is `commons_priest/priest_front_static.png`, made by
+  `build_tools/Figure_Restyler/priest.py` out of Odo's, by code like the innkeeper: Odo's black gown
+  becomes the cassock, with a linen surplice over it to the knees and a crimson stole fringed in gold. He
+  has no `npc.json`, so the town never sends him strolling.
+- **Standing by his hours.** A `Figures` point may have `Hours` ("7-12", by the clock; `Figure.hours`,
+  `Figure.present`). He has two points: by the lectern from 7 to 12, by the altar's predella from 12 to
+  19, and he is gone at night. The view draws a figure only while it is there (`RoomArt.figures`), and the
+  menus offer only those (`usables(interior, moment)`).
+- **Chat.** A figure with `Use` `chat` offers "Chat": a line of its `Sentences` file
+  (`assets/texts/NPCs/sentences_priest.txt`, in-world) in the map's speech bubble, his `Standing`
+  ("Parish Priest") under his name. `ui/helper_modules/room_speech.py` (`RoomSpeech`, `say`) places the
+  bubble over him by the room's camera and closes it once the player is `HEARD_PX` away or has left. For
+  this, `FigurineSpeech` now asks two methods where the speaker is drawn and whether they are still heard
+  (`_figure_rect`, `_still_heard`), which `RoomSpeech` overrides.
+- **Not done:** services (Mass on Sundays, the priest at the altar, the townsfolk in the pews) and his
+  walking about; he has only his front standing sprite.
+- **Tests:** `tests/ui/test_church_priest.py` (where he stands when, his sprite and lines, the chat's
+  bubble and its closing).
 
 ## 11. Decisions (taken as recommended)
 

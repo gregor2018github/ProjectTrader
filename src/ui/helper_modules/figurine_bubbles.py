@@ -369,9 +369,10 @@ class FigurineSpeech(FigurineBubble):
             map_content_rect: The map's drawing area on screen, to follow the figurine in.
         """
         self.map_content_rect = map_content_rect
-        self.camera = game_state.game.game_map.camera
-        super().__init__(screen, figurine, game_state,
-                         figurine_screen_rect(figurine, self.camera, map_content_rect))
+        self.camera = getattr(game_state.game.game_map, "camera", None)   # a room's speech uses its own
+        self.figurine = figurine
+        self.game_state = game_state
+        super().__init__(screen, figurine, game_state, self._figure_rect())
         # Not the map view's interaction-range close; this bubble keeps its
         # own, more forgiving distance in draw()
         self.house = None
@@ -413,12 +414,8 @@ class FigurineSpeech(FigurineBubble):
         Args:
             alpha_scale: Transparency scale from 0.0 to 1.0.
         """
-        sprite_rect = figurine_screen_rect(self.figurine, self.camera, self.map_content_rect)
-        player = self.game_state.game.game_map.map_player
-        in_view = (self.game_state.is_map_visible and not self.figurine.is_hidden
-                   and sprite_rect.colliderect(self.map_content_rect)
-                   and is_player_near(player, self.figurine, SPEECH_BREAK_DISTANCE))
-        if in_view:
+        sprite_rect = self._figure_rect()
+        if self._still_heard(sprite_rect):
             self.sprite_rect = sprite_rect
             self._layout()
         elif alpha_scale >= 1.0:
@@ -427,6 +424,17 @@ class FigurineSpeech(FigurineBubble):
             self.close()
             return
         super().draw(alpha_scale)
+
+    def _figure_rect(self) -> pygame.Rect:
+        """The speaker's sprite on the screen now."""
+        return figurine_screen_rect(self.figurine, self.camera, self.map_content_rect)
+
+    def _still_heard(self, sprite_rect: pygame.Rect) -> bool:
+        """Whether the speaker is still in view and within earshot of the player."""
+        player = self.game_state.game.game_map.map_player
+        return (self.game_state.is_map_visible and not self.figurine.is_hidden
+                and sprite_rect.colliderect(self.map_content_rect)
+                and is_player_near(player, self.figurine, SPEECH_BREAK_DISTANCE))
 
     def handle_click(self, pos: Tuple[int, int]) -> bool:
         """Close on the cross or outside the bubble. Returns True if handled."""
