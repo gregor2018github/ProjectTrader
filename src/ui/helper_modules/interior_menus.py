@@ -15,6 +15,8 @@
                        menu), pricket stand: Light a Candle (VOTIVE_COST, a church donation; models/interior/
                        votives.py), ledger stone: Read (gravestone_window.py's `ledger` design), bell rope: Ring
                        the Bell (once a day, by day: `Game.ring_church_bell`)
+    a bench, pew,      Sit Down on its free seat nearest the player (models/interior/seats.py), Stand Up while they
+    stool or chair     sit on it; any step gets them up too. A pew keeps its words: Look
     someone standing   Chat, if their `Use` is `chat`: a line of their `Sentences` in a speech bubble (room_speech.py),
                        only while they are there (`Figure.hours`; the church's priest)
     anything else      with words of its own (a piece's `says`, the font, the pulpit ...): a click says them
@@ -52,6 +54,8 @@ LIGHT_CANDLE = "Light a Candle"
 READ = "Read"
 RING_BELL = "Ring the Bell"
 CHAT = "Chat"
+SIT, STAND, LOOK = "Sit Down", "Stand Up", "Look"
+ALL_TAKEN = "Every seat there is taken."
 FAR = "Step closer."
 #: The pieces used by a click, by their `use`, and what they are called where the piece has no name
 MENU_USES = ("bed", "chest", "hearth", "counter", "alms", "dole", "votive", "read", "bell")
@@ -67,7 +71,7 @@ BELL_HOURS = (6.0, 20.0)       # by the sun hour, the rope may be pulled
 class Usable:
     """Something in the room that does something: its name, what a click on it hits, where it is reached from."""
     kind: str                  # bed, chest, hearth, window, door, stairs, counter, menu, alms, dole, votive, read,
-                               # bell, look
+                               # bell, seat, look
     name: str
     hit: pygame.Rect
     reach: pygame.Rect
@@ -84,6 +88,8 @@ def usables(interior, moment=None) -> List[Usable]:
     for piece in interior.pieces:
         if piece.use in MENU_USES:
             kind = piece.use
+        elif piece.seats and piece.image:
+            kind = "seat"
         elif piece.says:
             kind = "look"
         else:
@@ -223,12 +229,55 @@ def options_for(game_state: 'GameState', usable: Usable) -> List[Tuple[str, Call
             from .room_speech import say
             say(game_state, usable.target)
         return [(CHAT, chat)]
+    if usable.kind == "seat":
+        return seat_options(game_state, usable.target)
     if usable.kind == "stairs":
         def go():
             from .building_entry import climb
             climb(game_state, usable.target)
         return [(UPSTAIRS if usable.target.way == "up" else DOWNSTAIRS, go)]
     return []
+
+
+def seat_options(game_state: 'GameState', piece) -> List[Tuple[str, Callable[[], None]]]:
+    """A seat piece's menu: Stand Up if the player sits on it, else Sit Down; and Look if it has words."""
+    game_map = game_state.game.game_map
+    seated = game_map.seated
+    interior = game_map.interior
+    from ...models.interior.seats import seats_on
+    mine = seated is not None and any(seat.key == seated.seat.key for seat in seats_on(interior, piece))
+    options: List[Tuple[str, Callable[[], None]]] = []
+    if mine:
+        options.append((STAND, lambda: game_map.stand_up(game_state.date)))
+    else:
+        options.append((SIT, lambda: sit_down(game_state, piece)))
+    if piece.says:
+        options.append((LOOK, lambda: game_state.show_hint(piece.says)))
+    return options
+
+
+def taken_seats(game_state: 'GameState') -> List[int]:
+    """The seats of the room the townsfolk sit on now (models/interior/seated_folk.py)."""
+    game_map = game_state.game.game_map
+    from ..layout_modules.interior_view import crowd_of
+    crowd = crowd_of(game_map.interior)
+    if crowd is None or getattr(game_state, "date", None) is None:
+        return []
+    return [index for index, _ in crowd.at(game_state.date, game_map.sitting_log)]
+
+
+def sit_down(game_state: 'GameState', piece) -> bool:
+    """Sit the player on `piece`'s free seat nearest them. Whether they sat; if not, they are told why."""
+    from ...models.interior.seats import free_seat_near, seats_on
+    game_map = game_state.game.game_map
+    seats = seats_on(game_map.interior, piece)
+    taken = {f"{game_map.interior.name}:{index}" for index in taken_seats(game_state)}
+    seat = free_seat_near(seats, game_map.map_player.feet, taken)
+    if seat is None:
+        game_state.show_hint(ALL_TAKEN)
+        return False
+    game_map.sit(seat, game_state.date)
+    return True
 
 
 def light_candle(game_state: 'GameState', stand) -> bool:

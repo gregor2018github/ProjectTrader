@@ -23,9 +23,10 @@ the townsfolk's, each burning down and giving a little flickering light (models/
 """
 
 import math
+import os
 import random
 import zlib
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
 import pygame
 
@@ -39,6 +40,9 @@ from ...models.interior.interior_light import (
 from ...models.interior.church_year import alt_for, veiled
 from ...models.interior.stained_glass import LAMP, lamp_strength, side_glow
 from ...models.interior.votives import candles_now
+from ...models.interior.seated_folk import CHURCH, CHURCH_PIECES, Crowd, crowd_pool
+from ...models.interior.seats import Seat, seats_of
+from .sitting_pose import Pose, seated
 from .stained_glass_view import add_patches, draw_glass, draw_shafts
 from .drowsy_view import draw_drowsy_view
 from .effect_circles import draw_effect_circles
@@ -164,6 +168,9 @@ class RoomArt:
         self.figures: List[Tuple['Figure', float, Sprite]] = []
         #: each pricket stand's sort y and the places of its candles, in the room
         self.votive_stands: List[Tuple[float, List[Tuple[float, float]]]] = []
+        #: a sitting figure's picture placed on its seat, by the seat and the pose; a seat's cover, by the seat
+        self._sitters: Dict[Tuple[str, int], Sprite] = {}
+        self._covers: Dict[str, Optional[Sprite]] = {}
         self._load()
         self._make_cones()
 
@@ -248,6 +255,28 @@ class RoomArt:
             self.candles.extend(piece.candles)
             if piece.lamp is not None:
                 self.lamps.append(piece.lamp)
+
+    def sitter(self, seat: Seat, pose: Pose) -> Sprite:
+        """The sitting figure `pose` on `seat`: its hips on the seat's."""
+        key = (seat.key, id(pose))
+        if key not in self._sitters:
+            hx, hy = pose.hip
+            self._sitters[key] = Sprite(pose.surface, (seat.hip[0] - hx, seat.hip[1] - hy))
+        return self._sitters[key]
+
+    def cover(self, seat: Seat) -> Optional[Sprite]:
+        """The part of the seat's piece drawn again over its sitter (the choir stalls' desk), if it has one."""
+        if seat.key not in self._covers:
+            sprite = None
+            if seat.cover is not None and seat.image:
+                try:
+                    image = pygame.image.load(seat.image).convert_alpha()
+                    area = pygame.Rect(seat.cover_source).clip(image.get_rect())
+                    sprite = Sprite(image.subsurface(area).copy(), seat.cover[:2])
+                except (pygame.error, FileNotFoundError):
+                    sprite = None
+            self._covers[seat.key] = sprite
+        return self._covers[seat.key]
 
     def _make_cones(self) -> None:
         floor = self.interior.floor
@@ -434,9 +463,14 @@ def draw_interior_view(screen: pygame.Surface, game_map: 'GameMap', view_rect: p
     fire_lit = rooms.fire_lit(interior.name) if rooms is not None else True
     own = rooms.votives(interior.name, game_state.date) if rooms is not None else {}
     votives = candles_now(own, game_state.date, votive_places(art), seed=interior.name)
-    _draw_room(screen, content, interior, art, to_screen, scale, game_state.date, player.feet[1], draw_player,
+    sitters = room_sitters(interior, game_state.date, game_map)
+    player_y = player.feet[1]
+    if game_map.seated is not None:
+        player_y = game_map.seated.seat.sort_y
+    _draw_room(screen, content, interior, art, to_screen, scale, game_state.date, player_y, draw_player,
                clouds=getattr(weather, "clouds", 0.0), storm=getattr(weather, "storm", 0.0),
-               seconds=pygame.time.get_ticks() / 1000.0, shut=shut, fire_lit=fire_lit, votives=votives)
+               seconds=pygame.time.get_ticks() / 1000.0, shut=shut, fire_lit=fire_lit, votives=votives,
+               sitters=sitters)
     # The name of what the pointer is over, if it can be used (helper_modules/interior_menus.py)
     if game_state.info_window is None and getattr(game_state, "time_level", 3) > 1:
         _draw_hovered(screen, game_map, view_rect, game_state, rect)
@@ -449,6 +483,14 @@ def draw_interior_view(screen: pygame.Surface, game_map: 'GameMap', view_rect: p
         draw_drowsy_view(screen, content, centre, getattr(game, "drowsiness", None), player_model.tiredness)
     draw_effect_circles(screen, content, game_state)
     screen.set_clip(old_clip)
+
+
+class _Sitter:
+    """Someone sitting on a seat, in the room's drawing order: their picture placed, and whether it is the player."""
+
+    def __init__(self, sprite: 'Sprite', is_player: bool):
+        self.sprite = sprite
+        self.is_player = is_player
 
 
 class _Votive:
@@ -494,7 +536,8 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
                to_screen, scale: float, moment, player_y: Optional[float] = None, draw_player=None,
                clouds: float = 0.0, storm: float = 0.0, seconds: float = 0.0,
                shut: frozenset = frozenset(), fire_lit: bool = True,
-               votives: Optional[Dict[int, float]] = None) -> None:
+               votives: Optional[Dict[int, float]] = None,
+               sitters: Sequence[Tuple[Seat, Pose, bool]] = ()) -> None:
     """The room as it is at `moment` under `clouds` and `storm`, onto `content`: everything but the drowsy
     view and the circles. The player, if `draw_player` is given (it draws him and returns his picture and
     where it went), stands at `player_y` among the furniture;
@@ -502,7 +545,8 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
     fire burns if `fire_lit` (models/interior/room_state.py). `votives` are the candles burning on its
     pricket stands (`votive_candles`; the townsfolk's alone if not given). A piece with other pictures
     shows the one the church's year calls for (models/interior/church_year.py), and in Lent the back wall
-    is the one with its statues veiled."""
+    is the one with its statues veiled. `sitters` sit on their seats (seat, pose, whether it is the player: then
+    he is drawn there and not standing at `player_y`)."""
     if votives is None:
         votives = candles_now({}, moment, votive_places(art), seed=interior.name)
     candles = votive_candles(interior, art, votives)
@@ -539,12 +583,22 @@ def _draw_room(screen: pygame.Surface, content: pygame.Rect, interior: 'Interior
         sprite = shut_sprite if door_shut else open_sprite
         queue.append((door.rect.bottom, sprite if sprite is not None else (door, door_shut)))
     queue += candles
-    if draw_player is not None:
+    for seat, pose, is_player in sitters:
+        queue.append((seat.sort_y, _Sitter(art.sitter(seat, pose), is_player)))
+        cover = art.cover(seat)
+        if cover is not None:
+            queue.append((seat.sort_y + 1e-4, cover))
+    if draw_player is not None and not any(is_player for _, _, is_player in sitters):
         queue.append((player_y, None))
     drawn_player = None
     for _, thing in sorted(queue, key=lambda entry: entry[0]):
         if thing is None:
             drawn_player = draw_player()
+        elif isinstance(thing, _Sitter):
+            picture, at = thing.sprite.at(scale), to_screen(*thing.sprite.pos)
+            screen.blit(picture, at)
+            if thing.is_player:
+                drawn_player = (picture, at)
         elif isinstance(thing, Sprite):
             alts = art.alts.get(id(thing))
             name = alt_for(alts, moment) if alts else None
@@ -617,9 +671,11 @@ def _lit_copy(screen: pygame.Surface, sprite: pygame.Surface, at: Tuple[int, int
 
 
 def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0, shut=frozenset(),
-                 fire_lit: bool = True, votives: Optional[Dict[int, float]] = None) -> pygame.Surface:
-    """The whole room at `moment`, `scale` times its own size, with nobody in it (the Sprite Manager's
-    room preview, build_tools/Sprite_Manager/view_interiors.py; the how-to sheet's pictures)."""
+                 fire_lit: bool = True, votives: Optional[Dict[int, float]] = None,
+                 sitters: Sequence[Tuple[Seat, Pose, bool]] = ()) -> pygame.Surface:
+    """The whole room at `moment`, `scale` times its own size, without the player (the Sprite Manager's
+    room preview, build_tools/Sprite_Manager/view_interiors.py; the how-to sheet's pictures); `sitters` sit
+    on their seats (`room_sitters` for the room's crowd)."""
     w, h = interior.pixel_size
     picture = pygame.Surface((round(w * scale), round(h * scale)))
     picture.fill(BLACK)
@@ -628,8 +684,56 @@ def room_picture(interior: 'InteriorMap', moment, scale: float = 1.0, shut=froze
         return round(x * scale), round(y * scale)
 
     _draw_room(picture, picture.get_rect(), interior, art_for(interior), to_screen, scale, moment,
-               shut=frozenset(shut), fire_lit=fire_lit, votives=votives)
+               shut=frozenset(shut), fire_lit=fire_lit, votives=votives, sitters=sitters)
     return picture
+
+
+_crowds: Dict[str, Crowd] = {}
+
+
+def crowd_of(interior: 'InteriorMap') -> Optional[Crowd]:
+    """The room's crowd (its `Crowd`: models/interior/seated_folk.py), made once; None if nobody comes in."""
+    if not interior.crowd:
+        return None
+    if interior.name not in _crowds:
+        seats = [seat for seat in seats_of(interior)
+                 if interior.crowd != CHURCH or interior.pieces[seat.piece].name in CHURCH_PIECES]
+        _crowds[interior.name] = Crowd(interior.crowd, interior.name, [(s.index, s.hip[1]) for s in seats],
+                                       crowd_pool(interior.crowd))
+    return _crowds[interior.name]
+
+
+def npc_sprite(folder: str, facing: str) -> str:
+    """The standing sprite of the townsperson in `folder` facing `facing`."""
+    name = folder.split("_", 1)[-1]
+    return os.path.join("assets", "map_sprites", "figurines", "humans", "npcs", folder, f"{name}_{facing}_static.png")
+
+
+def room_sitters(interior: 'InteriorMap', moment, game_map=None) -> List[Tuple[Seat, Pose, bool]]:
+    """Who sits in the room at `moment`: the townsfolk come in (`crowd_of`) and the player, if he sits."""
+    found: List[Tuple[Seat, Pose, bool]] = []
+    seats = seats_of(interior)
+    player_seat = getattr(game_map, "seated", None)
+    crowd = crowd_of(interior)
+    if crowd is not None and moment is not None:
+        for index, folder in crowd.at(moment, getattr(game_map, "sitting_log", None)):
+            if index >= len(seats) or (player_seat is not None and player_seat.seat.index == index):
+                continue
+            seat = seats[index]
+            pose = seated(npc_sprite(folder, seat.facing), seat.facing, seat.tucked, FIGURE_HEIGHT)
+            if pose is not None:
+                found.append((seat, pose, False))
+    if player_seat is not None and player_seat.seat.room == interior.name:
+        player = game_map.map_player
+        seat = player_seat.seat
+        from ...models.figurines.humans.hair import recolour_hair
+        from ...models.figurines.humans.human import HUMAN_SPRITE_ROOT
+        path = os.path.join(HUMAN_SPRITE_ROOT, "player", f"player_{seat.facing}_static.png")
+        pose = seated(path, seat.facing, seat.tucked, round(player.sprite_height),
+                      lambda image: recolour_hair(image, player.hair), player.hair)
+        if pose is not None:
+            found.append((seat, pose, True))
+    return found
 
 
 def _draw_hovered(screen, game_map, view_rect, game_state, rect) -> None:

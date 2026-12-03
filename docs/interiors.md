@@ -539,3 +539,63 @@ going in, using the bed and the chest, and the shutters and the fire.
   the sheet's pictures.
 - `tests/models/test_home.py`: updated, since a home now holds goods in its chest.
 
+
+## 12. Sitting: what was built
+
+Benches, pews, the settle, stools, chairs and the choir stalls can be sat on, by the player and by
+townsfolk who come in by themselves. Nothing is saved: on loading, the player stands and the crowd is
+drawn afresh for the day.
+
+**The seats** (`src/models/interior/seats.py`, no pygame):
+- A piece names its seats in the catalog (`seats` in `build_tools/Interior_Painter/catalog.py`, written to
+  `catalog.json` by `paint_interiors.py`). Each seat is the point of its picture where the sitter's hips
+  rest, plus the way they face. `row_of_seats` spreads a bench's, pew's or settle's seats along it.
+- A facing of `table` turns the sitter to the nearest table within `TABLE_REACH` (a piece marked `table`);
+  `table_fb` does the same, but only front or back, as on a bench. A table behind a partition does not count.
+- A seat facing front with a table in front of it is `tucked`: the legs are under the table.
+- Each seat is drawn just after its piece, or just before it when facing away. So a pew's or settle's back
+  hides its sitter from the hips down, and a table further down the room hides the legs by itself.
+- A piece's `seat_cover` is a part of its picture drawn again over its sitters (the choir stalls' book
+  desk).
+
+**The pose** (`src/ui/layout_modules/sitting_pose.py`) is made from a figure's own standing sprite for
+the way it faces. No new art is needed:
+- Every figure comes from the same chibi, so the hips (`HIP`, 0.78 of the height) and knees (`KNEE`, 0.89)
+  are at the same share of everyone's height.
+- **From the front**, the thighs' band is squashed into a short lap.
+- **From the side**, the thighs' band is squashed and stretched forward, and the shins move under the
+  knees. Only the legs' columns move, so art turned a little (the player's diagonal side sprites) works
+  too.
+- **From behind, or tucked**, the figure is cut at the hips.
+- What hangs beside the legs (hands, a scroll) stays with the body, over the lap.
+- The hips are at the same row of the body in every pose, so a figure keeps its head height whichever
+  way it faces.
+
+**The player** sits from a seat piece's menu: **Sit Down** on its free seat nearest them, **Stand Up**
+while they sit on it. A pew keeps its words as **Look**. While seated (`GameMap.seated`), the player keeps
+their place on the floor for everything but the drawing. Any step gets them up, and so does leaving the
+room or changing floor.
+
+**The crowd** (`src/models/interior/seated_folk.py`, no pygame): a room's `Crowd` map property says who
+comes in.
+- `tavern`: the Grey Griffin's taproom. Townsfolk drop in by the hour's share of the seats
+  (`TAVERN_BY_HOUR`): a few in the morning, more at noon, most of an evening.
+- `church`: on the calendar's Sunday the congregation fills the pews from the front for the morning mass
+  (`MASS`); on weekdays two to four people come in to pray.
+- Each day is drawn once from the room and the date. Every visit takes its first free seat and keeps it
+  until it leaves, so people come and go one at a time.
+- A seat the player sits on is left to them from the moment they sat (`PlayerSitting`), and nobody
+  already sitting moves.
+- Who comes is drawn from the townsfolk whose standing sprites face all four ways (`crowd_pool`). In the
+  inn that is everyone but the nobility.
+
+**Tests:**
+- `tests/models/test_seats.py`
+- `tests/models/test_seated_folk.py`
+- `tests/ui/test_sitting_pose.py`
+- `tests/ui/test_sitting.py`
+
+**Loose ends:**
+- The seated townsfolk cannot be chatted to.
+- They appear and vanish on their seats instead of walking in from the door.
+- Sitting does nothing for tiredness yet.

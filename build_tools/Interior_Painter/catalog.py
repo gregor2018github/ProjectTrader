@@ -19,7 +19,8 @@ lighting, as the fire over the hearth; `candle` a spot giving light by night (`c
 spot burning all the time; `votives` the places of a pricket stand's candles, which the player lights (the
 church); `alts` other pictures of the piece by name, as the altar's frontal in each colour of the church's
 year and a statue veiled for Lent (written as `<key>_<name>.png`); `says` the words a click on a piece only
-looked at gives.
+looked at gives; `seats` where someone may sit on it, `seat_cover` the part of it drawn again over its sitters
+and `table` whether the seats near it face it (src/models/interior/seats.py).
 
 `paint_interiors.py` paints everything there is a painter for into assets/interiors/ and writes
 catalog.json there for the game (src/models/interior/interior_map.py reads it).
@@ -58,10 +59,31 @@ class PieceDef:
     #: A floor whose tiles are cut from one repeating sheet: its variant is the tile's place, `(col % w) + (row
     #: % h) * w` for this (w, h), not a free pick (the flagstones, griffin_pieces.flag_sheet)
     by_place: Optional[Tuple[int, int]] = None
+    #: Where someone may sit on it: (x, y, facing) in its finished picture's pixels, the point the sitter's hips
+    #: rest on; facing `front`, `back`, `left`, `right`, or `table` / `table_fb` to face the nearest table
+    #: (any way / only front or back) (src/models/interior/seats.py)
+    seats: Tuple[Tuple[int, int, str], ...] = ()
+    #: A part of its picture drawn again over its sitters (x, y, w, h), as the choir stalls' book desk
+    seat_cover: Optional[Tuple[int, int, int, int]] = None
+    #: A table: the seats near it face it
+    table: bool = False
 
     @property
     def planned(self) -> bool:
         return self.painter is None
+
+
+def row_of_seats(width: int, hip_y: int, facing: str, ends: int = 6, spacing: int = 26):
+    """Seats along a bench, a pew or a settle `width` px wide (its picture, outline included): as many as fit
+    `spacing` apart, `ends` px kept clear at either end, evenly spread, the hips at `hip_y`."""
+    room = width - 2 * ends
+    count = max(1, round(room / spacing))
+    step = room / count
+    return tuple((round(ends + step * (i + 0.5)), hip_y, facing) for i in range(count))
+
+
+#: The choir stalls' seats, each between two of its arms: the hips' height in its picture
+STALL_SEAT_YS = (30, 52, 74, 95)
 
 
 def _paint_hearth():
@@ -159,9 +181,11 @@ FURNITURE = (
     PieceDef('firewood', 'furniture', 'Firewood stack', painter=_only(fp.firewood), depth=12),
     PieceDef('sheepskin', 'furniture', 'Sheepskin', painter=_only(fp.sheepskin), flat=True, solid=False,
              depth=22),
-    PieceDef('table_trestle', 'furniture', 'Trestle table, laid', painter=_paint_table, use='table', depth=22),
-    PieceDef('bench', 'furniture', 'Bench', painter=_only(fp.bench), depth=8),
-    PieceDef('stool', 'furniture', 'Stool', painter=_only(fp.stool), depth=8),
+    PieceDef('table_trestle', 'furniture', 'Trestle table, laid', painter=_paint_table, use='table', depth=22,
+             table=True),
+    PieceDef('bench', 'furniture', 'Bench', painter=_only(fp.bench), depth=8,
+             seats=row_of_seats(76, 4, 'table_fb')),
+    PieceDef('stool', 'furniture', 'Stool', painter=_only(fp.stool), depth=8, seats=((9, 9, 'table'),)),
     PieceDef('barrel_water', 'furniture', 'Water barrel', painter=_only(fp.barrel), use='water', depth=12),
     PieceDef('manger', 'furniture', 'Manger', painter=_only(lambda: fp.manger(114)), depth=18),
     PieceDef('sack', 'furniture', 'Sack of grain', painter=_only(lambda: fp.sack(0)), depth=10),
@@ -189,18 +213,21 @@ FURNITURE = (
     PieceDef('griffin_casks', 'furniture', 'Casks on a stillage', painter=_only(gp.casks), depth=10),
     PieceDef('griffin_hearth', 'furniture', 'Fireplace', painter=_griffin_hearth, use='hearth',
              foot=(1, 1 + gp.HEARTH_BACK, gp.HEARTH_W, 10)),
-    PieceDef('griffin_settle', 'furniture', 'Settle', painter=_only(lambda: gp.settle(104)), depth=12),
+    PieceDef('griffin_settle', 'furniture', 'Settle', painter=_only(lambda: gp.settle(104)), depth=12,
+             seats=row_of_seats(106, 15, 'back', ends=8)),
     PieceDef('griffin_table_ale', 'furniture', 'Table', painter=_with_candle(lambda: gp.long_table(150, 'ale')),
-             depth=12),
+             depth=12, table=True),
     PieceDef('griffin_table_meal', 'furniture', 'Table',
-             painter=_with_candle(lambda: gp.long_table(120, 'meal')), depth=12),
-    PieceDef('griffin_bench_long', 'furniture', 'Bench', painter=_only(lambda: gp.bench(140)), depth=8),
-    PieceDef('griffin_bench', 'furniture', 'Bench', painter=_only(lambda: gp.bench(110)), depth=8),
+             painter=_with_candle(lambda: gp.long_table(120, 'meal')), depth=12, table=True),
+    PieceDef('griffin_bench_long', 'furniture', 'Bench', painter=_only(lambda: gp.bench(140)), depth=8,
+             seats=row_of_seats(142, 4, 'table_fb')),
+    PieceDef('griffin_bench', 'furniture', 'Bench', painter=_only(lambda: gp.bench(110)), depth=8,
+             seats=row_of_seats(112, 4, 'table_fb')),
     PieceDef('griffin_round_table', 'furniture', 'Round table', painter=_with_candle(gp.round_table),
-             depth=12),
+             depth=12, table=True),
     PieceDef('griffin_small_table', 'furniture', 'Table for two', painter=_with_candle(gp.small_table),
-             depth=12),
-    PieceDef('griffin_stool', 'furniture', 'Stool', painter=_only(gp.stool), depth=6),
+             depth=12, table=True),
+    PieceDef('griffin_stool', 'furniture', 'Stool', painter=_only(gp.stool), depth=6, seats=((9, 8, 'table'),)),
     PieceDef('griffin_empties', 'furniture', 'Barrel of empties', painter=_only(gp.empties_and_broom),
              depth=12),
     PieceDef('elk_hide', 'furniture', 'Elk hide', painter=_only(gp.elk_hide), flat=True, solid=False,
@@ -227,23 +254,26 @@ FURNITURE = (
     PieceDef('griffin_candle_stool', 'furniture', 'Stool', painter=_with_candle(gg.candle_stool), depth=6),
     PieceDef('griffin_chamber_pot', 'furniture', 'Chamber pot', painter=_only(gg.chamber_pot), solid=False,
              depth=6),
-    PieceDef('griffin_chair', 'furniture', 'Chair', painter=_only(gg.chair), depth=8),
+    PieceDef('griffin_chair', 'furniture', 'Chair', painter=_only(gg.chair), depth=8, seats=((10, 17, 'table'),)),
     PieceDef('griffin_rug', 'furniture', 'Woven rug', painter=_only(gg.woven_rug), flat=True, solid=False,
              depth=40),
     PieceDef('griffin_runner', 'furniture', 'Rush runner', painter=_only(lambda: gg.rush_runner(456)),
              flat=True, solid=False, depth=20),
     PieceDef('griffin_pail', 'furniture', 'Pail', painter=_only(gg.pail), depth=6),
     PieceDef('griffin_boots', 'furniture', 'Boots', painter=_only(gg.boots), flat=True, solid=False, depth=10),
-    PieceDef('griffin_bench_short', 'furniture', 'Bench', painter=_only(lambda: gp.bench(64)), depth=8),
+    PieceDef('griffin_bench_short', 'furniture', 'Bench', painter=_only(lambda: gp.bench(64)), depth=8,
+             seats=row_of_seats(66, 4, 'table_fb')),
 )
 
 CHURCH = (
     PieceDef('church_altar', 'furniture', 'High altar', painter=_church_altar, depth=30, use='altar',
              says="The high altar, its frontal in the colour of the season. Only the priest goes up to it."),
     PieceDef('church_stall_north', 'furniture', 'Choir stalls', painter=_only(lambda: cp.choir_stall(88, 'right')),
-             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88), says='The choir stalls, their seats worn smooth. A carved face grins up from under one of them.'),
+             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88), says='The choir stalls, their seats worn smooth. A carved face grins up from under one of them.',
+             seats=tuple((15, y, 'right') for y in STALL_SEAT_YS), seat_cover=(24, 0, 22, 126)),
     PieceDef('church_stall_south', 'furniture', 'Choir stalls', painter=_only(lambda: cp.choir_stall(88, 'left')),
-             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88), says='The choir stalls, their seats worn smooth. A carved face grins up from under one of them.'),
+             foot=(1, 1 + cp.STALL_LIFT, cp.STALL_W, 88), says='The choir stalls, their seats worn smooth. A carved face grins up from under one of them.',
+             seats=tuple((31, y, 'left') for y in STALL_SEAT_YS), seat_cover=(0, 0, 22, 126)),
     PieceDef('church_lectern', 'furniture', 'Eagle lectern', painter=_only(cp.lectern), depth=8,
              says="A brass eagle bears the great Bible on its wings, open at the day's reading."),
     PieceDef('church_screen_north', 'furniture', 'Rood screen',
@@ -255,11 +285,14 @@ CHURCH = (
     PieceDef('church_pulpit', 'furniture', 'Pulpit', painter=_only(cp.pulpit), depth=12,
              says='The pulpit. Sermons from it are long, and longer in Lent.'),
     PieceDef('church_pew', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8)), depth=12,
-             says="Oak pews with carved poppyheads. The front rows are the guilds', the back ones anyone's."),
+             says="Oak pews with carved poppyheads. The front rows are the guilds', the back ones anyone's.",
+             seats=row_of_seats(122, 23, 'back', ends=8)),
     PieceDef('church_pew_initials', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8, 'initials')),
-             depth=12, says="Someone has cut his initials and his merchant's mark into the back of this pew."),
+             depth=12, says="Someone has cut his initials and his merchant's mark into the back of this pew.",
+             seats=row_of_seats(122, 23, 'back', ends=8)),
     PieceDef('church_pew_mended', 'furniture', 'Pew', painter=_only(lambda: cp.pew(4 * 32 - 8, 'mended')),
-             depth=12, says='A pew mended with a board of newer oak. Someone kicked it in during a long sermon.'),
+             depth=12, says='A pew mended with a board of newer oak. Someone kicked it in during a long sermon.',
+             seats=row_of_seats(122, 23, 'back', ends=8)),
     PieceDef('church_font', 'furniture', 'Font', painter=_only(cp.font), depth=18,
              says='The font, where every child of the town is christened. Its cover is chained against thieves of holy water.'),
     PieceDef('church_st_nicholas', 'furniture', 'St Nicholas', painter=_church_nicholas, depth=10,

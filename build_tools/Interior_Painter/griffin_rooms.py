@@ -146,6 +146,8 @@ def taproom() -> Room:
     from paint_kit import Noise
     import griffin_pieces as gp
     r = Room(GROUND, 'The Grey Griffin Inn', gp.WALL_H, style='plaster_timber', floor_kind='boards')
+    # townsfolk come in and sit down (src/models/interior/seated_folk.py)
+    ET.SubElement(r.root.find('properties'), 'property', {'name': 'Crowd', 'value': 'tavern'})
     fx, fy = r.fx, r.fy
     left, wall_top = T, r.top - gp.WALL_H
     size = {key: entry['size'] for key, entry in _catalog()['furniture'].items()}

@@ -6,6 +6,7 @@
   <property name="Wall_height" value="88" type="int" />
   <property name="Wall_style" value="plaster_timber" />
   <property name="Floor_kind" value="boards" />
+  <property name="Crowd" value="tavern" />
  </properties>
  <tileset firstgid="1" source="../floors.tsx" />
  <tileset firstgid="1001" source="../furniture.tsx" />

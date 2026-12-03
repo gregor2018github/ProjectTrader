@@ -46,7 +46,8 @@ def stand_by(game_map, thing):
 
 def test_the_farmhouse_offers_its_bed_chest_hearth_shutters_and_door():
     kinds = sorted(u.kind for u in menus.usables(interior_named("farmhouse")))
-    assert kinds == ["bed", "chest", "door", "hearth", "window"], "the straw hole has no shutters"
+    # the bench and the stool by the table are sat on (models/interior/seats.py)
+    assert kinds == ["bed", "chest", "door", "hearth", "seat", "seat", "window"], "the straw hole has no shutters"
 
 
 def test_a_click_hits_what_is_drawn_there():

@@ -187,6 +187,12 @@ def paint_furniture(writer: Writer) -> dict:
             entry['glow'] = {'file': f'furniture/{piece.key}_glow.png', 'at': list(at)}
         if piece.says:
             entry['says'] = piece.says
+        if piece.seats:
+            entry['seats'] = [list(seat) for seat in piece.seats]
+        if piece.seat_cover:
+            entry['seat_cover'] = list(piece.seat_cover)
+        if piece.table:
+            entry['table'] = True
         if 'candle' in extra:
             entry['candle'] = list(extra['candle'])
         if 'candles' in extra:

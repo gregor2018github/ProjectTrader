@@ -170,6 +170,9 @@ in `build_tools/Interior_Painter/`. So far:
   altar frontal that changes colour with the church year. A priest keeps set hours.
 
 Inside, lighting comes from the windows, the hearth and candles, and the town's sounds are muffled.
+Benches, pews, stools and chairs can be sat on. Townsfolk come into the inn through the day and fill
+the church's pews for Sunday mass. A seated figure is made from its standing sprites by folding them
+at the hips, so no extra art is needed.
 
 ### Progression
 

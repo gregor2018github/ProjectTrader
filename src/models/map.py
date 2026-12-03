@@ -32,6 +32,8 @@ from .institutions.well import Well
 from .institutions.warehouse import Warehouse
 from .institutions.home import Home
 from .interior.interior_map import InteriorMap
+from .interior.seated_folk import PlayerSitting
+from .interior.seats import Seat, SeatedPlayer
 from .tree import Tree
 from .bridge import Bridge, DEFAULT_RAIL_TILES, off_deck_parts
 from .fishing_spot import FishingSpot
@@ -1608,6 +1610,10 @@ INTERIOR_ZOOMS: Tuple[float, ...] = (1.5, 1.75, 2.0)
 
 class GameMap:
     """High-level map manager that coordinates all map-related objects."""
+
+    #: The player's seat inside and the clock it last saw (set in __init__; here for a map made without it)
+    seated: Optional[SeatedPlayer] = None
+    _clock: Optional[datetime.datetime] = None
     
     def __init__(self, view_width: int, view_height: int, hair: Optional[str] = None) -> None:
         """Initialize the game map system.
@@ -1646,6 +1652,12 @@ class GameMap:
         self.interior_camera: Camera = Camera(view_width, view_height)
         self.interior_zoom_index: int = len(INTERIOR_ZOOMS) - 1
         self.interior_camera.set_zoom(INTERIOR_ZOOMS[self.interior_zoom_index])
+        #: The seat the player sits on inside, if they sit (models/interior/seats.py); they keep standing where
+        #: they were for all but the drawing, and stand up on moving. Not saved.
+        self.seated: Optional['SeatedPlayer'] = None
+        #: When and where they sat each day, so the townsfolk coming in leave those seats (seated_folk.py)
+        self.sitting_log: 'PlayerSitting' = PlayerSitting()
+        self._clock: Optional[datetime.datetime] = None
         
         # Load TMX map
         tmx_path = os.path.join('assets', 'tiles', 'Map1.tmx')
@@ -1724,6 +1736,7 @@ class GameMap:
 
     def leave_interior(self) -> None:
         """Put the player back out on the step of the door they went in by."""
+        self.stand_up()
         if self.outside_spot is None:
             self.interior = None
             return
@@ -1734,7 +1747,32 @@ class GameMap:
         self.follow_camera()
         self.reveal_around_player()
 
+    def sit(self, seat: 'Seat', moment: datetime.datetime) -> None:
+        """Sit the player on `seat` of the room they are in, facing its way; they keep their place on the floor."""
+        self.stand_up()
+        player = self.map_player
+        player.set_movement(0.0, 0.0)
+        player.stop_footstep_sound()
+        if seat.facing in player.animator.frames:
+            player.animator.current_direction = seat.facing
+        player.sprite = player.animator.get_current_frame()
+        player.source_sprite = player.animator.get_current_source_frame()
+        self.seated = SeatedPlayer(seat, moment)
+        if getattr(self, "sitting_log", None) is None:
+            self.sitting_log = PlayerSitting()
+        self.sitting_log.sit(seat.room, seat.index, moment)
+        self._clock = moment
+
+    def stand_up(self, moment: Optional[datetime.datetime] = None) -> None:
+        """The player gets up from their seat, if they sit."""
+        if self.seated is None:
+            return
+        when = moment or self._clock or self.seated.since
+        self.sitting_log.stand(self.seated.seat.room, when)
+        self.seated = None
+
     def _place_player(self, feet: Tuple[float, float], facing: str) -> None:
+        self.stand_up()
         player = self.map_player
         player.set_movement(0.0, 0.0)
         player.stop_footstep_sound()
@@ -1854,6 +1892,11 @@ class GameMap:
         """
         if self.interior is not None:
             # Inside only the player moves; the town stands still as when the map is hidden
+            self._clock = current_time
+            player = self.map_player
+            if self.seated is not None and (player.vel_x or player.vel_y):
+                self.stand_up(current_time)               # a step gets them up; they walk on next frame
+                player.set_movement(0.0, 0.0)
             self.map_player.update(dt, self.interior)
             return
         self.map_player.update(dt, self.tmx_map)

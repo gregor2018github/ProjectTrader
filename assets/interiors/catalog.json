@@ -117,6 +117,18 @@
     74,
     8
    ],
+   "seats": [
+    [
+     22,
+     4,
+     "table_fb"
+    ],
+    [
+     54,
+     4,
+     "table_fb"
+    ]
+   ],
    "size": [
     76,
     18
@@ -359,6 +371,28 @@
     12
    ],
    "says": "Oak pews with carved poppyheads. The front rows are the guilds', the back ones anyone's.",
+   "seats": [
+    [
+     21,
+     23,
+     "back"
+    ],
+    [
+     48,
+     23,
+     "back"
+    ],
+    [
+     74,
+     23,
+     "back"
+    ],
+    [
+     101,
+     23,
+     "back"
+    ]
+   ],
    "size": [
     122,
     44
@@ -377,6 +411,28 @@
     12
    ],
    "says": "Someone has cut his initials and his merchant's mark into the back of this pew.",
+   "seats": [
+    [
+     21,
+     23,
+     "back"
+    ],
+    [
+     48,
+     23,
+     "back"
+    ],
+    [
+     74,
+     23,
+     "back"
+    ],
+    [
+     101,
+     23,
+     "back"
+    ]
+   ],
    "size": [
     122,
     44
@@ -395,6 +451,28 @@
     12
    ],
    "says": "A pew mended with a board of newer oak. Someone kicked it in during a long sermon.",
+   "seats": [
+    [
+     21,
+     23,
+     "back"
+    ],
+    [
+     48,
+     23,
+     "back"
+    ],
+    [
+     74,
+     23,
+     "back"
+    ],
+    [
+     101,
+     23,
+     "back"
+    ]
+   ],
    "size": [
     122,
     44
@@ -553,6 +631,34 @@
     88
    ],
    "says": "The choir stalls, their seats worn smooth. A carved face grins up from under one of them.",
+   "seat_cover": [
+    24,
+    0,
+    22,
+    126
+   ],
+   "seats": [
+    [
+     15,
+     30,
+     "right"
+    ],
+    [
+     15,
+     52,
+     "right"
+    ],
+    [
+     15,
+     74,
+     "right"
+    ],
+    [
+     15,
+     95,
+     "right"
+    ]
+   ],
    "size": [
     46,
     126
@@ -571,6 +677,34 @@
     88
    ],
    "says": "The choir stalls, their seats worn smooth. A carved face grins up from under one of them.",
+   "seat_cover": [
+    0,
+    0,
+    22,
+    126
+   ],
+   "seats": [
+    [
+     31,
+     30,
+     "left"
+    ],
+    [
+     31,
+     52,
+     "left"
+    ],
+    [
+     31,
+     74,
+     "left"
+    ],
+    [
+     31,
+     95,
+     "left"
+    ]
+   ],
    "size": [
     46,
     126
@@ -657,6 +791,28 @@
     110,
     8
    ],
+   "seats": [
+    [
+     18,
+     4,
+     "table_fb"
+    ],
+    [
+     44,
+     4,
+     "table_fb"
+    ],
+    [
+     68,
+     4,
+     "table_fb"
+    ],
+    [
+     94,
+     4,
+     "table_fb"
+    ]
+   ],
    "size": [
     112,
     18
@@ -674,6 +830,33 @@
     140,
     8
    ],
+   "seats": [
+    [
+     19,
+     4,
+     "table_fb"
+    ],
+    [
+     45,
+     4,
+     "table_fb"
+    ],
+    [
+     71,
+     4,
+     "table_fb"
+    ],
+    [
+     97,
+     4,
+     "table_fb"
+    ],
+    [
+     123,
+     4,
+     "table_fb"
+    ]
+   ],
    "size": [
     142,
     18
@@ -690,6 +873,18 @@
     9,
     64,
     8
+   ],
+   "seats": [
+    [
+     20,
+     4,
+     "table_fb"
+    ],
+    [
+     46,
+     4,
+     "table_fb"
+    ]
    ],
    "size": [
     66,
@@ -762,6 +957,13 @@
     23,
     18,
     8
+   ],
+   "seats": [
+    [
+     10,
+     17,
+     "table"
+    ]
    ],
    "size": [
     20,
@@ -1004,6 +1206,7 @@
     48
    ],
    "solid": true,
+   "table": true,
    "title": "Round table",
    "use": ""
   },
@@ -1050,6 +1253,23 @@
     104,
     12
    ],
+   "seats": [
+    [
+     23,
+     15,
+     "back"
+    ],
+    [
+     53,
+     15,
+     "back"
+    ],
+    [
+     83,
+     15,
+     "back"
+    ]
+   ],
    "size": [
     106,
     42
@@ -1093,6 +1313,7 @@
     44
    ],
    "solid": true,
+   "table": true,
    "title": "Table for two",
    "use": ""
   },
@@ -1139,6 +1360,13 @@
     16,
     6
    ],
+   "seats": [
+    [
+     9,
+     8,
+     "table"
+    ]
+   ],
    "size": [
     18,
     20
@@ -1165,6 +1393,7 @@
     60
    ],
    "solid": true,
+   "table": true,
    "title": "Table",
    "use": ""
   },
@@ -1186,6 +1415,7 @@
     60
    ],
    "solid": true,
+   "table": true,
    "title": "Table",
    "use": ""
   },
@@ -1341,6 +1571,13 @@
     16,
     8
    ],
+   "seats": [
+    [
+     9,
+     9,
+     "table"
+    ]
+   ],
    "size": [
     18,
     20
@@ -1367,6 +1604,7 @@
     52
    ],
    "solid": true,
+   "table": true,
    "title": "Trestle table, laid",
    "use": "table"
   }

@@ -67,15 +67,16 @@ def _close_windows(game) -> None:
         game.game_map.leave_interior()
 
 
-def _at_hour(game, hour: float, season: Optional[str] = None) -> None:
-    """Move the clock forward (it cannot go back) to the next `hour`, in `season` if given."""
+def _at_hour(game, hour: float, season: Optional[str] = None, weekday: Optional[str] = None) -> None:
+    """Move the clock forward (it cannot go back) to the next `hour`, in `season` and on `weekday` if given."""
     from datetime import timedelta
     from src.sim import calendar
     state = game.state
     moment = state.date.replace(minute=0, second=0, microsecond=0) + timedelta(minutes=30)
     while True:
+        day = calendar.game_date(moment)
         if hour <= moment.hour + moment.minute / 60 < hour + 0.5 and (
-                season is None or calendar.game_date(moment).season_name == season):
+                season is None or day.season_name == season) and (weekday is None or day.weekday_name == weekday):
             break
         moment += timedelta(minutes=30)
     state.date = moment
@@ -200,10 +201,11 @@ def scene_town_plan(game) -> None:
 
 
 def scene_church(game) -> None:
+    """Sunday mass: the pews full, the player in the aisle."""
     from src.models.institutions.church import Church
     from src.ui.helper_modules.building_entry import enter_building
     scene_map(game)
-    _at_hour(game, 10)
+    _at_hour(game, 9.5, weekday="Sunday")
     enter_building(game.state, _house(game, lambda house: isinstance(house, Church)))
     player = game.game_map.map_player
     interior = game.game_map.interior
@@ -211,10 +213,17 @@ def scene_church(game) -> None:
 
 
 def scene_inn(game) -> None:
+    """An evening at the Grey Griffin, the player sitting down at the long table with the townsfolk."""
     from src.ui.helper_modules.building_entry import enter_building
+    from src.ui.helper_modules.interior_menus import sit_down
     scene_map(game)
     _at_hour(game, 20)
     enter_building(game.state, _house(game, lambda house: getattr(house, "interior", None) == "grey_griffin"))
+    interior = game.game_map.interior
+    bench = max((piece for piece in interior.pieces if piece.seats and piece.name == "Bench"),
+                key=lambda piece: piece.rect.bottom)              # the nearest bench, the long table's
+    game.game_map.map_player.place_feet(bench.rect.centerx, bench.rect.bottom + 20)
+    sit_down(game.state, bench)
 
 
 def scene_fishing(game) -> None:

@@ -103,7 +103,7 @@ def church() -> Room:
     r.add('Room', 'Sanctuary step', fx(0), fy(3), FLOOR_W * T, cp.RISER, 'Step')
     r.add('Room', 'Chancel step', fx(0), fy(7), FLOOR_W * T, cp.RISER + 1, 'Step')
     for name, value in (('Indoor_share', INDOOR_SHARE), ('Muffle', MUFFLE), ('Rain_muffle', RAIN_MUFFLE),
-                        ('Critters', 'pigeons, mice')):
+                        ('Critters', 'pigeons, mice'), ('Crowd', 'church')):
         r.root.find('properties').append(_property(name, value))
 
     def stand(key, x, foot):

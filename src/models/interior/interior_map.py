@@ -54,7 +54,8 @@ ground floor has `Exits` to the town. The map's own properties: `Display_name`, 
 floor's interior name, which the town's building names in its `Interior`; a floor without it is its
 own building), `Wall_height`, the back wall's face in px (above the floor's top edge), `Indoor_share`,
 how much of the daylight comes in, if not as much as in any house (models/interior/interior_light.py),
-`Muffle` and `Rain_muffle`, how loud the town and the rain on the roof are heard inside, if not as in any
+`Crowd`, who comes in and sits down (`tavern`, `church`: models/interior/seated_folk.py), `Muffle` and
+`Rain_muffle`, how loud the town and the rain on the roof are heard inside, if not as in any
 house, and `Critters`, the small creatures heard now and then ("sparrows, mice", or the church's
 "pigeons, mice"; models/interior/interior_sounds.py). Beside the TMX lie the room's pictures: `back_wall.png` (drawn with its bottom on
 the floor's top edge), `wall_tops.png` (as big as the map, drawn over everyone), the partitions' and
@@ -64,7 +65,8 @@ burns there all the time; one whose Tiled object has an `Epitaph` names the insc
 (models/epitaphs.py), as a ledger stone set in the floor. A piece's `alts` are its other pictures (the
 altar's frontal in each colour of the church's year, a statue veiled in Lent: models/interior/church_year.py,
 and `back_wall_lent.png` the back wall's), its `votives` the places of a pricket stand's candles
-(models/interior/votives.py) and its `says` the words a click on it gives.
+(models/interior/votives.py), its `says` the words a click on it gives, its `seats` where someone may sit on it
+and `table` whether it is a table the seats near it face (models/interior/seats.py).
 """
 
 import json
@@ -114,6 +116,12 @@ class Piece:
     votives: List[Tuple[float, float]] = field(default_factory=list)
     #: What a click on it says, for a piece that is only looked at
     says: str = ""
+    #: Where someone may sit on it, in its picture's pixels: (x, y of the hips, facing) (models/interior/seats.py)
+    seats: List[Tuple[float, float, str]] = field(default_factory=list)
+    #: A part of its picture drawn again over its sitters (x, y, w, h in its picture), as the choir stalls' desk
+    seat_cover: Optional[Tuple[int, int, int, int]] = None
+    #: A table: the seats near it face it
+    table: bool = False
 
     @property
     def sort_y(self) -> int:
@@ -258,6 +266,8 @@ class InteriorMap:
     rain_muffle: Optional[float] = None
     #: The small creatures heard in it now and then (the map's `Critters`: "sparrows, mice" if not given)
     critters: Tuple[str, ...] = ("sparrows", "mice")
+    #: Who comes in and sits down, if anyone (the map's `Crowd`: `tavern`, `church`; models/interior/seated_folk.py)
+    crowd: str = ""
 
     # --- what MapPlayer.can_move_to asks of a map ---
 
@@ -371,6 +381,10 @@ def _furniture_piece(obj, catalog: Dict) -> Optional[Piece]:
     piece.alts = {name: os.path.normpath(os.path.join(INTERIORS_PATH, file))
                   for name, file in (entry.get("alts") or {}).items()}
     piece.says = str(entry.get("says", ""))
+    piece.seats = [(float(sx), float(sy), str(way)) for sx, sy, way in entry.get("seats", ())]
+    if entry.get("seat_cover"):
+        piece.seat_cover = tuple(int(v) for v in entry["seat_cover"])
+    piece.table = bool(entry.get("table"))
     if entry.get("lamp"):
         piece.lamp = (x + entry["lamp"][0], y + entry["lamp"][1])
     piece.epitaph = str((obj.properties or {}).get("Epitaph", ""))
@@ -484,7 +498,8 @@ def load_interior(name: str, path: Optional[str] = None) -> InteriorMap:
                        indoor_share=_float(props, "Indoor_share"), back_wall_lent=_picture(folder, "back_wall_lent.png"),
                        muffle=_float(props, "Muffle"), rain_muffle=_float(props, "Rain_muffle"),
                        critters=tuple(c.strip().lower() for c in str(props.get("Critters", "sparrows, mice")).split(",")
-                                      if c.strip()))
+                                      if c.strip()),
+                       crowd=str(props.get("Crowd", "")).strip().lower())
 
 
 def _hours(value) -> Optional[Tuple[float, float]]:
